@@ -91,8 +91,9 @@ test('PC 분할 목록 카드는 중복 정보와 공통 행동을 접고 핵심
  assert.match(stitchDesktopCss,/care-list-evidence-nhis \.care-decision-cell:first-child \{ display:none; \}/);
  assert.match(stitchDesktopCss,/care-list-cost-copy > small,[\s\S]+\.care-list-cost > p \{ display:none; \}/);
  assert.match(stitchDesktopCss,/care-row-save-group > \[data-popup-saved\] \{ display:none; \}/);
- assert.match(stitchDesktopCss,/care-list-navigation \{ grid-column:1\/3; grid-row:2; justify-self:stretch; \}[\s\S]+care-map-display \{ grid-column:3; grid-row:2; \}/);
- assert.match(stitchDesktopCss,/care-list-navigation,.care-map-display\)[\s\S]+min-height:44px; height:44px/);
+ assert.doesNotMatch(mapHtml,/CareDetailLayout\.listButton\(c,cachedCoord\(c\)\)/);
+ assert.doesNotMatch(mapHtml,/class="care-map-display"/);
+ assert.doesNotMatch(mapHtml,/row\.querySelector\('input'\)/);
  assert.match(stitchDesktopCss,/stitch-card-address[\s\S]+text-overflow:ellipsis; white-space:nowrap/);
 });
 /** SOFTM-RESULT-CARD-DENSITY END */
