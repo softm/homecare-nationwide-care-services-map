@@ -618,7 +618,7 @@ async function renderList(query=null,visibleLimit=PAGE_LIMIT){
   ${careListEvidenceHtml(c)}
   ${TYPE==='daycare'?`<div data-service-facts-id="${esc(c.i)}" data-service-facts-compact="true"></div>`:''}
   <!-- SOFTM-LIST-MODE END -->
-  <div class="care-row-actions"><div class="care-row-save-group" role="group" aria-label="${esc(c.n)} 담기와 담은 기관 보기">${CareMapExperience.button(c,true)}<button type="button" data-popup-saved aria-label="담은 기관 보기"><span>담은기관<br>보기</span></button></div><!-- SOFTM-ROW-SAVED-LABEL 날짜:20261127 : 좁은 카드에서도 담은기관 보기 행동을 두 줄로 명확히 표시 -->${CONFIG.source==='nhis'?`<button type="button" class="stitch-phone" data-stitch-phone="${esc(c.i)}" aria-label="${esc(c.n)} 전화번호 불러오는 중">전화번호 확인 중…</button>`:''}<button type="button" class="stitch-detail" data-saved-detail="${esc(c.i)}" aria-label="${esc(c.n)} ${careListDetailLabel()}">ⓘ ${careListDetailLabel()}</button>${CareDetailLayout.listButton(c,cachedCoord(c))}<label class="care-map-display"><input type="checkbox" ${selected.has(c.i)?'checked':''} aria-label="${esc(c.n)} 지도 표시"><span>지도에 표시</span></label></div>
+  <div class="care-row-actions"><div class="care-row-save-group" role="group" aria-label="${esc(c.n)} 담기와 담은 기관 보기">${CareMapExperience.button(c,true)}<button type="button" data-popup-saved aria-label="담은 기관 보기"><span>담은기관<br>보기</span></button></div><!-- SOFTM-ROW-SAVED-LABEL 날짜:20261127 : 좁은 카드에서도 담은기관 보기 행동을 두 줄로 명확히 표시 -->${CONFIG.source==='nhis'?`<button type="button" class="stitch-phone" data-stitch-phone="${esc(c.i)}" aria-label="${esc(c.n)} 전화번호 불러오는 중">전화번호 확인 중…</button>`:''}<button type="button" class="stitch-detail" data-saved-detail="${esc(c.i)}" aria-label="${esc(c.n)} ${careListDetailLabel()}">ⓘ ${careListDetailLabel()}</button></div><!-- SOFTM-ROW-ACTIONS-TRIM 날짜:20261128 : 목록 카드의 중복 길안내와 개별 지도 표시 조작 제거 -->
   <p class="stitch-phone-result" data-phone-result hidden role="status"></p>
   <!-- SOFTM-STITCH-CARD END -->
  </article>${listAdHtml(i,rows.length)}`}).join('');
@@ -626,7 +626,6 @@ async function renderList(query=null,visibleLimit=PAGE_LIMIT){
  for(const row of template.content.querySelectorAll('.row')){
   row.addEventListener('click',e=>{if(e.target.closest('input,button,a,label,summary,[data-service-facts-id]'))return;focusCenter(row.dataset.id)});
   row.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.target.closest('input,button,a,label,summary,[data-service-facts-id]')){e.preventDefault();focusCenter(row.dataset.id)}});
-  row.querySelector('input').addEventListener('change',e=>toggleCenter(row.dataset.id,e.target.checked));
  }
  $('list').append(template.content);
  await new Promise(resolve=>setTimeout(resolve,0));
