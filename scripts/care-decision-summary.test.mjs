@@ -59,6 +59,9 @@ assert.doesNotMatch(reviewHtml, /확인된 강점|3가지|care-review-empty|care
 assert.match(reviewHtml, /추가 등록 인력.*간호사 2명/s);
 assert.match(reviewHtml, /<details class="care-review-questions"><summary>/, '상담 질문은 기본 접힘');
 assert.match(reviewHtml, /3개 항목/);
+const hiddenReviewHtml = renderReview(base, 'daycare', { hideReview: true });
+assert.doesNotMatch(hiddenReviewHtml, /care-decision-review|상담할 때 확인하기|검색자료 기준/);
+assert.match(hiddenReviewHtml, /care-decision-grid/);
 const missingReview = renderReview({ ...base, staffMissing: true, ey: null }, 'daycare');
 assert.match(missingReview, /care-review-missing.*공개자료 미확인.*평가연도 · 요양보호사/s);
 assert.doesNotMatch(renderReview({ ...base, cw: 0, rn: 0, pt: 0, ot: 0 }, 'home-care'), /care-review-missing|추가 등록 인력/);
