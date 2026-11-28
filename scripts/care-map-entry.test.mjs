@@ -81,10 +81,22 @@ test('목록에서 직접 정한 지역·기관 검색은 첫 지도에서도 �
     }
 });
 
-test('지도 새로고침은 남아 있는 검색조건에서도 현위치 조회를 사용한다', () => {
+test('지역 URL 직접 진입은 행정구역 조회를 복원하고 지역이 없을 때만 현위치를 사용한다', async () => {
     const start = html.indexOf('async function openInitialRegionSearch()');
-    const initialRegion = html.slice(start, html.indexOf('/** SOFTM-INITIAL-CURRENT-LOCATION END */', start));
-    assert.match(initialRegion, /return useCurrentLocation\(true\);/);
+    const initialRegion = html.slice(start, html.indexOf('/** SOFTM-INITIAL-REGION-URL END */', start));
+    const calls = [];
+    const fields = { province: { value: '경기도' }, city: { value: '광명시' } };
+    const context = {
+        $: id => fields[id],
+        searchByControls: async (...args) => { calls.push(['region', ...args]); return { scope: '경기도 광명시' }; },
+        useCurrentLocation: async (...args) => { calls.push(['location', ...args]); return { scope: 'current' }; }
+    };
+    vm.createContext(context); vm.runInContext(initialRegion, context);
+    assert.equal((await context.openInitialRegionSearch()).scope, '경기도 광명시');
+    assert.deepEqual(calls, [['region', false, false]]);
+    fields.province.value = ''; fields.city.value = '';
+    assert.equal((await context.openInitialRegionSearch()).scope, 'current');
+    assert.deepEqual(calls.at(-1), ['location', true]);
 });
 
 test('일반 탐색 좌표는 초기 현위치보다 우선하지 않고 명시적 지도 공유 좌표만 복원한다', () => {
