@@ -490,8 +490,10 @@ async function showRegionOutline(scope){
  const data=await loadRegionOutlines();if(!data||careRegionSearchScope?.key!==scope.key)return;
  for(const path of data.outlines?.[scope.key]||[]){
   const points=path.map(([lng,lat])=>new window.naver.maps.LatLng(lat,lng));
-  regionOutlineOverlays.push(new window.naver.maps.Polyline({map,path:points,strokeColor:'#ffffff',strokeOpacity:.9,strokeWeight:7,clickable:false,zIndex:70}));
-  regionOutlineOverlays.push(new window.naver.maps.Polyline({map,path:points,strokeColor:'#1b64b0',strokeOpacity:1,strokeWeight:3,clickable:false,zIndex:71}));
+  regionOutlineOverlays.push(new window.naver.maps.Polygon({map,paths:[points],fillColor:'#00c8ff',fillOpacity:.14,strokeOpacity:0,clickable:false,zIndex:68}));
+  regionOutlineOverlays.push(new window.naver.maps.Polyline({map,path:points,strokeColor:'#071a2d',strokeOpacity:.78,strokeWeight:11,clickable:false,zIndex:70}));
+  regionOutlineOverlays.push(new window.naver.maps.Polyline({map,path:points,strokeColor:'#ffffff',strokeOpacity:.98,strokeWeight:7,clickable:false,zIndex:71}));
+  regionOutlineOverlays.push(new window.naver.maps.Polyline({map,path:points,strokeColor:'#00d9ff',strokeOpacity:1,strokeWeight:3,clickable:false,zIndex:72}));
  }
 }
 function activateRegionSearchScope(province,city){
