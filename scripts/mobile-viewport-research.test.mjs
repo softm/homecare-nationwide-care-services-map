@@ -38,6 +38,10 @@ test('행정구역 조회는 자동 화면 조회를 막고 명시 재검색에�
     assert.match(html,/activateRegionSearchScope\(province,city\);fitRegionSearchScope\(scope\)/);
     assert.match(html,/loadMarkers\(filtered,\{fit:false,regionText:`지역 조건 · \$\{scope\.label\}`/);
     assert.match(html,/region-outlines\.js\?v=20261128-region-scope1/);
+    assert.match(html,/new window\.naver\.maps\.Polygon\(\{map,paths:\[points\],fillColor:'#00c8ff',fillOpacity:\.14/);
+    assert.match(html,/strokeColor:'#071a2d',strokeOpacity:\.78,strokeWeight:11/);
+    assert.match(html,/strokeColor:'#ffffff',strokeOpacity:\.98,strokeWeight:7/);
+    assert.match(html,/strokeColor:'#00d9ff',strokeOpacity:1,strokeWeight:3/);
 });
 for (const name of ['index.html']) {
     test(`${name}: 1~5건은 끝에 한 광고, 6·12·18건은 기존 슬롯 유지`, () => {
