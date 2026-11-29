@@ -386,7 +386,15 @@ function directAdHtml(item,banner=true){
 /** SOFTM-PARTNER-CTA END */
 function activeDirectAd(){return (careAdConfig().direct?.items||[]).find(item=>item?.active&&item.title&&item.url)}
 function kakaoIns(slot){return slot?.unit?`<ins class="kakao_ad_area" style="display:none" data-ad-unit="${esc(slot.unit)}" data-ad-width="${Number(slot.width)}" data-ad-height="${Number(slot.height)}"></ins>`:''}
-function queueCareAdFit(){if(!['hybrid','kakao'].includes(careAdMode())||!document.querySelector('ins.kakao_ad_area:not([data-adfit-ready])'))return;clearTimeout(adRefreshTimer);adRefreshTimer=setTimeout(()=>{document.querySelectorAll('ins.kakao_ad_area:not([data-adfit-ready])').forEach(ins=>ins.dataset.adfitReady='1');const script=document.createElement('script');script.async=true;script.src=careAdConfig().kakao?.script||'https://t1.daumcdn.net/kas/static/ba.min.js';script.onload=()=>script.remove();document.head.appendChild(script)},80)}
+function loadCareAdFitScript(onError){
+ const script=document.createElement('script');
+ script.async=true;
+ script.src=careAdConfig().kakao?.script||'https://t1.daumcdn.net/kas/static/ba.min.js';
+ script.onload=()=>script.remove();
+ script.onerror=()=>{script.remove();onError?.();};
+ document.head.appendChild(script);
+}
+function queueCareAdFit(){if(!['hybrid','kakao'].includes(careAdMode())||!document.querySelector('ins.kakao_ad_area:not([data-adfit-ready])'))return;clearTimeout(adRefreshTimer);adRefreshTimer=setTimeout(()=>{document.querySelectorAll('ins.kakao_ad_area:not([data-adfit-ready])').forEach(ins=>ins.dataset.adfitReady='1');loadCareAdFitScript()},80)}
 /** SOFTM-AD-EXPANSION START 날짜:20260926 : 화면 폭별 발급 단위를 같은 위치에서만 요청해 규격·집계가 섞이지 않도록 함 */
 function configuredSlot(group){if(!['hybrid','kakao'].includes(careAdMode()))return null;const value=careAdConfig().kakao?.[group];return matchMedia('(min-width:800px)').matches?value?.desktop||value?.mobile:value?.mobile||value?.desktop}
 function renderConfiguredAd(host,group){const slot=configuredSlot(group);if(!host||!slot?.unit)return false;host.innerHTML=kakaoIns(slot);host.hidden=false;queueCareAdFit();return true}
@@ -401,38 +409,77 @@ function initWelcomeAd(){
  const url=new URL(location.href);
  if(url.searchParams.has('institution')||url.searchParams.has('basket')||url.searchParams.has('photoInstitution')||url.hash.includes('basket='))return;
  try{if(sessionStorage.getItem('careWelcomeAdShown'))return;}catch{}
- const config=careAdConfig(),mode=careAdMode(),slot=config.kakao?.welcome?.mobile;
- let timer,ad;
+ const config=careAdConfig(),slot=config.kakao?.welcome?.mobile;
+ const app=Boolean(window.CARE_NATIVE_ADS);
+ const supportsWelcome=app && /\bDolbomWelcomeAdFit\/1\b/.test(window.navigator.userAgent);
+ let timer,ad,granted=false;
  function clearPaid(){
   clearTimeout(timer);
-  if(ad){const unit=ad.dataset.adUnit;ad=null;try{window.adfit?.destroy?.(unit);}catch{}}
+  if(ad){
+   const unit=ad.dataset.adUnit;
+   ad=null;
+   try{window.adfit?.destroy?.(unit);}catch{}
+  }
+  if(granted){
+   granted=false;
+   try{window.prompt('DOLBOM_WELCOME_ADFIT','close');}catch{}
+  }
+  host.replaceChildren();
+  host.hidden=true;
  }
- function showPartner(){
-  clearPaid();
-  const item=(mode==='direct'||(mode==='hybrid'&&config.fallbackToDirect))?activeDirectAd():null;
-  if(item?.action==='partner-inquiry'){
-   host.innerHTML=`<button type="button" class="welcome-partner" data-partner-inquiry data-partner-placement="지도 환영창" aria-haspopup="dialog"><small>${esc(item.label)}</small><strong>${esc(item.title)}</strong><span class="welcome-partner-action">${esc(item.cta)}</span></button>`;
-  }else host.innerHTML=item?directAdHtml(item):'';
-  host.hidden=!item;
+ function requestBanner(){
+  host.hidden=false;
+  host.innerHTML=kakaoIns(slot);
+  ad=host.querySelector('ins');
+  ad.dataset.adOnload='careWelcomeAdLoaded';
+  ad.dataset.adOnfail='careWelcomeAdFailed';
+  window.careWelcomeAdLoaded=loaded=>{if(ad && loaded===ad)clearTimeout(timer);};
+  window.careWelcomeAdFailed=failed=>{if(ad && failed===ad)clearPaid();};
+  timer=setTimeout(()=>{
+   if(!ad || !dialog.open)return;
+   const rect=ad.querySelector('iframe')?.getBoundingClientRect();
+   if(!rect || rect.width<=0 || rect.height<=0)clearPaid();
+  },8000);
+  if(app){
+   // Only this registered WebView placement may load the web SDK alongside native AdMob.
+   ad.dataset.adfitReady='1';
+   loadCareAdFitScript(clearPaid);
+  }else{
+   queueCareAdFit();
+  }
+ }
+ function requestWhenReady(attempt){
+  if(!dialog.open || CareListMode.isList())return;
+  let status;
+  try{status=window.prompt('DOLBOM_WELCOME_ADFIT','open');}catch{return;}
+  if(status==='ready'){
+   granted=true;
+   requestBanner();
+  }else if(status==='pending' && attempt<32){
+   timer=setTimeout(()=>requestWhenReady(attempt+1),250);
+  }
  }
  $('welcomeAdClose').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
   clearPaid();
   delete window.careWelcomeAdLoaded;delete window.careWelcomeAdFailed;
-  host.replaceChildren();host.hidden=true;
   try{sessionStorage.setItem('careWelcomeAdShown','1');}catch{}
  },{once:true});
+ host.replaceChildren();
+ host.hidden=true;
  dialog.showModal();
- if(!['hybrid','kakao'].includes(mode)||!slot?.unit||dialog.clientWidth<slot.width){showPartner();return;}
- host.hidden=false;
- host.innerHTML=kakaoIns(slot);
- ad=host.querySelector('ins');
- ad.dataset.adOnload='careWelcomeAdLoaded';
- ad.dataset.adOnfail='careWelcomeAdFailed';
- window.careWelcomeAdLoaded=loaded=>{if(loaded===ad)clearTimeout(timer);};
- window.careWelcomeAdFailed=failed=>{if(ad&&failed===ad&&dialog.open)showPartner();};
- timer=setTimeout(()=>{if(ad&&dialog.open)showPartner();},8000);
- queueCareAdFit();
+ if(!config.enabled)return;
+ if(config.mode==='direct'){
+  const item=activeDirectAd();
+  if(item?.action==='partner-inquiry'){
+   host.innerHTML=`<button type="button" class="welcome-partner" data-partner-inquiry data-partner-placement="지도 환영창" aria-haspopup="dialog"><small>${esc(item.label)}</small><strong>${esc(item.title)}</strong><span class="welcome-partner-action">${esc(item.cta)}</span></button>`;
+  }else host.innerHTML=item?directAdHtml(item):'';
+  host.hidden=!item;
+  return;
+ }
+ if(!['hybrid','kakao'].includes(config.mode) || !slot?.unit || dialog.clientWidth<slot.width)return;
+ if(supportsWelcome)requestWhenReady(0);
+ else if(!app)requestBanner();
 }
 /** SOFTM-WELCOME-MAP END */
 function initExpandedCareAds(){const zone=$('careListTopAd');if(!zone)return;zone.hidden=CareListMode.isList()||!renderConfiguredAd($('careListTopAdHost'),'listTop')}
@@ -441,7 +488,9 @@ function initExpandedCareAds(){const zone=$('careListTopAd');if(!zone)return;zon
 function clearMapOnlyCareAds(){
  clearTimeout(adRefreshTimer);clearTimeout(careBannerFallbackTimer);destroyRenderedListAds();
  for(const slot of $('list')?.querySelectorAll('.list-ad-slot')||[])slot.remove();
- for(const id of ['careAdBannerHost','careListTopAdHost','welcomeAdHost']){
+ const welcome=$('welcomeAdDialog');
+ if(welcome?.open)welcome.close();
+ for(const id of ['careAdBannerHost','careListTopAdHost']){
   const host=$(id);if(!host)continue;
   for(const ins of host.querySelectorAll('ins.kakao_ad_area'))try{window.adfit?.destroy?.(ins.dataset.adUnit)}catch{}
   host.replaceChildren();
