@@ -278,10 +278,22 @@ test('목록 역주소와 지도 전환은 SDK 요청 하나를 공유하고 준
     assert.equal(env.initialized(), 1);
 });
 
+/** SOFTM-MAP-START START 날짜:20261129 : 느린 지도 본체 수신 뒤 별도 로딩되는 주소 모듈을 기다려 정상 지도로 연결 */
+test('느린 모바일 지도에서 SDK와 주소 모듈이 차례로 도착해도 첫 요청을 유지한다', async () => {
+    const env = sdkEnvironment(), ready = env.context.ensureCareNaverSdk();
+    env.tick(24000);
+    env.scripts[0].onload();
+    env.tick(15000);
+    assert.ok(!env.scripts[0].removed);
+    env.context.window.naver = { maps: { Service: {} } };
+    env.tick(); await ready;
+    assert.equal(env.scripts.length, 1);
+});
+/** SOFTM-MAP-START END */
 for (const failure of ['network', 'timeout']) test(`SDK ${failure} 실패 뒤 재시도는 새 요청으로 정상 준비된다`, async () => {
     const env = sdkEnvironment(), pending = env.context.ensureCareNaverSdk();
     const rejected = assert.rejects(pending, /지역명을 불러오지 못했습니다/);
-    if (failure === 'network') env.scripts[0].onerror(); else env.tick(12000);
+    if (failure === 'network') env.scripts[0].onerror(); else env.tick(30000);
     await rejected;
     assert.equal(env.scripts[0].removed, true);
     const retry = env.context.ensureCareNaverSdk();
