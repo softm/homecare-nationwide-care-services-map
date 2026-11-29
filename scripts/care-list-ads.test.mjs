@@ -304,6 +304,12 @@ test('실제 초기화는 목록에서 숨은 상단·환영 광고 요청을 �
 });
 
 /** SOFTM-WELCOME-MAP START 날짜:20261129 : 기존·새 앱 WebView와 브라우저 배너 결과를 실제 초기화 코드로 검증 */
+test('기관 유형이 정해진 지도는 데이터 다운로드 전에 환영 배너를 열 수 있다', () => {
+    const boot = page.slice(page.indexOf('async function boot()'), page.indexOf('boot().catch'));
+    const welcome = boot.indexOf('initWelcomeAd()');
+    assert.ok(welcome > boot.indexOf('bootUnselected();return;'));
+    assert.ok(welcome < boot.indexOf('await CareData.manifest()'));
+});
 test('기존·새 WebView는 환영 직접 배너만 표시하고 웹 광고를 요청하지 않는다', () => {
     for (const userAgent of ['Mobile AdMobNative/1','Mozilla/5.0 (Linux; Android 14; SM-S; wv) AppleWebKit/537.36 Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36']) {
         const state = setupPage({ list:false, userAgent });
