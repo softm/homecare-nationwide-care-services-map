@@ -156,27 +156,38 @@
         const year = /^\d{4}-\d{2}-\d{2}$/.test(String(c.d || '')) ? `지정 ${String(c.d).slice(0,4)}년` : '지정연도 미확인';
         return [first, second || `장기요양 복지용구 · ${year}`];
     }
+    /** SOFTM-LIST-SCORE START 날짜:20261129 : 목록과 상세는 공단 원본의 유효한 0~100점만 동일한 정밀도로 표시 */
+    function evaluationScore(c) {
+        return Number.isFinite(c.es) && c.es >= 0 && c.es <= 100 ? c.es.toFixed(2) + '점' : null;
+    }
+    /** SOFTM-LIST-SCORE END */
     /** SOFTM-DETAIL-EVALUATION START 날짜:20261129 : 상세에서는 공단 등급과 실제 평가총점을 먼저 읽고 정원·인력을 이어서 확인 */
-    function render(c, type, { showNote = true, showEvaluation = false } = {}) {
+    function render(c, type, { showNote = true, showEvaluation = false, showListScore = false } = {}) {
         const { cells, note } = summary(c, type);
         let evaluation = '';
         if (showEvaluation && type !== 'nursing-hospital') {
             const grade = cells.shift();
-            const hasScore = Number.isFinite(c.es) && c.es >= 0 && c.es <= 100;
+            const score = evaluationScore(c); // SOFTM-LIST-SCORE 날짜:20261129 : 상세와 목록이 같은 총점 판정을 사용
             evaluation = `<dl class="care-decision-grid care-decision-evaluation">
                 <div><dt>공단 평가등급</dt><dd>${escape(grade.value)}</dd><span>${escape(grade.detail)}</span></div>
                 <div class="care-decision-score"><dt>평가총점 <small>(100점 만점)</small></dt>
-                    <dd>${hasScore ? c.es.toFixed(2) + '점' : '미공개'}</dd>
-                    ${hasScore ? `<meter min="0" max="100" value="${c.es}" aria-hidden="true"></meter>` : ''}
+                    <dd>${score ?? '미공개'}</dd>
+                    ${score !== null ? `<meter min="0" max="100" value="${c.es}" aria-hidden="true"></meter>` : ''}
                 </div>
             </dl>`;
         }
-        const html = cells.map(({ label, value, detail }) => `<div class="care-decision-cell"><dt>${escape(label)}</dt><dd>${escape(value)}</dd>${detail ? `<span class="care-decision-context">${escape(detail)}</span>` : ''}</div>`).join('');
+        /** SOFTM-LIST-SCORE START 날짜:20261129 : 독립 목록의 등급 셀에 총점을 두고 요양병원·상세·기타 요약 지표에는 추가하지 않음 */
+        const html = cells.map(({ label, value, detail }) => {
+            const score = showListScore && label === '공단 평가'
+                ? `<span class="care-list-evaluation-score"> · ${evaluationScore(c) ?? '총점 미공개'}</span>` : '';
+            return `<div class="care-decision-cell"><dt>${escape(label)}</dt><dd>${escape(value)}${score}</dd>${detail ? `<span class="care-decision-context">${escape(detail)}</span>` : ''}</div>`;
+        }).join('');
+        /** SOFTM-LIST-SCORE END */
         const facts = cells.length ? `<dl class="care-decision-grid" style="--care-decision-columns:${cells.length}">${html}</dl>` : '';
         return `<section class="care-decision-summary" aria-label="기관 판단 요약">${evaluation}${facts}${showNote && note ? `<p class="care-decision-note">${escape(note)}</p>` : ''}</section>`;
     }
     /** SOFTM-DETAIL-EVALUATION END */
-    globalThis.CareDecisionSummary = { summary, render, review, renderReview, staffText, markerLines }; // SOFTM-CANDIDATE-FACTS 날짜:20261121 : 맞춤 후보도 지도 목록과 같은 유형별 지표·누락 판정을 사용
+    globalThis.CareDecisionSummary = { summary, render, review, renderReview, staffText, markerLines, evaluationScore }; // SOFTM-CANDIDATE-FACTS 날짜:20261121 : 맞춤 후보도 지도 목록과 같은 유형별 지표·누락 판정을 사용
     /** SOFTM-MARKER-INSIGHTS END */
 })();
 /** SOFTM-DECISION-SUMMARY END */

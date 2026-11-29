@@ -10,12 +10,6 @@
         const icons = {
             /* SOFTM-MAP-STYLE START 날짜:20261005 : 기능을 글자뿐 아니라 색상 아이콘으로 구분 */
             type: '<path d="M12 20s-8-5-8-11a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 6-8 11-8 11Z"/><path d="M9 11h6M12 8v6"/>',
-            facility: '<path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/>',
-            daycare: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
-            bath: '<path d="M12 2s-7 8-7 13a7 7 0 0 0 14 0c0-5-7-13-7-13Z"/>',
-            bed: '<path d="M3 5v16M3 16h18v5M3 9h6v7M9 10h10a2 2 0 0 1 2 2v4"/>',
-            equipment: '<circle cx="10" cy="4" r="2"/><path d="M10 7v7h7l3 6M10 10h6M7 10a6 6 0 1 0 7 9"/>',
-            medical: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z"/>',
             filter: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
             /* SOFTM-MAP-STYLE END */
             back: '<path d="m15 5-7 7 7 7"/>', search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',
@@ -32,7 +26,7 @@
         /** SOFTM-MOBILE-SEARCH-MENU START 날짜:20261027 : 검색창과 도구를 접어도 입력한 검색어의 존재와 복귀 경로를 잃지 않음 */
         ui.innerHTML = `<div class="care-mobile-focus-top">
             <div class="care-mobile-focus-chips" role="toolbar" aria-label="지도 검색 도구">
-                <button type="button" data-mobile-focus="type" aria-haspopup="dialog">${svg('type')}<span data-focus-type>유형 선택</span></button><!-- SOFTM-TYPE-SELECTOR 날짜:20261121 : 유형명과 별도의 펼침 화살표를 사용하여 긴 이름도 확인 가능 -->
+                <button type="button" data-mobile-focus="type" aria-haspopup="dialog" aria-controls="careTypePanel">${svg('type')}<span data-focus-type>유형 선택</span></button><!-- SOFTM-TYPE-SELECTOR 날짜:20261121 : 유형명과 별도의 펼침 화살표를 사용하여 긴 이름도 확인 가능 -->
                 <button type="button" data-mobile-focus="filter" aria-expanded="false">${svg('filter')}<span data-focus-filter>필터</span></button>
                 <button type="button" data-mobile-focus="search" aria-expanded="false" aria-controls="careMobileFocusSearch">${svg('search')}<span data-focus-search>검색</span></button>
                 <button type="button" data-mobile-focus="close" aria-label="지도 도구 숨기기" title="지도 도구 숨기기">${svg('close')}</button>
@@ -81,13 +75,6 @@
             else insightsAnchor.after(insights);
         }
         /** SOFTM-SAVED-FULL END */
-        const types = document.createElement('dialog');
-        types.className = 'care-focus-types';
-        types.setAttribute('aria-label', '돌봄 유형 선택');
-        types.innerHTML = '<header><strong>돌봄 유형 선택</strong><button type="button" aria-label="유형 선택 닫기">×</button></header><div></div>';
-        document.body.append(types);
-        types.querySelector('header button').onclick = () => types.close();
-        types.addEventListener('click', event => { if (event.target === types) types.close(); });
         let enabled = false, drag = null, filterWasOpen = false, voiceFromMobileSearch = false;
         /** SOFTM-MOBILE-SEARCH-MENU START 날짜:20261026 : 검색 포커스와 전체 도구 접힘을 서로 독립된 명시 상태로 관리 */
         function setSearchOpen(active, { focus = false, returnFocus = false } = {}) {
@@ -258,23 +245,7 @@
                 const satellite = config.layers(); button.setAttribute('aria-pressed', String(satellite));
                 button.setAttribute('aria-label', satellite ? '기본지도로 전환' : '실사지도로 전환');
             } else if (action === 'type') {
-                const choices = [...document.querySelectorAll('.care-type-menu-item')].map(source => {
-                    /** SOFTM-MAP-STYLE START 날짜:20261005 : 기관 유형을 집·햇살·방문돌봄 등 의미 있는 그림으로 구분 */
-                    const choice = document.createElement('button'); choice.type = 'button';
-                    const typeIcons = {facility:'facility',daycare:'daycare','home-care':'type','home-nursing':'medical','home-bath':'bath','short-stay':'bed','welfare-equipment':'equipment',dementia:'type','nursing-hospital':'medical'};
-                    choice.innerHTML = svg(typeIcons[source.dataset.typeMenu] || 'type');
-                    const label = document.createElement('span'); label.textContent = source.textContent; choice.append(label);
-                    /** SOFTM-MAP-STYLE END */
-                    choice.setAttribute('aria-pressed', String(source.getAttribute('aria-current') === 'true'));
-                    choice.onclick = () => {
-                        types.close();
-                        if (source.getAttribute('aria-current') !== 'true') {
-                            try { root.sessionStorage.setItem('careMobileFocus:resume:v1', JSON.stringify({ type:source.dataset.typeMenu, time:Date.now() })); } catch {}
-                        }
-                        source.click();
-                    }; return choice;
-                });
-                types.querySelector('div').replaceChildren(...choices); types.showModal();
+                config.openType(button); // SOFTM-TYPE-GRID 날짜:20261129 : 첫 실행·목록과 동일한 원래 지도 유형창을 열고 닫으면 이 버튼으로 복귀
             }
         });
         // 목록의 기존 단계 전환은 유지하고 드래그 중인 높이만 실제 하단 시트에 반영한다.
@@ -306,7 +277,7 @@
         }
         function exit() {
             arrangeSaved(false); // SOFTM-SAVED-FULL 날짜:20261007 : PC 복귀 시 기존 브리핑 위치를 보존
-            enabled = false; filterWasOpen = false; voiceFromMobileSearch = false; ui.hidden = true; types.close();
+            enabled = false; filterWasOpen = false; voiceFromMobileSearch = false; ui.hidden = true;
             searchForm.hidden = true; searchForm.setAttribute('aria-hidden', 'true'); searchToggle.setAttribute('aria-expanded', 'false'); menuButton.hidden = true;
             body.classList.remove('care-mobile-focus-active','care-focus-saved','care-mobile-map-immersive','care-mobile-search-open','care-mobile-map-menu-collapsed'); // SOFTM-MOBILE-SEARCH-MENU 날짜:20261026 : 전체지도 종료 뒤 접힘 상태가 다음 진입에 남지 않도록 초기화
             root.CareListAds?.setFocus(false);

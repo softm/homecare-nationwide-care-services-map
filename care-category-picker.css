@@ -2,7 +2,7 @@
 .care-type-enabled .category-nav{display:none!important}
 .care-type-header{position:fixed;top:0;left:68px;right:0;height:52px;z-index:181;background:#fff;border-bottom:1px solid #dbe5ef;display:flex;align-items:center;padding:5px 14px}
 .care-type-toggle{border:1px solid #bed1e5;border-radius:12px;background:#edf5fe;color:#194e85;min-height:40px;padding:7px 16px;font-weight:800;cursor:pointer}
-.care-type-open .results > :not(.care-type-panel){display:none!important}
+.care-type-open .results > *{display:none!important} /* SOFTM-TYPE-GRID 날짜:20261129 : 공용 대화상자는 결과 목록 밖에 배치 */
 .care-type-neutral .stats,.care-type-neutral .source-note,.care-type-neutral .ad-zone,.care-type-neutral .filter-lines,.care-type-neutral #advancedSearch,.care-type-neutral .filter-grid select,.care-type-neutral .map-head-actions,.care-type-neutral .select-tools,.care-type-neutral .list-head,.care-type-neutral .route-note,.care-type-neutral .care-search-disclosure{display:none!important}
 .care-type-neutral #mapHeading{font-size:18px}
 .care-type-neutral .filters{top:52px!important}
@@ -74,130 +74,35 @@ body.stitch-desktop.care-map-page.care-type-open[data-care-mode="map"] .map-wrap
 body.stitch-desktop.care-map-page.care-type-open[data-care-mode="map"] #naverMap { height:100%!important; }
 /** SOFTM-TYPE-SPACE END */
 
-/** SOFTM-MOBILE-POPUP START 날짜:20261129 : 가용 화면 중앙에서 유형명과 이용 상황을 한 번씩 읽고 항목만 스크롤 */
-dialog.care-type-panel {
- --type-top: max(10px, env(safe-area-inset-top));
- --type-bottom: max(10px, calc(var(--care-list-ad-space, 0px) + 10px), env(safe-area-inset-bottom));
- --type-side: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
- box-sizing: border-box;
- position: fixed;
- inset: var(--type-top) var(--type-side) var(--type-bottom);
- margin: auto;
- width: min(32rem, calc(100% - 2 * var(--type-side)));
- height: fit-content;
- max-width: none;
- max-height: calc(100% - var(--type-top) - var(--type-bottom));
- max-height: calc(100dvh - var(--type-top) - var(--type-bottom));
- padding: 0;
- overflow: hidden;
- border: 1px solid #c7d9d2;
- border-radius: 20px;
- background: #fff;
- color: #183c33;
- font-family: inherit;
- box-shadow: 0 12px 45px rgb(15 45 37 / 22%);
+/* SOFTM-TYPE-GRID START 날짜:20261129 : 기존 지도 유형창의 크기·아이콘·두 열 배치를 첫 방문·지도·목록에서 공용 사용 */
+dialog.care-focus-types {
+ --type-top:max(8px,env(safe-area-inset-top));
+ --type-bottom:max(8px,env(safe-area-inset-bottom),calc(var(--care-list-ad-space,0px) + 8px));
+ position:fixed; inset:var(--type-top) 0 var(--type-bottom); margin:auto;
+ box-sizing:border-box; width:min(440px,calc(100vw - 32px)); height:fit-content;
+ max-height:min(80dvh,calc(100dvh - var(--type-top) - var(--type-bottom)));
+ border:0; border-radius:22px; padding:20px; color:#123c36; background:#fff; overflow:hidden;
 }
-.care-type-panel[open] { display: flex; flex-direction: column; }
-.care-type-panel[hidden] { display: none !important; }
-.care-type-panel::backdrop { background: rgb(15 37 33 / 56%); }
-.care-type-heading {
- display: flex;
- flex: none;
- align-items: center;
- justify-content: space-between;
- gap: 8px;
- padding: 8px 10px 8px 16px;
- border-bottom: 1px solid #dce6e1;
+.care-focus-types[open] { display:flex; flex-direction:column; }
+.care-focus-types::backdrop { background:#102c3755; }
+.care-focus-types header { display:flex; flex:none; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
+.care-focus-types h2 { margin:0; font-size:1.125rem; line-height:1.35; }
+.care-focus-types h2:focus { outline:none; }
+.care-focus-types [data-close] { flex:none; border:0; background:#f1f6f4; color:#234c40; width:44px; height:44px; border-radius:50%; font-size:28px; cursor:pointer; }
+.care-focus-types .care-type-scroll { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.care-focus-types [data-type] {
+ display:flex; align-items:center; gap:8px; min-height:48px; box-sizing:border-box; min-width:0;
+ padding:10px; border:1px solid #dce7e3; border-radius:12px; background:#f4f8f6; color:#284d43;
+ text-decoration:none; text-align:left; font-size:1rem; line-height:1.35; word-break:keep-all; overflow-wrap:anywhere;
 }
-.care-type-heading h2 {
- margin: 0;
- font-size: 1.375rem;
- line-height: 1.35;
- letter-spacing: -.035em;
- color: #183c33;
- word-break: keep-all;
- overflow-wrap: anywhere;
-}
-.care-type-heading h2:focus { outline: none; }
-.care-type-heading [data-close] {
- display: grid;
- place-items: center;
- flex: none;
- width: 44px;
- height: 44px;
- padding: 0;
- border: 0;
- border-radius: 50%;
- background: #f1f5f3;
- color: #37574d;
- cursor: pointer;
-}
-.care-type-heading svg,.care-type-group h3 svg {
- width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7;
- stroke-linecap: round; stroke-linejoin: round;
-}
-.care-type-scroll {
- min-height: 0;
- overflow-y: auto;
- overscroll-behavior-y: contain;
- scroll-padding-block: 8px;
- padding: 14px 16px;
-}
-.care-type-options { display: grid; gap: 16px; }
-.care-type-group { min-width: 0; }
-.care-type-group h3 {
- display: flex;
- align-items: center;
- gap: 7px;
- margin: 0 0 6px;
- color: #286653;
- font-size: 1rem;
- line-height: 1.4;
- font-weight: 700;
-}
-.care-type-group h3 svg { width: 17px; height: 17px; flex: none; }
-.care-type-group-list {
- overflow: hidden;
- border: 1px solid #cdded6;
- border-radius: 12px;
-}
-.care-type-option {
- display: flex;
- align-items: center;
- justify-content: space-between;
- gap: 8px;
- box-sizing: border-box;
- min-height: 48px;
- padding: 7px 12px;
- background: #fff;
- color: #193a31;
- text-decoration: none;
-}
-.care-type-option + .care-type-option { border-top: 1px solid #e0e9e4; }
-.care-type-option[hidden],.care-type-group[hidden] { display: none; }
-.care-type-copy { display: grid; gap: 1px; min-width: 0; }
-.care-type-copy strong, .care-type-copy > span {
- word-break: keep-all;
- overflow-wrap: anywhere;
-}
-.care-type-copy strong { font-size: 1.125rem; line-height: 1.35; font-weight: 700; letter-spacing: -.025em; }
-.care-type-copy > span { font-size: .9375rem; line-height: 1.4; color: #485f55; }
-.care-type-option[aria-current="true"] { background: #e6f5ee; box-shadow: inset 3px 0 #197457; }
-.care-type-selected { flex: none; color: #155940; font-size: .875rem; font-weight: 700; }
-.care-type-tools { margin-top: 14px; }
-.care-type-all,.care-type-help summary,.care-type-help a {
- display: inline-flex; align-items: center; min-height: 44px;
- border: 0; background: none; color: #285e4b; font: inherit; font-size: .9375rem; cursor: pointer;
-}
-.care-type-all { padding: 0 8px 0 0; text-decoration: underline; text-underline-offset: 3px; }
-.care-type-help summary { display: list-item; width: fit-content; align-content: center; }
-.care-type-help { line-height: 1.55; font-size: 1rem; }
-.care-type-help p { margin: 6px 0; }
-.care-type-panel :is(a,button,summary):focus-visible { outline: 3px solid #08795d; outline-offset: -3px; }
-.care-type-toggle:focus-visible { outline: 3px solid #08795d; outline-offset: 2px; }
-@media (hover: hover) {
- .care-type-option:hover { background: #eef7f2; }
- .care-type-heading [data-close]:hover { background: #deebe4; }
+.care-focus-types [aria-current="true"] { background:#004541; color:#fff; }
+.care-focus-types [data-type] svg { box-sizing:content-box; flex:none; width:22px; height:22px; padding:5px; border-radius:10px; background:#dff5ed; color:#0b886a; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.care-focus-types [data-type]:nth-child(3n+2) svg { background:#e8e4ff; color:#7751c4; }
+.care-focus-types [data-type]:nth-child(3n) svg { background:#fff0dc; color:#c57c20; }
+.care-focus-types :is(a,button):focus-visible,.care-type-toggle:focus-visible { outline:3px solid #08795d; outline-offset:-3px; }
+@media(max-width:360px) {
+ dialog.care-focus-types { padding:12px; }
+ .care-focus-types [data-type] { gap:5px; padding:8px 6px; }
 }
 @media (max-width: 420px) {
  body.stitch-desktop.hc-integrated.care-map-page:not(.care-map-focus)[data-care-mode="map"] .care-type-header {
@@ -208,11 +113,4 @@ dialog.care-type-panel {
   padding-inline: 0;
  }
 }
-@media (min-width: 740px) {
- dialog.care-type-panel { width: min(46rem, calc(100% - 2 * var(--type-side))); }
- .care-type-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
- .care-type-group:last-child { grid-column: 1 / -1; }
- .care-type-group:last-child .care-type-group-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
- .care-type-group:last-child .care-type-option + .care-type-option { border-top: 0; border-left: 1px solid #e0e9e4; }
-}
-/** SOFTM-MOBILE-POPUP END */
+/* SOFTM-TYPE-GRID END */
