@@ -199,3 +199,73 @@ body.care-map-page #detailSheet.care-detail-dragging,.care-detail-peek.care-deta
  body.care-map-page #detailSheet,.care-detail-peek { transition:none; }
 }
 /** SOFTM-DETAIL-PEEK END */
+
+/** SOFTM-CONTACT-INFO START 날짜:20261129 : 작은 창에서는 기호·이름 옆에 값을 두고 넓은 창에서만 연락 항목을 나란히 표시 */
+.care-detail-contact { container: care-contact / inline-size; }
+.care-detail-contact .care-contact-icon {
+    flex: none;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    padding: 3px;
+    border-radius: 5px;
+    color: #236b5c;
+    background: #eaf3ee;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+body.care-map-page .care-detail-contact .care-contact-address-line,
+body.care-map-page .care-detail-contact .basic-live-item {
+    display: grid;
+    grid-template-columns: 5rem minmax(0,1fr);
+    gap: 3px 8px;
+    align-items: baseline;
+}
+body.care-map-page .care-detail-contact .care-detail-label,
+body.care-map-page .care-detail-contact .basic-live-item dt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: #4c655b;
+}
+body.care-map-page .care-detail-contact .care-address-toolbar {
+    flex-wrap: wrap;
+    gap: 0 10px;
+    margin: 0 0 2px;
+}
+body.care-map-page .care-detail-contact .basic-live-card { margin: 0; }
+body.care-map-page .care-detail-contact .basic-live-grid {
+    grid-template-columns: minmax(0,1fr);
+    gap: 0 16px;
+    margin: 0;
+}
+body.care-map-page .care-detail-contact .basic-live-item { padding: 9px 0; }
+body.care-map-page .care-detail-contact .basic-live-item dd,
+body.care-map-page .care-detail-contact .basic-live-item dd a {
+    min-width: 0;
+    margin: 0;
+    color: #273e35;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-line;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+body.care-map-page .care-detail-contact .basic-live-item dd a {
+    display: inline;
+    color: #176553;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+@container care-contact (min-width: 400px) {
+    body.care-map-page .care-detail-contact .basic-live-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    body.care-map-page .care-detail-contact .basic-live-item:not(.wide) { grid-template-columns: minmax(0,1fr); align-content: start; }
+    body.care-map-page .care-detail-contact .basic-live-item:not(.wide) dd { padding-left: 28px; }
+}
+/** SOFTM-CONTACT-INFO END */

@@ -20,11 +20,29 @@
         if (/iPhone|iPad|iPod/i.test(ua)) return {href:`nmap://navigation?${query}`, web, label:'네이버 내비 길안내'};
         return {href:web, web, label:'길안내'};
     }
-    /** SOFTM-INFO-SHEET START 날짜:20260917 : 주소와 관련된 길안내·복사·공유를 정보 바로 아래에 모아 헤더를 간결하게 유지 */
-    function address(c, point, type = 'daycare') {
-        return `<div class="care-detail-address"><span class="care-detail-label">주소</span><div class="care-detail-address-content"><span>${escape(c.a || '주소 미공개')}</span></div><div class="care-address-toolbar">${popupButton(c,point)}<button type="button" data-care-address="${escape(c.a || '')}" aria-label="주소 복사" ${c.a?'':'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></svg><span>주소 복사</span></button>${shareButton(c,type)}</div><span class="care-detail-address-status" role="status"></span></div>`;
+    /** SOFTM-CONTACT-INFO START 날짜:20261129 : 주소와 등록 연락처를 같은 기호와 읽을 수 있는 이름으로 표시 */
+    const contactIcons = {
+        address: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+        phone: '<path d="m5 3 3-1 3 6-2 2a15 15 0 0 0 5 5l2-2 6 3-1 3c-.4 1.3-1.8 2-3.1 1.7C10.2 18.9 4.8 13.4 3.2 6.1 3 4.8 3.7 3.5 5 3Z"/>',
+        hours: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+        email: '<rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="m3.5 6 8.5 6 8.5-6"/>',
+        website: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+        parking: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9.5 17V7.5H13a3 3 0 0 1 0 6H9.5"/>'
+    };
+    function contactIcon(key) {
+        return `<svg class="care-contact-icon" data-icon="${key}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${contactIcons[key]}</svg>`;
     }
-    /** SOFTM-INFO-SHEET END */
+    function address(c, point, type = 'daycare') {
+        return `<div class="care-detail-address">
+            <div class="care-contact-address-line">
+                <span class="care-detail-label">${contactIcon('address')}주소</span>
+                <div class="care-detail-address-content"><span>${escape(c.a || '주소 미공개')}</span></div>
+            </div>
+            <div class="care-address-toolbar">${popupButton(c,point)}<button type="button" data-care-address="${escape(c.a || '')}" aria-label="주소 복사" ${c.a?'':'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V3H3v13h5"/></svg><span>주소 복사</span></button>${shareButton(c,type)}</div>
+            <span class="care-detail-address-status" role="status"></span>
+        </div>`;
+    }
+    /** SOFTM-CONTACT-INFO END */
     /** SOFTM-LIST-NAVIGATION START 날짜:20260911 : 목록에서 목적지 행동을 아이콘과 문구가 함께 있는 버튼으로 바로 인식하도록 제공 */
     function listButton(c, point) {
         const route = links(c, point);
@@ -295,6 +313,6 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installDetailResize, { once: true });
     else installDetailResize();
     /** SOFTM-POPUP-CONTEXT END */
-    window.CareDetailLayout = {swipeStep,scroller, refresh, reset, focus, beginInstitution, navigation, address, listButton, popupButton, shareButton, institutionUrl, links, externalMaps}; // SOFTM-DETAIL-SWIPE 날짜:20261005 : 제스처 판정과 상세 조작을 함께 제공해 회귀 검증
+    window.CareDetailLayout = {swipeStep,scroller, refresh, reset, focus, beginInstitution, navigation, address, contactIcon, listButton, popupButton, shareButton, institutionUrl, links, externalMaps}; // SOFTM-DETAIL-SWIPE 날짜:20261005 : 제스처 판정과 상세 조작을 함께 제공해 회귀 검증
 })();
 /** SOFTM-DETAIL-LAYOUT END */

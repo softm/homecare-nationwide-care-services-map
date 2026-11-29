@@ -97,13 +97,38 @@
                     : '등록 정원은 빈자리, 등록 인력은 실제 근무조를 뜻하지 않습니다.';
         return { confirmed, verify, unknown, note };
     }
-    /** SOFTM-DETAIL-SPECIALTIES START 날짜:20261121 : 확인된 특화 전체를 먼저 노출하고 세부 유형과 자료 시점도 제공 */
+    /** SOFTM-DETAIL-SPECIALTIES START 날짜:20261129 : 첫 서비스와 급여 방식을 한 줄에서 읽고 전체 등재 내용은 펼쳐 확인 */
+    function featurePreview(item) {
+        const types = item.services.map(service => service.label).join(' · ');
+        const namesWithType = {
+            cognitive: '인지활동형 프로그램',
+            respite: '가족휴가제',
+            integrated: '통합재가서비스'
+        };
+        if (Object.hasOwn(namesWithType, item.id)) return `${namesWithType[item.id]}(${types})`;
+        return types || item.label;
+    }
+
     function renderFeatures(report) {
         if (!report?.items?.length) return '';
         const sourceDate = String(report.sourceDate || '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
-        const badges = report.items.map(item => `<li>${escape(item.label)}</li>`).join('');
-        const services = report.items.map(item => `<li><b>${escape(item.label)}</b><span>${item.services.map(service => escape(service.label)).join(' · ')}</span></li>`).join('');
-        return `<section class="care-detail-features" aria-label="확인된 특화서비스"><h3>확인된 특화서비스</h3><ul class="care-feature-badges">${badges}</ul><p class="care-feature-source">공단 기관검색 · 특화자료 기준 ${escape(sourceDate || '미확인')}</p><details class="care-feature-guide"><summary>세부 유형·이용 안내</summary><ul>${services}</ul><p>공단 검색자료에 등재된 서비스입니다. 현재 이용 대상·운영 일정은 기관에 확인해 주세요.</p></details></section>`;
+        const additional = report.items.length - 1;
+        const services = report.items.map(item => {
+            const types = item.services.map(service => service.label).join(' · ');
+            const detail = types && types !== item.label ? `<span>${escape(types)}</span>` : '';
+            return `<li><b>${escape(item.label)}</b>${detail}</li>`;
+        }).join('');
+        return `<details class="care-detail-features">
+            <summary><span class="care-feature-label">제공 서비스</span>
+                <span class="care-feature-preview">${escape(featurePreview(report.items[0]))}</span>
+                ${additional ? `<span class="care-feature-count">외 ${additional}개</span>` : ''}
+            </summary>
+            <div class="care-feature-content">
+                <ul>${services}</ul>
+                <p class="care-feature-source">공단 기관검색 · 특화자료 기준 ${escape(sourceDate || '미확인')}</p>
+                <p>현재 이용 대상·운영 일정은 기관에 확인해 주세요.</p>
+            </div>
+        </details>`;
     }
     /** SOFTM-DETAIL-SPECIALTIES END */
     /** SOFTM-DETAIL-ESSENTIALS START 날짜:20261121 : 반복 평가·빈 상태 상자를 없애고 실제 누락과 펼쳐볼 상담 질문만 표시 */
@@ -114,7 +139,7 @@
         const missing = [...new Set(data.unknown.map(value => value.label))];
         const source = context.source || (type === 'nursing-hospital' ? '건강보험심사평가원 요양기관 개설현황' : '국민건강보험공단 공개 수집 자료');
         const sourceDate = context.sourceDate || '미확인';
-        const summary = `${render(c, type, { showNote: false })}${type === 'nursing-hospital' ? '' : renderFeatures(context.features)}`;
+        const summary = `${render(c, type, { showNote: false, showEvaluation: true })}${type === 'nursing-hospital' ? '' : renderFeatures(context.features)}`;
         if (context.hideReview) return summary;
         return `${summary}<section class="care-decision-review" aria-label="추가 확인 정보">${staff.length ? `<p class="care-review-staff"><b>추가 등록 인력</b><span>${staff.map(escape).join(' · ')}</span></p>` : ''}${missing.length ? `<p class="care-review-missing"><b>공개자료 미확인</b><span>${missing.map(escape).join(' · ')}</span></p>` : ''}<details class="care-review-questions"><summary><span>상담할 때 확인하기</span><span class="care-review-count">${data.verify.length}개 항목</span></summary><ul>${data.verify.map(item).join('')}</ul><p class="care-review-note">${escape(data.note)}</p></details><p class="care-review-source">${escape(source)}<span>검색자료 기준 ${escape(sourceDate)}</span></p></section>`; // SOFTM-DETAIL-REVIEW-REMOVE 날짜:20261128 : 지도 상세에서는 상담 질문·출처 묶음을 숨기고 핵심 수치와 특화만 유지
     }
@@ -131,11 +156,26 @@
         const year = /^\d{4}-\d{2}-\d{2}$/.test(String(c.d || '')) ? `지정 ${String(c.d).slice(0,4)}년` : '지정연도 미확인';
         return [first, second || `장기요양 복지용구 · ${year}`];
     }
-    function render(c, type, { showNote = true } = {}) { // SOFTM-DETAIL-ESSENTIALS 날짜:20261121 : 상세의 자료 해설은 상담 펼침 안에서 한 번만 표시
+    /** SOFTM-DETAIL-EVALUATION START 날짜:20261129 : 상세에서는 공단 등급과 실제 평가총점을 먼저 읽고 정원·인력을 이어서 확인 */
+    function render(c, type, { showNote = true, showEvaluation = false } = {}) {
         const { cells, note } = summary(c, type);
+        let evaluation = '';
+        if (showEvaluation && type !== 'nursing-hospital') {
+            const grade = cells.shift();
+            const hasScore = Number.isFinite(c.es) && c.es >= 0 && c.es <= 100;
+            evaluation = `<dl class="care-decision-grid care-decision-evaluation">
+                <div><dt>공단 평가등급</dt><dd>${escape(grade.value)}</dd><span>${escape(grade.detail)}</span></div>
+                <div class="care-decision-score"><dt>평가총점 <small>(100점 만점)</small></dt>
+                    <dd>${hasScore ? c.es.toFixed(2) + '점' : '미공개'}</dd>
+                    ${hasScore ? `<meter min="0" max="100" value="${c.es}" aria-hidden="true"></meter>` : ''}
+                </div>
+            </dl>`;
+        }
         const html = cells.map(({ label, value, detail }) => `<div class="care-decision-cell"><dt>${escape(label)}</dt><dd>${escape(value)}</dd>${detail ? `<span class="care-decision-context">${escape(detail)}</span>` : ''}</div>`).join('');
-        return `<section class="care-decision-summary" aria-label="기관 판단 요약"><dl class="care-decision-grid" style="--care-decision-columns:${cells.length}">${html}</dl>${showNote && note ? `<p class="care-decision-note">${escape(note)}</p>` : ''}</section>`; // SOFTM-DETAIL-ESSENTIALS 날짜:20261121 : 목록의 기존 해설은 유지하고 상세의 중복만 제거
+        const facts = cells.length ? `<dl class="care-decision-grid" style="--care-decision-columns:${cells.length}">${html}</dl>` : '';
+        return `<section class="care-decision-summary" aria-label="기관 판단 요약">${evaluation}${facts}${showNote && note ? `<p class="care-decision-note">${escape(note)}</p>` : ''}</section>`;
     }
+    /** SOFTM-DETAIL-EVALUATION END */
     globalThis.CareDecisionSummary = { summary, render, review, renderReview, staffText, markerLines }; // SOFTM-CANDIDATE-FACTS 날짜:20261121 : 맞춤 후보도 지도 목록과 같은 유형별 지표·누락 판정을 사용
     /** SOFTM-MARKER-INSIGHTS END */
 })();
