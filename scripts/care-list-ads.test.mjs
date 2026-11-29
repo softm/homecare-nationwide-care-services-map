@@ -251,7 +251,12 @@ function setupPage({ list = true, desktop = true, userAgent = '', dialogWidth = 
         };
     }
     for (const id of ['list', 'careAdBanner', 'careAdBannerHost', 'careListTopAd', 'careListTopAdHost', 'welcomeAdHost', 'welcomeAdDialog', 'welcomeAdClose', 'careCompareAdHost', 'careRouteAdHost']) hosts.set(id, host());
+    const visibilityEvents = new EventTarget();
     const document = {
+        hidden: false,
+        addEventListener: visibilityEvents.addEventListener.bind(visibilityEvents),
+        removeEventListener: visibilityEvents.removeEventListener.bind(visibilityEvents),
+        dispatchEvent: visibilityEvents.dispatchEvent.bind(visibilityEvents),
         head: { appendChild(script) { scripts.push(script); }, append(script) { scripts.push(script); } },
         createElement: tagName => ({ tagName, remove() {} }),
         querySelectorAll: selector => [...hosts.values()].flatMap(node => node.querySelectorAll(selector)),
@@ -506,6 +511,20 @@ test('지도 환영창의 유료 지면을 제외하는 조건과 명시한 직�
     }
 });
 /** SOFTM-WELCOME-MAP END */
+test('앱이 백그라운드로 가면 환영 광고를 닫고 다시 보일 때 자동 재요청하지 않는다', () => {
+    const state = setupPage({ list: false, userAgent: 'Mobile AdMobNative/1 DolbomWelcomeAdFit/1' });
+    state.scope.initWelcomeAd();
+    state.scope.document.hidden = true;
+    state.scope.document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(state.hosts.get('welcomeAdHost').hidden, true);
+    assert.equal(state.destroyed.length, 1);
+    assert.equal(state.bridgeCalls.at(-1), 'close');
+    state.scope.document.hidden = false;
+    state.scope.document.dispatchEvent(new Event('visibilitychange'));
+    state.hosts.get('welcomeAdDialog').close();
+    assert.equal(state.destroyed.length, 1);
+    assert.equal(state.scripts.length, 1);
+});
 test('실제 모드 정리는 이전 목록·숨은 호스트를 파괴하되 비교·경로는 보존하고 늦은 fallback도 차단한다', () => {
     const state = setupPage({ list: false });
     state.scope.initCareAds();

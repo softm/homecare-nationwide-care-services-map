@@ -448,8 +448,11 @@ function initWelcomeAd(){
    queueCareAdFit();
   }
  }
+ function releaseIfBackgrounded(){
+  if(document.hidden)clearPaid();
+ }
  function requestWhenReady(attempt){
-  if(!dialog.open || CareListMode.isList())return;
+  if(document.hidden || !dialog.open || CareListMode.isList())return;
   let status;
   try{status=window.prompt('DOLBOM_WELCOME_ADFIT','open');}catch{return;}
   if(status==='ready'){
@@ -461,6 +464,7 @@ function initWelcomeAd(){
  }
  $('welcomeAdClose').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
+  if(supportsWelcome)document.removeEventListener('visibilitychange',releaseIfBackgrounded);
   clearPaid();
   delete window.careWelcomeAdLoaded;delete window.careWelcomeAdFailed;
   try{sessionStorage.setItem('careWelcomeAdShown','1');}catch{}
@@ -478,8 +482,10 @@ function initWelcomeAd(){
   return;
  }
  if(!['hybrid','kakao'].includes(config.mode) || !slot?.unit || dialog.clientWidth<slot.width)return;
- if(supportsWelcome)requestWhenReady(0);
- else if(!app)requestBanner();
+ if(supportsWelcome){
+  document.addEventListener('visibilitychange',releaseIfBackgrounded);
+  requestWhenReady(0);
+ }else if(!app)requestBanner();
 }
 /** SOFTM-WELCOME-MAP END */
 function initExpandedCareAds(){const zone=$('careListTopAd');if(!zone)return;zone.hidden=CareListMode.isList()||!renderConfiguredAd($('careListTopAdHost'),'listTop')}
