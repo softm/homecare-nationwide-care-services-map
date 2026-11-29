@@ -36,6 +36,7 @@ test('행정구역 조회는 자동 화면 조회를 막고 명시 재검색에�
     assert.match(html,/careRegionSearchScope\)\{hideLoading\(\);setStatus/);
     assert.match(html,/reason==='manual'\)\{clearRegionSearchScope\(\);CareRegionEntry\.markManual\('viewport'\)\}/);
     assert.match(html,/activateRegionSearchScope\(province,city\);fitRegionSearchScope\(scope\)/);
+    assert.match(html,/shouldTightenRegionFit\(box,map\.getBounds\(\)\)[\s\S]*map\.setZoom\(map\.getZoom\(\)\+1\)/);
     assert.match(html,/loadMarkers\(filtered,\{fit:false,regionText:`지역 조건 · \$\{scope\.label\}`/);
     assert.match(html,/region-outlines\.js\?v=20261128-region-scope1/);
     assert.match(html,/new window\.naver\.maps\.Polygon\(\{map,paths:\[points\],fillColor:'#00c8ff',fillOpacity:\.14/);

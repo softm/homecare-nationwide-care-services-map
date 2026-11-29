@@ -39,6 +39,13 @@ test('모든 시도·시군구가 사각형이 아닌 닫힌 실제 외곽선을
     assert.ok(outlines['서울특별시|강남구'][0].length>4,'단순 사각형이 아닌 실제 경계를 유지');
 }); // SOFTM-REGION-OUTLINE 날짜:20261128 : 지역 선택 지도에 공식 행정구역 형태를 표시
 
+test('지역 맞춤 뒤 여백이 충분할 때만 한 단계 확대한다',()=>{
+    const box=[0,0,10,4];
+    assert.equal(api.shouldTightenRegionFit(box,bounds(-4,-5,14,9)),true);
+    assert.equal(api.shouldTightenRegionFit(box,bounds(-2,-1,12,5)),false);
+    assert.equal(api.shouldTightenRegionFit(box,bounds(0,0,10,4)),false);
+}); // SOFTM-REGION-FILL 날짜:20261129 : 꽉 찬 지역 표시와 과도한 경계 잘림 사이의 확대 기준 고정
+
 test('수도권 화면에서 9점 사이에 있던 인천·부천·광명 지역을 모두 포함', () => {
     const selected = api.select(data.daycare, viewport);
     const ids = new Set(selected.candidates.map(row => row.i));
