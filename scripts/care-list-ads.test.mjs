@@ -222,8 +222,11 @@ function setupPage({ list = true, desktop = true, userAgent = '', dialogWidth = 
     function host() {
         let html = '', ads = [];
         const paragraph = { textContent: '' };
-        const listeners = new Map();
+        const listeners = new Map(), attributes = new Map();
         return { hidden: false, open: false, textContent: '', clientWidth: dialogWidth,
+            setAttribute(name, value) { attributes.set(name, String(value)); },
+            getAttribute(name) { return attributes.get(name); },
+            click() { this.onclick?.(); listeners.get('click')?.(); },
             get innerHTML() { return html; },
             set innerHTML(value) {
                 html = value;
@@ -250,8 +253,10 @@ function setupPage({ list = true, desktop = true, userAgent = '', dialogWidth = 
             addEventListener(name, callback) { listeners.set(name, callback); }
         };
     }
-    for (const id of ['list', 'careAdBanner', 'careAdBannerHost', 'careListTopAd', 'careListTopAdHost', 'welcomeAdHost', 'welcomeAdDialog', 'welcomeAdClose', 'careCompareAdHost', 'careRouteAdHost']) hosts.set(id, host());
+    for (const id of ['list', 'careAdBanner', 'careAdBannerHost', 'careListTopAd', 'careListTopAdHost', 'welcomeAdHost', 'welcomeAdDialog', 'welcomeAdClose', 'welcomeAdStatus', 'welcomeAdStatusToggle', 'careCompareAdHost', 'careRouteAdHost']) hosts.set(id, host());
+    hosts.get('welcomeAdStatus').hidden = true;
     const visibilityEvents = new EventTarget();
+    const viewportEvents = new EventTarget();
     const document = {
         hidden: false,
         addEventListener: visibilityEvents.addEventListener.bind(visibilityEvents),
@@ -262,11 +267,14 @@ function setupPage({ list = true, desktop = true, userAgent = '', dialogWidth = 
         querySelectorAll: selector => [...hosts.values()].flatMap(node => node.querySelectorAll(selector)),
         querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
     };
-    const scope = { document, navigator: { userAgent }, $: id => hosts.get(id), esc: value => String(value || ''),
+    const scope = { document, navigator: { userAgent },
+        addEventListener: viewportEvents.addEventListener.bind(viewportEvents),
+        removeEventListener: viewportEvents.removeEventListener.bind(viewportEvents),
+        dispatchEvent: viewportEvents.dispatchEvent.bind(viewportEvents), $: id => hosts.get(id), esc: value => String(value || ''),
         prompt(message, operation) { assert.equal(message, 'DOLBOM_WELCOME_ADFIT'); bridgeCalls.push(operation); return bridgeStatus; },
         CareListMode: { isList: () => list }, matchMedia: query => ({ matches: query.includes('max-width') ? !desktop : desktop }),
         location: { href: 'https://dolbomhannun.kr/index.html' }, URL,
-        setTimeout(callback, delay) { callback.delay = delay; timers.push(callback); return callback; }, clearTimeout(value) { clearedTimers.push(value); },
+        setTimeout(callback, delay) { const handle = () => callback(); handle.delay = delay; timers.push(handle); return handle; }, clearTimeout(value) { clearedTimers.push(value); },
         adRefreshTimer: 'pending-ad-refresh', adfit: { destroy: unit => destroyed.push(unit) },
         sessionStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) }
     };
@@ -395,6 +403,117 @@ test('앱 준비 중에는 배너 요청을 미루고 준비 완료 후에만 �
     assert.equal(state.bridgeCalls.filter(call => call === 'open').length, 2);
 });
 
+test('처음에 숨겨진 앱 WebView는 팝업이 보인 뒤 정확히 한 번 요청한다', () => {
+    const state = setupPage({ list: false, userAgent: registeredApp });
+    const document = state.scope.document;
+    document.hidden = true;
+    state.scope.initWelcomeAd();
+    assert.equal(state.scripts.length, 0);
+    assert.equal(state.bridgeCalls.length, 0);
+    document.hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    state.scope.dispatchEvent(new Event('resize'));
+    assert.deepEqual(state.bridgeCalls, ['open']);
+    assert.equal(state.scripts.length, 1);
+});
+
+test('앱의 광고 준비가 8초를 넘겨도 열린 창에서만 간격을 늘려 재확인한다', () => {
+    const state = setupPage({ list: false, userAgent: registeredApp });
+    state.setBridgeStatus('pending');
+    state.scope.initWelcomeAd();
+    for (const expected of [250, 500, 1000, 2000, 4000, 4000, 4000]) {
+        const next = state.timers.filter(timer => !state.clearedTimers.includes(timer));
+        assert.equal(next.length, 1);
+        assert.equal(next[0].delay, expected);
+        state.runDue(expected);
+        assert.equal(state.scripts.length, 0);
+    }
+    state.setBridgeStatus('ready');
+    state.runDue(4000);
+    assert.equal(state.scripts.length, 1);
+    state.scope.dispatchEvent(new Event('resize'));
+    assert.equal(state.scripts.length, 1);
+});
+
+test('초기 너비가 320 미만이어도 창이 넓어지면 환영 광고를 한 번만 요청한다', () => {
+    for (const userAgent of [mobileBrowser, registeredApp]) {
+        const state = setupPage({ list: false, userAgent, dialogWidth: 310 });
+        state.scope.initWelcomeAd();
+        state.runDue(100);
+        assert.equal(state.scripts.length, 0);
+        state.hosts.get('welcomeAdDialog').clientWidth = 320;
+        state.scope.dispatchEvent(new Event('resize'));
+        state.scope.dispatchEvent(new Event('resize'));
+        state.runDue(100);
+        assert.equal(state.scripts.length, 1);
+        const unit = state.scope.CARE_AD_CONFIG.kakao.welcome.mobile.unit;
+        assert.deepEqual(state.units('welcomeAdHost'), [unit]);
+    }
+});
+
+test('닫힌 환영창은 화면 표시와 크기 변경으로 되살아나지 않는다', () => {
+    const state = setupPage({ list: false, userAgent: registeredApp, dialogWidth: 310 });
+    state.scope.document.hidden = true;
+    state.scope.initWelcomeAd();
+    state.hosts.get('welcomeAdDialog').close();
+    state.scope.document.hidden = false;
+    state.scope.document.dispatchEvent(new Event('visibilitychange'));
+    state.hosts.get('welcomeAdDialog').clientWidth = 340;
+    state.scope.dispatchEvent(new Event('resize'));
+    state.runDue(5000);
+    assert.equal(state.scripts.length, 0);
+    assert.deepEqual(state.bridgeCalls, []);
+});
+
+test('환영창에서 실제 수신 또는 미수신 후 화면 이벤트가 추가 광고를 요청하지 않는다', () => {
+    for (const outcome of ['load', 'fail']) {
+        const state = setupPage({ list: false, userAgent: registeredApp });
+        state.scope.initWelcomeAd();
+        const unit = state.hosts.get('welcomeAdHost').querySelector('ins');
+        if (outcome === 'load') state.scope.careWelcomeAdLoaded(unit);
+        else state.scope.careWelcomeAdFailed(unit);
+        state.scope.dispatchEvent(new Event('resize'));
+        state.scope.document.dispatchEvent(new Event('visibilitychange'));
+        state.runDue(9000);
+        assert.equal(state.scripts.length, 1);
+        assert.equal(state.bridgeCalls.filter(call => call === 'open').length, 1);
+    }
+});
+
+test('환영창의 상태 버튼은 광고 요청 결과를 키보드로 열 수 있는 한국어 안내에 표시한다', () => {
+    const markup = page.match(/<button[^>]*id="welcomeAdStatusToggle"[^>]*>/)?.[0];
+    assert.ok(markup);
+    assert.match(markup, /aria-controls="welcomeAdStatus"/);
+    assert.match(markup, /aria-expanded="false"/);
+    assert.match(page, /id="welcomeAdStatus"[^>]*role="status"/);
+    for (const scenario of ['legacy', 'pending', 'script-error', 'no-fill', 'received']) {
+        const state = setupPage({ list: false, userAgent: scenario === 'legacy' ? androidWebView : registeredApp });
+        if (scenario === 'pending') state.setBridgeStatus('pending');
+        state.scope.initWelcomeAd();
+        const status = state.hosts.get('welcomeAdStatus'), button = state.hosts.get('welcomeAdStatusToggle');
+        const ad = state.hosts.get('welcomeAdHost').querySelector('ins');
+        if (scenario === 'script-error') state.scripts[0].onerror();
+        if (scenario === 'no-fill') state.scope.careWelcomeAdFailed(ad);
+        if (scenario === 'received') state.scope.careWelcomeAdLoaded(ad);
+        const messages = {
+            'legacy': /앱.*(연결|버전)/,
+            'pending': /준비.*대기/,
+            'script-error': /스크립트.*실패/,
+            'no-fill': /미게재/,
+            'received': /배너.*수신/
+        };
+        assert.equal(status.hidden, true);
+        button.click();
+        assert.equal(status.hidden, false);
+        assert.equal(button.getAttribute('aria-expanded'), 'true');
+        assert.match(status.textContent, messages[scenario]);
+        button.click();
+        assert.equal(button.getAttribute('aria-expanded'), 'false');
+        assert.equal(status.hidden, true);
+    }
+});
+
 test('앱이 거절했거나 대기 중 창을 닫으면 늦게 도착한 준비 완료가 광고를 열지 않는다', () => {
     const denied = setupPage({ list: false, userAgent: registeredApp });
     denied.setBridgeStatus('off');
@@ -402,15 +521,6 @@ test('앱이 거절했거나 대기 중 창을 닫으면 늦게 도착한 준비
     denied.runDue(1000);
     assert.equal(denied.scripts.length, 0);
     assert.equal(denied.hosts.get('welcomeAdHost').hidden, true);
-    const delayed = setupPage({ list: false, userAgent: registeredApp });
-    delayed.setBridgeStatus('pending');
-    delayed.scope.initWelcomeAd();
-    for (let i = 0; i < 64; ++i) delayed.runDue(1000);
-    const attempts = delayed.bridgeCalls.length;
-    assert.ok(attempts > 1 && attempts < 64, '준비 대기는 유한해야 한다');
-    delayed.setBridgeStatus('ready');
-    delayed.runDue(1000);
-    assert.equal(delayed.scripts.length, 0);
     const closed = setupPage({ list: false, userAgent: registeredApp });
     closed.setBridgeStatus('pending');
     closed.scope.initWelcomeAd();

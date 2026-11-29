@@ -10,6 +10,8 @@
 #welcomeAdDialog {box-sizing:border-box;width:min(392px,max(320px,calc(100% - 24px)),100%);max-width:100%;max-height:calc(100dvh - 16px);overflow:auto;border-radius:18px;color:#203d36;background:#fff}
 #welcomeAdDialog .welcome-ad-content {padding:20px 16px 16px}
 #welcomeAdTitle {font-size:1.25rem;line-height:1.45;word-break:keep-all}
+#welcomeAdStatusToggle {background:none;color:inherit;border:0;border-radius:4px;padding:0;font:inherit;letter-spacing:inherit}
+#welcomeAdStatus {margin:0;padding:0 16px 12px;text-align:center;font-size:.8125rem;line-height:1.5;color:#465c55;word-break:keep-all}
 #welcomeAdIntro {margin:4px 0 14px;font-size:.9375rem;color:#465c55}
 #welcomeAdClose {width:100%;min-height:46px;margin:0;background:#00574b;color:#fff;font-size:1rem}
 .welcome-banner:not([hidden]) {display:grid;justify-items:center}
@@ -246,11 +248,12 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <!-- SOFTM-WELCOME-MAP START 날짜:20261129 : 지도 시작 버튼을 먼저 고정하고 실제 광고 또는 직접 제휴 배너만 그 아래 노출 -->
 <dialog class="welcome-ad-dialog" id="welcomeAdDialog" aria-labelledby="welcomeAdTitle" aria-describedby="welcomeAdIntro">
  <div class="welcome-ad-content">
-  <h2 id="welcomeAdTitle">돌봄한눈에 오신 걸 환영해요</h2>
+  <h2 id="welcomeAdTitle"><button type="button" id="welcomeAdStatusToggle" aria-expanded="false" aria-controls="welcomeAdStatus" aria-label="돌봄한눈에 오신 걸 환영해요 · 배너 상태 보기">돌봄한눈에 오신 걸 환영해요</button></h2>
   <p id="welcomeAdIntro">지도에서 우리 동네 돌봄기관을 찾아보세요.</p>
   <button type="button" class="welcome-ad-close" id="welcomeAdClose" autofocus>지도에서 시작하기</button>
  </div>
  <div class="welcome-banner" id="welcomeAdHost" aria-label="광고" hidden></div>
+ <p id="welcomeAdStatus" role="status" hidden></p>
 </dialog>
 <!-- SOFTM-WELCOME-MAP END -->
 <div class="toast" id="toast" hidden></div>
@@ -412,9 +415,25 @@ function initWelcomeAd(){
  const config=careAdConfig(),slot=config.kakao?.welcome?.mobile;
  const app=Boolean(window.CARE_NATIVE_ADS);
  const supportsWelcome=app && /\bDolbomWelcomeAdFit\/1\b/.test(window.navigator.userAgent);
- let timer,ad,granted=false;
+ // The SDK response timeout starts after the request. Waiting for the app to become
+ // visible or settle consent must not consume that timeout.
+ const status=$('welcomeAdStatus'),toggle=$('welcomeAdStatusToggle');
+ let responseTimer,readinessTimer,ad,granted=false,waiting=true,retryDelay=250;
+ let stage='';
+ const setStatus=message=>{stage=message;status.textContent=stage;};
+ toggle.onclick=()=>{
+  status.hidden=!status.hidden;
+  toggle.setAttribute('aria-expanded',String(!status.hidden));
+  if(!status.hidden && app && /\bDolbomApp\/\d+/.test(window.navigator.userAgent)){
+   try{
+    const detail=window.prompt('DOLBOM_WELCOME_ADFIT','status');
+    if(typeof detail==='string' && detail.startsWith('진단: '))status.textContent=stage+' · '+detail.slice(4,164);
+   }catch{}
+  }
+ };
  function clearPaid(){
-  clearTimeout(timer);
+  clearTimeout(responseTimer);
+  clearTimeout(readinessTimer);
   if(ad){
    const unit=ad.dataset.adUnit;
    ad=null;
@@ -428,64 +447,108 @@ function initWelcomeAd(){
   host.hidden=true;
  }
  function requestBanner(){
+  waiting=false;
   host.hidden=false;
   host.innerHTML=kakaoIns(slot);
   ad=host.querySelector('ins');
+  const requestedAd=ad;
+  setStatus('카카오 배너 요청 중');
   ad.dataset.adOnload='careWelcomeAdLoaded';
   ad.dataset.adOnfail='careWelcomeAdFailed';
-  window.careWelcomeAdLoaded=loaded=>{if(ad && loaded===ad)clearTimeout(timer);};
-  window.careWelcomeAdFailed=failed=>{if(ad && failed===ad)clearPaid();};
-  timer=setTimeout(()=>{
+  window.careWelcomeAdLoaded=loaded=>{
+   if(!ad || loaded!==ad)return;
+   clearTimeout(responseTimer);
+   setStatus('카카오 배너 수신');
+  };
+  window.careWelcomeAdFailed=failed=>{
+   if(!ad || failed!==ad)return;
+   setStatus('카카오 미게재 응답 · 표시할 광고를 받지 못했습니다.');
+   clearPaid();
+  };
+  responseTimer=setTimeout(()=>{
    if(!ad || !dialog.open)return;
    const rect=ad.querySelector('iframe')?.getBoundingClientRect();
-   if(!rect || rect.width<=0 || rect.height<=0)clearPaid();
+   if(rect?.width>0 && rect?.height>0){setStatus('카카오 배너 표시');return;}
+   setStatus('응답 시간 초과 · 배너 표시를 확인하지 못했습니다.');
+   clearPaid();
   },8000);
   if(app){
-   // Only this registered WebView placement may load the web SDK alongside native AdMob.
    ad.dataset.adfitReady='1';
-   loadCareAdFitScript(clearPaid);
-  }else{
-   queueCareAdFit();
+   loadCareAdFitScript(()=>{
+    if(ad!==requestedAd)return;
+    setStatus('카카오 광고 스크립트 로드 실패');
+    clearPaid();
+   });
+  }else queueCareAdFit();
+ }
+ function requestWhenReady(){
+  clearTimeout(readinessTimer);
+  if(!waiting || !dialog.open || CareListMode.isList())return;
+  if(document.hidden){setStatus('앱 화면이 보일 때까지 대기 중');return;}
+  if(dialog.clientWidth<slot.width){
+   setStatus('배너 너비 대기 중 · 현재 '+dialog.clientWidth+'px / 필요한 너비 '+slot.width+'px');
+   return;
   }
- }
- function releaseIfBackgrounded(){
-  if(document.hidden)clearPaid();
- }
- function requestWhenReady(attempt){
-  if(document.hidden || !dialog.open || CareListMode.isList())return;
-  let status;
-  try{status=window.prompt('DOLBOM_WELCOME_ADFIT','open');}catch{return;}
-  if(status==='ready'){
+  if(!app){requestBanner();return;}
+  let permission;
+  try{permission=window.prompt('DOLBOM_WELCOME_ADFIT','open');}catch{
+   waiting=false;
+   setStatus('앱 광고 연결 실패');
+   return;
+  }
+  if(permission==='ready'){
    granted=true;
    requestBanner();
-  }else if(status==='pending' && attempt<32){
-   timer=setTimeout(()=>requestWhenReady(attempt+1),250);
+  }else if(permission==='pending'){
+   setStatus('앱 광고 준비 대기 중');
+   readinessTimer=setTimeout(requestWhenReady,retryDelay);
+   retryDelay=Math.min(4000,retryDelay*2);
+  }else{
+   waiting=false;
+   setStatus('앱에서 광고 요청을 허용하지 않았습니다.');
+  }
+ }
+ function onVisibilityChange(){
+  if(document.hidden){
+   clearTimeout(readinessTimer);
+   if(granted){clearPaid();setStatus('앱이 백그라운드로 이동해 배너를 닫았습니다.');}
+  }else if(waiting){
+   retryDelay=250;
+   requestWhenReady();
   }
  }
  $('welcomeAdClose').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
-  if(supportsWelcome)document.removeEventListener('visibilitychange',releaseIfBackgrounded);
+  waiting=false;
+  window.removeEventListener('resize',requestWhenReady);
+  document.removeEventListener('visibilitychange',onVisibilityChange);
   clearPaid();
   delete window.careWelcomeAdLoaded;delete window.careWelcomeAdFailed;
   try{sessionStorage.setItem('careWelcomeAdShown','1');}catch{}
  },{once:true});
  host.replaceChildren();
  host.hidden=true;
+ status.hidden=true;
+ toggle.setAttribute('aria-expanded','false');
  dialog.showModal();
- if(!config.enabled)return;
+ if(!config.enabled){setStatus('환영 배너 사용 중지');return;}
  if(config.mode==='direct'){
   const item=activeDirectAd();
   if(item?.action==='partner-inquiry'){
    host.innerHTML=`<button type="button" class="welcome-partner" data-partner-inquiry data-partner-placement="지도 환영창" aria-haspopup="dialog"><small>${esc(item.label)}</small><strong>${esc(item.title)}</strong><span class="welcome-partner-action">${esc(item.cta)}</span></button>`;
   }else host.innerHTML=item?directAdHtml(item):'';
   host.hidden=!item;
+  setStatus('직접 제휴 모드');
   return;
  }
- if(!['hybrid','kakao'].includes(config.mode) || !slot?.unit || dialog.clientWidth<slot.width)return;
- if(supportsWelcome){
-  document.addEventListener('visibilitychange',releaseIfBackgrounded);
-  requestWhenReady(0);
- }else if(!app)requestBanner();
+ if(!['hybrid','kakao'].includes(config.mode) || !slot?.unit){setStatus('환영 배너 미설정');return;}
+ if(app && !supportsWelcome){
+  setStatus('앱 광고 연결 표식 없음 · 앱 버전 또는 SDK 등록 상태를 확인해 주세요.');
+  return;
+ }
+ document.addEventListener('visibilitychange',onVisibilityChange);
+ window.addEventListener('resize',requestWhenReady);
+ requestWhenReady();
 }
 /** SOFTM-WELCOME-MAP END */
 function initExpandedCareAds(){const zone=$('careListTopAd');if(!zone)return;zone.hidden=CareListMode.isList()||!renderConfiguredAd($('careListTopAdHost'),'listTop')}
