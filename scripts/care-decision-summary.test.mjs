@@ -27,6 +27,22 @@ assert.match(render({ ...base, t: 'B03,H31' }, 'dementia'), /등록 정원/);
 assert.equal(globalThis.CareDecisionSummary.staffText({cw:0}, 'cw'), '0명');
 assert.equal(globalThis.CareDecisionSummary.staffText({cw:0,staffMissing:true}, 'cw'), '미확인');
 assert.equal(globalThis.CareDecisionSummary.staffText({}, 'cw'), '미확인');
+/** SOFTM-LIST-SCORE START 날짜:20261129 : 0점·소수·미공개·병원의 평가 값이 상세와 밝힌 근거에 맞는지 검사 */
+const { evaluationScore } = globalThis.CareDecisionSummary;
+const listFacts = (es, type = 'facility') => render({ ...base, es }, type, { showListScore:true });
+for (const [es, expected] of [[0,'0.00점'],[93.75,'93.75점'],[91.4,'91.40점'],[100,'100.00점']]) {
+    assert.equal(evaluationScore({ es }), expected);
+    assert.ok(listFacts(es).includes(`A등급<span class="care-list-evaluation-score"> · ${expected}</span>`));
+    assert.ok(renderReview({ ...base, es }, 'facility').includes(`<dd>${expected}</dd>`));
+}
+for (const es of [undefined,null,'',false,'93.75',NaN,Infinity,-1,101]) {
+    assert.equal(evaluationScore({ es }), null);
+    assert.match(listFacts(es), /총점 미공개/);
+}
+assert.doesNotMatch(listFacts(90, 'nursing-hospital'), /등급|총점|90\.00점/);
+assert.doesNotMatch(render({ ...base, es:93.75 }, 'facility'), /care-list-evaluation-score/);
+assert.doesNotMatch(renderReview({ ...base, es:93.75 }, 'facility'), /care-list-evaluation-score/);
+/** SOFTM-LIST-SCORE END */
 console.log('care-decision-summary: 유형별 판단 요약 검증 통과');
 /** SOFTM-DECISION-SUMMARY END */
 

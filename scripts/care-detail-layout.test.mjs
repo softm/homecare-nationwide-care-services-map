@@ -166,6 +166,6 @@ test('상세 상단은 담기 행동 다음에 핵심 정보와 필요한 확인
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
  // SOFTM-SERVICE-ROW 날짜:20261129 : 지도 상세의 새 요약·스타일을 함께 요청하는지 확인
  assert.match(mapHtml,/care-decision-summary\.css\?v=20261129-service-row1/);
- assert.match(mapHtml,/care-decision-summary\.js\?v=20261129-service-row1/);
+ assert.match(mapHtml,/care-decision-summary\.js\?v=20261129-list-score1/);
 });
 /** SOFTM-DETAIL-ESSENTIALS END */

@@ -101,6 +101,25 @@ const mime={'.html':'text/html;charset=utf-8','.mjs':'text/javascript','.js':'te
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true});
 const results=[];
+/** SOFTM-TYPE-GRID START 날짜:20261129 : 첫 화면과 지도·목록 버튼에서 같은 기관명·아이콘·링크의 2열 선택창을 검증 */
+async function verifyTypeGrid(page, selectedType) {
+ const picker=page.getByRole('dialog',{name:'돌봄 유형 선택',exact:true});
+ await picker.waitFor({state:'visible'});
+ assert.equal(await page.locator('dialog:modal').count(),1,'유형 대화상자가 한 개 열림');
+ const ids=['facility','daycare','home-care','home-nursing','home-bath','short-stay','welfare-equipment','dementia','nursing-hospital'];
+ const links=picker.locator('.care-type-scroll > a[data-type]');
+ const items=await links.evaluateAll(nodes=>nodes.map(node=>({
+  id:node.dataset.type, target:new URL(node.href).searchParams.get('type'),
+  icon:!!node.querySelector('svg'), active:node.getAttribute('aria-current')==='true'
+ })));
+ assert.deepEqual(items.map(item=>item.id),ids,'기존 지도 유형 순서');
+ assert.ok(items.every(item=>item.target===item.id&&item.icon),'모든 항목에 유형 링크와 아이콘이 있음');
+ assert.deepEqual(items.filter(item=>item.active).map(item=>item.id),selectedType?[selectedType]:[],'현재 유형 표시');
+ const cols=await picker.locator('.care-type-scroll').evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').length);
+ assert.equal(cols,2,'기존 2열 배치');
+ return picker;
+}
+/** SOFTM-TYPE-GRID END */
 async function run(c,width){
  const context=await browser.newContext({viewport:{width,height:width<600?844:960},locale:'ko-KR',serviceWorkers:'block',geolocation:c.type==='short-stay'?{latitude:37.536,longitude:127.067}:{latitude:37.5663,longitude:126.9018},permissions:['geolocation'],reducedMotion:'reduce'}); // SOFTM-CANDIDATE-FACTS 날짜:20261121 : 단기보호는 공개 기관이 있는 광진구에서 실제 카드 검증
  const page=await context.newPage();page.setDefaultTimeout(12000);
@@ -159,10 +178,8 @@ async function run(c,width){
   /** SOFTM-BRAND-LOGO END */
   /** SOFTM-FIRST-TYPE START 날짜:20261129 : 설치 직후 유형 창의 실제 노출과 포커스, 지도 전환과 유형 저장까지 확인 */
   if(c.action==='fresh-type'){
-   const picker=page.locator('#careTypePanel:modal');
-   await picker.waitFor({state:'visible'});
+   const picker=await verifyTypeGrid(page); // SOFTM-TYPE-GRID 날짜:20261129 : 처음에도 기존 지도 선택창을 사용
    assert.equal(await page.evaluate(()=>localStorage.getItem('careCategory:v1')),null);
-   assert.equal(await picker.locator('[data-type]').count(),9);
    assert.ok(await picker.evaluate(el=>el.contains(document.activeElement)),'첫 유형 창이 키보드 포커스를 받음');
    assert.deepEqual(errors,[],'유형 선택 전 스크립트 오류 없음');
    if(width<=1000){
@@ -178,6 +195,12 @@ async function run(c,width){
    assert.equal(await page.evaluate(()=>localStorage.getItem('careCategory:v1')),'daycare');
    assert.equal(await page.locator('body').getAttribute('data-care-mode'),'map','유형을 선택해도 지도 유지');
    assert.equal(await picker.count(),0,'선택한 유형의 화면은 선택창을 다시 열지 않음');
+   // SOFTM-TYPE-GRID START 날짜:20261129 : 주소에 유형이 없는 재방문에서는 저장한 선택을 사용하고 선택창을 다시 띄우지 않음
+   await page.goto(site+'/index.html',{waitUntil:'domcontentloaded'});
+   await page.waitForURL(url=>url.searchParams.get('type')==='daycare');
+   await page.locator('[data-type-menu=daycare][aria-current=true]').waitFor({state:'attached'});
+   assert.equal(await picker.count(),0,'저장한 유형이 있는 재방문');
+   // SOFTM-TYPE-GRID END
   }
   /** SOFTM-FIRST-TYPE END */
   if(c.name.startsWith('signup-')){
@@ -231,11 +254,11 @@ async function run(c,width){
    if(c.action==='map-types'){
     const mobile=page.locator('[data-mobile-focus=type]');
     await (await mobile.isVisible()?mobile:page.locator('.care-type-toggle')).click();
+    await verifyTypeGrid(page,'daycare'); // SOFTM-TYPE-GRID 날짜:20261129 : 지도 위 버튼도 같은 창을 엶
    }
    if(c.action==='map-list-types'){
     await page.locator('.care-type-toggle').click();
-    const panel=page.locator('#careTypePanel'),last=panel.locator('[data-type="nursing-hospital"]');
-    await panel.waitFor({state:'visible'});
+    const panel=await verifyTypeGrid(page,'home-bath'),last=panel.locator('[data-type="nursing-hospital"]'); // SOFTM-TYPE-GRID 날짜:20261129 : 목록의 유형 변경도 같은 창을 엶
     // SOFTM-MOBILE-POPUP START 날짜:20261129 : 이미 한 화면에 맞는 경우와 본문을 내려야 하는 경우 모두 마지막 유형과 고정 닫기 접근을 검사
     const scroller=panel.locator('.care-type-scroll');
     const before=await scroller.evaluate(node=>node.scrollTop);

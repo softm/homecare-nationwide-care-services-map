@@ -41,15 +41,12 @@ test('category changes retain region and map but clear incompatible constraints'
  for(const key of ['cap','staff','grades','scores','conf','institution','basket'])assert.equal(url.searchParams.has(key),false);
  assert.equal(url.hash,'');assert.throws(()=>api.destination(value,'invalid'));
 });
-test('유형 선택 카드는 스크립트 오류가 나도 이동 가능한 실제 링크를 제공한다',()=>{
- const source=readFileSync(new URL('../care-category-picker.js',import.meta.url),'utf8');
+test('유형 선택과 지도 도구는 같은 버전의 복원된 창을 불러온다',()=>{
  const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- assert.match(source,/document\.createElement\('a'\)/);
- assert.match(source,/button\.href=destination\(location\.href,id\)\.href/);
- assert.match(source,/selectType\(id\);event\.preventDefault\(\)/);
- // SOFTM-FIRST-TYPE 날짜:20261129 : 설치된 브라우저에서도 첫 유형 창의 입력·레이아웃·모드 선택 자산을 함께 갱신
- assert.match(index,/care-category-picker\.js\?v=20261129-mobile-popup1/);
- assert.match(index,/care-category-picker\.css\?v=20261129-mobile-popup1/);
+ // SOFTM-TYPE-GRID 날짜:20261129 : 설치본에서 이전 형태의 스타일 또는 이전 전용 창을 섞어 읽지 않도록 검사
+ for(const asset of ['care-category-picker.js','care-category-picker.css','care-mobile-focus.js','care-mobile-focus.css']){
+  assert.ok(index.includes(asset+'?v=20261129-type-grid1'),asset);
+ }
  assert.match(index,/care-list-mode\.js\?v=20261129-mobile-popup1/);
 });
 /** SOFTM-QUICK-START-REMOVE START 날짜:20261126 : 기존 검색·위치 영역과 중복되는 첫 방문 안내 카드를 다시 만들지 않는지 검증 */
@@ -68,23 +65,21 @@ test('유형 선택 상단은 반복되는 기관 판단 안내를 표시하지 
  assert.doesNotMatch(source,/기관을 이렇게 살펴보세요|care-type-review-guide|기관을 살펴보는 세 가지 기준/);
 });
 /** SOFTM-TYPE-REVIEW-GUIDE-REMOVE END */
-// SOFTM-MOBILE-POPUP 날짜:20261129 : 선택지와 도움말이 헤더를 밀어내거나 지도·목록별로 달라지지 않게 검증한다.
-test('유형 선택에는 단일 제목, 바로 고르는 모든 유형, 필요할 때 펼치는 도움말이 있다',()=>{
- const source=readFileSync(new URL('../care-category-picker.js',import.meta.url),'utf8');
- assert.match(source,/<h2 id="careTypeTitle"[^>]*>어떤 돌봄이 필요하세요\?<\/h2>/);
- assert.doesNotMatch(source,/돌봄 유형을 선택해 주세요|care-type-expand/);
- assert.match(source,/<details class="care-type-help">[\s\S]*?<a href="service-guide\.html#seamless-journey"/);
- assert.match(source,/for\(const link of list\.querySelectorAll\('\[data-type\]'\)\)link\.href=destination/);
- assert.match(source,/showAll\(true\);/);
+/** SOFTM-TYPE-GRID START 날짜:20261129 : 지도에서 쓰던 아홉 유형 이름과 순서를 모든 진입점의 기준으로 고정 */
+test('처음 방문과 유형 변경에 사용하는 기관 이름과 순서는 기존 지도 선택창과 같다',()=>{
+ assert.deepEqual(api.menuOrder.map(api.menuLabel),[
+  '요양원·공동생활가정','주야간보호','방문요양','방문간호','방문목욕',
+  '단기보호','복지용구','치매전담형','요양병원(의료기관)'
+ ]);
+ for(const mode of ['map','list']){
+  for(const type of api.menuOrder){
+   const href=api.destination('https://dolbomhannun.kr/?mode='+mode,type);
+   assert.equal(href.searchParams.get('type'),type);
+   assert.equal(href.searchParams.get('mode'),mode);
+  }
+ }
 });
-test('좁은 화면의 선택창은 하나의 본문에서만 스크롤하고 제목과 닫기는 고정한다',()=>{
- const css=readFileSync(new URL('../care-category-picker.css',import.meta.url),'utf8');
- assert.match(css,/dialog\.care-type-panel \{[^}]*max-height: calc\(100dvh - var\(--type-top\) - var\(--type-bottom\)\)/);
- assert.match(css,/\.care-type-heading \{[^}]*flex: none/);
- assert.match(css,/\.care-type-scroll \{[^}]*min-height: 0;[^}]*overflow-y: auto/);
- assert.match(css,/\.care-type-copy strong \{[^}]*font-size: 1\.125rem/);
- assert.match(css,/\.care-type-copy > span \{ font-size: \.9375rem/);
-});
+/** SOFTM-TYPE-GRID END */
 test('첫 유형 선택은 손대지 않은 전국 지도를 넘기지 않고 일반 진입은 현재 위치를 우선한다',()=>{
  const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const picker=source.slice(source.indexOf('function mountCategoryPicker()'),source.indexOf('function bootUnselected()'));
