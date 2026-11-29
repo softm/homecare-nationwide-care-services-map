@@ -82,24 +82,63 @@ assert.match(reviewHtml, /&lt;script&gt;.*&lt;2026&gt;/s);
 console.log('care-decision-summary: 상세 선택 확인 요약 검증 통과');
 /** SOFTM-DETAIL-REVIEW END */
 
-/** SOFTM-DETAIL-SPECIALTIES START 날짜:20261121 : 특화 전체와 기준일·세부 유형을 표시하고 없는 항목은 숨김 */
+/** SOFTM-DETAIL-EVALUATION START 날짜:20261129 : 등급과 총점은 독립적으로 확인하며 0점과 비공개·범위 밖 값을 구분 */
+for (const score of [0, 86.35, 100]) {
+ const html = renderReview({ ...base, es: score }, 'daycare');
+ assert.ok(html.includes(score.toFixed(2) + '점'));
+ assert.ok(html.includes(`<meter min="0" max="100" value="${score}"`));
+ assert.ok(html.indexOf('공단 평가등급') < html.indexOf('평가총점') && html.indexOf('평가총점') < html.indexOf('등록 정원'));
+}
+for (const score of [null, undefined, -1, 101, NaN]) {
+ const html = renderReview({ ...base, es: score }, 'daycare');
+ assert.match(html, /평가총점[\s\S]*?미공개/);
+ assert.doesNotMatch(html, /<meter/);
+}
+assert.doesNotMatch(renderReview({ ...base, es: 86.35 }, 'nursing-hospital'), /평가총점|<meter/);
+/** SOFTM-DETAIL-EVALUATION END */
+
+/** SOFTM-SERVICE-ROW START 날짜:20261129 : 기본 한 줄과 펼쳐 보는 공단 서비스·기준일의 범위를 검증 */
+const cognitive = { id: 'cognitive', label: '인지활동형 프로그램 제공기관', services: [{ key: 'cognitive-daycare', label: '주야간보호' }] };
 const featureReport = { sourceDate: '20260904', items: [
+ cognitive,
  { id: 'dementia', label: '치매전담형 장기요양기관', services: [{ key: 'dementia-daycare', label: '주야간보호 내 치매전담실' }] },
- { id: 'cognitive', label: '인지활동형 프로그램 제공기관', services: [{ key: 'cognitive-daycare', label: '주야간보호' }] },
- { id: 'integrated', label: '통합재가서비스', services: [{ key: 'integrated-daycare', label: '주야간보호형' }] }
+ { id: 'integrated', label: '통합재가서비스', services: [{ key: 'integrated-daycare', label: '주야간보호형' }, { key: 'integrated-home', label: '가정방문형' }] }
 ] };
+function featureRow(html) {
+ const match = html.match(/<details\b([^>]*\bclass="care-detail-features"[^>]*)>\s*<summary\b[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/);
+ assert.ok(match, '제공 서비스가 네이티브 펼침으로 표시');
+ assert.doesNotMatch(match[1], /\bopen\b/, '제공 서비스 행은 기본 접힘');
+ return { preview: match[2], content: match[3] };
+}
+const single = featureRow(renderReview(base, 'daycare', { hideReview: true, features: { ...featureReport, items: [cognitive] } }));
+assert.match(single.preview, /제공 서비스/);
+assert.match(single.preview, /인지활동형 프로그램\(주야간보호\)/);
+assert.doesNotMatch(single.preview, /care-feature-count|공단|2026-09-04/);
+assert.match(single.content, /인지활동형 프로그램 제공기관/);
+assert.match(single.content, /2026-09-04/);
 const featuresHtml = renderReview(base, 'daycare', { features: featureReport, sourceDate: '2026-09-30' });
-assert.match(featuresHtml, /care-decision-grid.*care-detail-features.*care-decision-review/s, '핵심 수치 바로 뒤에 특화 배치');
-assert.match(featuresHtml, /care-feature-badges"><li>치매전담형 장기요양기관<\/li><li>인지활동형 프로그램 제공기관<\/li><li>통합재가서비스<\/li>/, '확인된 특화 전체를 기본 노출');
-assert.match(featuresHtml, /특화자료 기준 2026-09-04.*검색자료 기준 2026-09-30/s, '서로 다른 자료 기준일 구분');
-assert.match(featuresHtml, /<details class="care-feature-guide"><summary>세부 유형·이용 안내/);
-assert.match(featuresHtml, /주야간보호 내 치매전담실.*현재 이용 대상·운영 일정/s);
+assert.match(featuresHtml, /care-decision-grid.*care-detail-features.*care-decision-review/s, '핵심 수치 바로 뒤에 제공 서비스 배치');
+const multiple = featureRow(featuresHtml);
+assert.match(multiple.preview, /인지활동형 프로그램\(주야간보호\)/);
+assert.match(multiple.preview, /외 2개/, '세부 유형 수와 별개로 나머지 서비스 그룹 수를 표시');
+assert.doesNotMatch(multiple.preview, /치매전담형 장기요양기관|통합재가서비스|2026-09-04/);
+for (const item of featureReport.items) {
+ assert.ok(multiple.content.includes(item.label), item.label);
+ for (const service of item.services) assert.ok(multiple.content.includes(service.label), service.label);
+}
+assert.match(multiple.content, /공단.*2026-09-04/s);
+assert.match(multiple.content, /이용 대상.*운영 일정/s);
+assert.match(featuresHtml, /검색자료 기준 2026-09-30/);
 assert.doesNotMatch(renderReview(base, 'daycare', { features: { items: [] } }), /care-detail-features|특화 없음|미제공/);
 assert.doesNotMatch(renderReview(base, 'daycare'), /care-detail-features/);
 assert.doesNotMatch(renderReview(base, 'nursing-hospital', { features: featureReport }), /care-detail-features|치매전담/);
-assert.doesNotMatch(renderReview(base, 'daycare', { features: { sourceDate: '<img>', items: [{ label: '<script>', services: [{ label: '<img>' }] }] } }), /<script>|<img>/);
-console.log('care-decision-summary: 상세 특화 전체·세부 유형·자료 기준일 검증 통과');
-/** SOFTM-DETAIL-SPECIALTIES END */
+const escaped = featureRow(renderReview(base, 'daycare', { features: { sourceDate: '<date>', items: [{ label: '<label>', services: [{ label: '<type>' }] }] } }));
+assert.doesNotMatch(escaped.preview + escaped.content, /<label>|<type>|<date>/);
+assert.match(escaped.content, /&lt;label&gt;/);
+assert.match(escaped.content, /&lt;type&gt;/);
+assert.match(escaped.content, /&lt;date&gt;/);
+console.log('care-decision-summary: 한 줄 제공 서비스·펼친 세부 유형·자료 기준일 검증 통과');
+/** SOFTM-SERVICE-ROW END */
 
 /** SOFTM-MARKER-INSIGHT-TEST START 날짜:20260930 : 근접 지도에서 유형에 맞는 판단 근거와 수집 누락을 일관되게 안내하도록 검증 */
 const { markerLines } = globalThis.CareDecisionSummary;

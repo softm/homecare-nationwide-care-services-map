@@ -45,7 +45,7 @@ export async function verifySavedMarkers(page,{out,name,width}) {
  const [id,other]=ids;
  await hidden(id);await hidden(other);
  await button(id).scrollIntoViewIfNeeded();
- await page.evaluate(id=>selectMarkerOnly(id),id);
+ await page.evaluate(id=>{handleMarkerClick(id);closeDetail();},id);
  await page.waitForTimeout(350);
  const before=await state(),score=await marker(id).locator('.map-marker>span').innerText();
  await button(id).click();await visible(id);await hidden(other);
@@ -54,8 +54,8 @@ export async function verifySavedMarkers(page,{out,name,width}) {
  assert.equal(await marker(id).locator('.map-marker>span').innerText(),score,'점수 내용 보존');
 
  // 이전 아이콘 HTML로 돌아가도 현재 담기 상태가 유지되어야 한다.
- await page.evaluate(other=>selectMarkerOnly(other),other);await visible(id);
- await page.evaluate(id=>selectMarkerOnly(id),id);await visible(id);
+ await page.evaluate(other=>{handleMarkerClick(other);closeDetail();},other);await visible(id);
+ await page.evaluate(id=>{handleMarkerClick(id);closeDetail();},id);await visible(id);
  const point=await page.evaluate(id=>{const p=markers.get(id).getPosition();return {lat:p.lat(),lng:p.lng()};},id);
  await showMap();
  await page.evaluate(point=>map.setCenter(new naver.maps.LatLng(point.lat,point.lng)),point);

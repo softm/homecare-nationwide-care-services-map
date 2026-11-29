@@ -108,9 +108,55 @@ test('모바일 기본 상세 팝업은 확장 전에도 지도와 함께 더 �
  assert.match(detailLayoutCss,/body\.care-map-page :is\(#detailSheet,\.mobile-popup-sheet\) \{ height:70dvh; max-height:70dvh;/);
  assert.match(detailLayoutCss,/data-detail-expanded="true"\] \{ height:88dvh; max-height:88dvh; width:100%; \}/);
  assert.match(detailLayoutCss,/SOFTM-OFFICIAL-TABS START 날짜:20261012/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261012-popup-height2/);
+
 });
 /** SOFTM-DETAIL-HEIGHT END */
+
+/** SOFTM-CONTACT-INFO START 날짜:20261129 : 원본 문구·연락 동작과 정보가 적은 기관의 표시를 보호 */
+const contactContext = { CareDetailLayout: context.window.CareDetailLayout, URL, location: new URL('https://dolbomhannun.kr/') };
+const fieldFunctions = mapHtml.slice(mapHtml.indexOf('function basicField('), mapHtml.indexOf('async function loadBasicInfo('));
+vm.runInNewContext([
+ mapHtml.match(/^const \$=.*\besc=.*$/m)[0],
+ mapHtml.match(/^function safeExternalUrl\(.*$/m)[0],
+ fieldFunctions
+].join('\n'), contactContext);
+
+test('주소·연락 항목은 기호와 이름, 원문 값과 동작을 함께 제공한다', () => {
+ const fields = { 주소: c.a, 전화번호: '02-123-4567', 운영시간: '월–금 09:00–18:00\n토요일 문의', 이메일주소: 'desk@example.org', '홈페이지 주소': 'https://example.org/시설?x=1&y=2', 주차시설: '지하 2층 <7면>' };
+ const html = contactContext.basicInfoHtml({ fields });
+ for (const [key,label] of [['phone','전화번호'],['hours','운영시간'],['email','이메일'],['website','홈페이지'],['parking','주차 안내']]) {
+  assert.ok(html.includes(`data-icon="${key}"`));
+  assert.ok(html.includes(`</svg>${label}</dt>`));
+ }
+ assert.equal((html.match(/aria-hidden="true" focusable="false"/g) || []).length, 5);
+ assert.equal((html.match(/<dd>/g) || []).length, 5);
+ assert.match(html, /href="tel:021234567">02-123-4567<\/a>/);
+ assert.match(html, /href="mailto:desk@example.org">desk@example.org<\/a>/);
+ assert.ok(html.includes('href="' + new URL(fields['홈페이지 주소']).href.replace('&', '&amp;') + '" target="_blank" rel="noopener"'));
+ assert.ok(html.includes('https://example.org/시설?x=1&amp;y=2</a>'));
+ assert.ok(html.includes(fields.운영시간));
+ assert.ok(html.includes('지하 2층 &lt;7면&gt;'));
+ assert.ok(!html.includes(c.a), '공단 연락자료의 주소는 상단 주소 행과 중복 표시하지 않음');
+ const addr = address(c, point);
+ assert.match(addr, /data-icon="address".*aria-hidden="true".*주소<\/span>/);
+ assert.match(addr, /care-detail-address-content"><span>서울시 테스트로 3<\/span>/);
+ for (const action of ['data-care-nav', 'data-care-address=', 'data-institution-share=']) assert.equal(addr.split(action).length, 2);
+ assert.match(address({ n:'주소 없는 기관' }, null), /주소 미공개/);
+});
+test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 방법만 연결한다', () => {
+ const render = contactContext.basicInfoHtml;
+ assert.doesNotMatch(render({fields:{'홈페이지 주소':'없음','이메일주소':'  '}}), /basic-live-grid|<a /);
+ assert.match(render({partial:true, fields:{주소:c.a}}), /준비 중/);
+ const partial = render({partial:true, fields:{운영시간:'평일만'}});
+ assert.match(partial, /평일만/);
+ assert.match(partial, /준비 중/);
+ assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
+ assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261129-contact1/);
+ assert.match(mapHtml,/care-detail-layout\.js\?v=20261129-contact1/);
+ assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
+});
+/** SOFTM-CONTACT-INFO END */
 
 /** SOFTM-DETAIL-ESSENTIALS START 날짜:20261121 : 간결한 요약도 담기 행동 뒤·긴 본문 전에 제공하고 변경 자산 캐시를 갱신 */
 test('상세 상단은 담기 행동 다음에 핵심 정보와 필요한 확인 내용을 렌더링한다',()=>{
@@ -118,7 +164,8 @@ test('상세 상단은 담기 행동 다음에 핵심 정보와 필요한 확인
  assert.ok(action>=0&&action<decision&&decision<body);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
- assert.match(mapHtml,/care-decision-summary\.css\?v=20261121-specialties1/); // SOFTM-DETAIL-SPECIALTIES 날짜:20261121 : 특화 강조 스타일의 캐시 갱신 검증
- assert.match(mapHtml,/care-decision-summary\.js\?v=20261128-detail-review-remove1/); // SOFTM-DETAIL-REVIEW-REMOVE 날짜:20261128 : 상담 확인 묶음 제거 렌더러 캐시 갱신 검증
+ // SOFTM-SERVICE-ROW 날짜:20261129 : 지도 상세의 새 요약·스타일을 함께 요청하는지 확인
+ assert.match(mapHtml,/care-decision-summary\.css\?v=20261129-service-row1/);
+ assert.match(mapHtml,/care-decision-summary\.js\?v=20261129-service-row1/);
 });
 /** SOFTM-DETAIL-ESSENTIALS END */

@@ -5,35 +5,53 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const experience=fs.readFileSync(new URL('../map-experience.js',import.meta.url),'utf8');
-function fn(source,name){const start=source.indexOf(`function ${name}(`);let pos=source.indexOf('{',start),depth=1,end=pos+1;for(;depth;end++){if(source[end]==='{')depth++;if(source[end]==='}')depth--;}return source.slice(start,end);}
+function fn(source,name){const start=source.indexOf(`function ${name}(`);assert.ok(start>=0,name);let pos=source.indexOf('{',start),depth=1,end=pos+1;for(;depth;end++){if(source[end]==='{')depth++;if(source[end]==='}')depth--;}return source.slice(start,end);}
 test('상세 복귀 예약과 이전 고정 기관을 새 마커 선택이 대체한다',()=>{
  const ctx=vm.createContext({detailOrigin:{},detailSelection:{id:'A',workspace:'search'},restoreGeneration:2,workspace:'search',selectionInteracted:false});
  vm.runInContext(fn(experience,'releaseDetailSelection')+';'+fn(experience,'cancelDetail')+';'+fn(experience,'selectMarker')+';selectMarker("B")',ctx);
  assert.equal(ctx.detailOrigin,null);assert.equal(ctx.restoreGeneration,3);assert.equal(ctx.detailSelection.id,'B');assert.equal(ctx.selectionInteracted,true);
 });
-test('상세를 닫은 상태에서는 B 첫 클릭은 선택만, 재클릭은 상세이며 실제 선택 변경도 반영한다',()=>{
- const calls=[],a={},b={};const ctx=vm.createContext({activeDetail:null,window:{innerWidth:1200},pcMarkerSelectedId:'A',mobileActiveMarker:a,markers:new Map([['A',a],['B',b]]),focusCenter:id=>calls.push('detail:'+id),selectMarkerOnly:id=>{calls.push('select:'+id);ctx.mobileActiveMarker=ctx.markers.get(id);}});
- vm.runInContext(fn(html,'handleMarkerClick')+';handleMarkerClick("B");handleMarkerClick("B")',ctx);
- assert.deepEqual(calls,['select:B','detail:B']);ctx.mobileActiveMarker=a;vm.runInContext('handleMarkerClick("B")',ctx);assert.equal(calls.at(-1),'select:B');
-});
-test('늦게 완료된 이전 목록 확장이 현재 선택을 스크롤하지 않는다',async()=>{
- let done;const calls=[];const ctx=vm.createContext({pcMarkerSelectedId:'A',areaRows:[{i:'A'}],markerSelectionRow:()=>null,renderList:()=>new Promise(resolve=>done=resolve),scrollMarkerSelectionToList:id=>calls.push(id)});
- vm.runInContext(fn(html,'ensureMarkerSelectionInList')+';ensureMarkerSelectionInList("A")',ctx);ctx.pcMarkerSelectedId='B';done();await Promise.resolve();assert.deepEqual(calls,[]);
-});
 /** SOFTM-PC-SELECTION-RESTORE END */
 
-/** SOFTM-MARKER-DETAIL-SWITCH START 날짜:20261121 : 열린 상세 전환과 닫힌 상태의 기존 선택 동작·비동기 취소를 함께 검증 */
-test('PC와 모바일에서 열린 상세는 다른 마커 클릭으로 즉시 교체한다',()=>{
- for(const width of [390,768,1440]){
-  const calls=[],ctx=vm.createContext({window:{innerWidth:width},activeDetail:{i:'A'},$:()=>({hidden:false}),switchMarkerDetail:id=>calls.push('switch:'+id),focusCenter:()=>assert.fail('지연 이동 불가'),selectMarkerOnly:()=>assert.fail('상세를 닫는 선택 불가')});
-  vm.runInContext(fn(html,'handleMarkerClick')+';handleMarkerClick("B");handleMarkerClick("C")',ctx);assert.deepEqual(calls,['switch:B','switch:C']);
- }
+/** SOFTM-MARKER-DIRECT START 날짜:20261129 : 첫 클릭·기관 교체·같은 기관의 읽기 상태와 늦은 목록 갱신을 검증 */
+for(const width of [320,768,1000,1001,1440]){
+ test(`마커 한 번으로 상세 표시 및 연속 전환 (${width}px)`,()=>{
+  const a={i:'A',n:'첫 기관'},b={i:'B',n:'다음 기관'},sheet={hidden:true,style:{visibility:''}};
+  const log=[];
+  const ctx=vm.createContext({
+   DATA:[a,b],activeDetail:null,window:{innerWidth:width},$:()=>sheet,detailMoveTimer:11,markerBlinkTimer:12,
+   clearTimeout:id=>log.push(['cancel',id]),restoreBlinkedMarker:()=>{},preserveCareSelectionResults:()=>{},
+   CareMapExperience:{selectMarker:id=>log.push(['pin',id]),beginDetail:(first,id)=>log.push(['begin',first,id])},
+   careMapFocus:{enter:()=>log.push(['mobile'])},ensureMarkerSelectionInList:id=>log.push(['list',id]),
+   openDetail:row=>{assert.equal(ctx.detailMoveTimer,null);assert.equal(ctx.markerBlinkTimer,null);ctx.activeDetail=row;sheet.hidden=false;sheet.style.visibility='';log.push(['open',row.i]);},
+   focusMobileRow:(id,follow,allow)=>{assert.equal(follow,false);assert.equal(allow,true);log.push(['select',id]);},
+   CareDetailLayout:{focus:target=>assert.equal(target,sheet)},setStatus:()=>{}
+  });
+  vm.runInContext(fn(html,'handleMarkerClick'),ctx);
+  ctx.handleMarkerClick('A');
+  assert.equal(ctx.activeDetail,a);
+  assert.equal(sheet.hidden,false);
+  assert.deepEqual(log.filter(([action])=>action==='begin'),[['begin',true,'A']]);
+  assert.equal(log.filter(([action])=>action==='mobile').length,width<=1000?1:0);
+  assert.equal(log.filter(([action])=>action==='list').length,width>1000?1:0);
+  const firstLength=log.length;
+  ctx.handleMarkerClick('A');ctx.handleMarkerClick('unknown');
+  assert.equal(log.length,firstLength,'이미 열린 기관의 탭·스크롤과 지도는 건드리지 않음');
+  ctx.handleMarkerClick('B');
+  assert.equal(ctx.activeDetail,b);
+  assert.deepEqual(log.filter(([action])=>action==='begin').at(-1),['begin',false,'B']);
+  assert.deepEqual(log.filter(([action])=>action==='select'),[['select','A'],['select','B']]);
+  assert.deepEqual(log.filter(([action])=>action==='pin'),[['pin','A']],'교체할 때 최초 복귀 맥락 보존');
+  sheet.style.visibility='hidden';ctx.detailMoveTimer=13;
+  ctx.handleMarkerClick('B');
+  assert.equal(sheet.style.visibility,'','다른 진입점이 예약한 숨은 상세도 마커를 누르면 즉시 표시');
+  sheet.hidden=true;ctx.activeDetail=null;
+  ctx.handleMarkerClick('B');
+  assert.equal(ctx.activeDetail,b);assert.equal(sheet.hidden,false,'이미 선택된 마커도 한 번에 다시 열림');
+ });
+}
+test('늦게 완료된 이전 목록 확장이 현재 상세를 스크롤하지 않는다',async()=>{
+ let done;const calls=[];const ctx=vm.createContext({activeDetail:{i:'A'},areaRows:[{i:'A'}],markerSelectionRow:()=>null,renderList:()=>new Promise(resolve=>done=resolve),scrollMarkerSelectionToList:id=>calls.push(id)});
+ vm.runInContext(fn(html,'ensureMarkerSelectionInList')+';ensureMarkerSelectionInList("A")',ctx);ctx.activeDetail={i:'B'};done();await Promise.resolve();assert.deepEqual(calls,[]);
 });
-test('상세 교체는 이전 예약을 취소하고 현재 지도 위치·닫기 복귀 맥락을 유지한다',()=>{
- const calls=[],body={scrollTop:200},sheet={hidden:false},b={i:'B',n:'두 번째 기관'};
- const ctx=vm.createContext({DATA:[b],activeDetail:{i:'A'},pcMarkerSelectedId:'A',detailMoveTimer:11,markerBlinkTimer:12,clearTimeout:id=>calls.push('cancel:'+id),restoreBlinkedMarker:()=>calls.push('restore'),preserveCareSelectionResults:()=>calls.push('preserve'),CareMapExperience:{beginDetail:(showMap,id)=>{assert.equal(showMap,false);calls.push('begin:'+id);}},openDetail:c=>{ctx.activeDetail=c;calls.push('open:'+c.i);},focusMobileRow:(id,follow,allow)=>{assert.equal(follow,false);assert.equal(allow,true);calls.push('select:'+id);},CareDetailLayout:{scroller:()=>body,focus:()=>calls.push('focus')},$:id=>id==='detailSheet'?sheet:body,setStatus:()=>{},map:{panTo:()=>assert.fail('지도 이동 불가'),setZoom:()=>assert.fail('배율 변경 불가')}});
- vm.runInContext(fn(html,'switchMarkerDetail')+';switchMarkerDetail("B")',ctx);
- assert.deepEqual(calls,['cancel:11','cancel:12','restore','preserve','begin:B','open:B','select:B','focus']);assert.equal(ctx.activeDetail,b);assert.equal(ctx.pcMarkerSelectedId,'B');assert.equal(ctx.detailMoveTimer,null);assert.equal(ctx.markerBlinkTimer,null);assert.equal(body.scrollTop,0);
- body.scrollTop=180;vm.runInContext('switchMarkerDetail("B");switchMarkerDetail("missing")',ctx);assert.equal(calls.length,8);assert.equal(body.scrollTop,180,'같은 마커·없는 기관은 기존 상세 보존');
-});
-/** SOFTM-MARKER-DETAIL-SWITCH END */
+/** SOFTM-MARKER-DIRECT END */
