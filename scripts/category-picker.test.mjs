@@ -48,9 +48,9 @@ test('유형 선택 카드는 스크립트 오류가 나도 이동 가능한 실
  assert.match(source,/button\.href=destination\(location\.href,id\)\.href/);
  assert.match(source,/selectType\(id\);event\.preventDefault\(\)/);
  // SOFTM-FIRST-TYPE 날짜:20261129 : 설치된 브라우저에서도 첫 유형 창의 입력·레이아웃·모드 선택 자산을 함께 갱신
- assert.match(index,/care-category-picker\.js\?v=20261129-first-type1/);
- assert.match(index,/care-category-picker\.css\?v=20261129-first-type1/);
- assert.match(index,/care-list-mode\.js\?v=20261129-first-type1/);
+ assert.match(index,/care-category-picker\.js\?v=20261129-mobile-popup1/);
+ assert.match(index,/care-category-picker\.css\?v=20261129-mobile-popup1/);
+ assert.match(index,/care-list-mode\.js\?v=20261129-mobile-popup1/);
 });
 /** SOFTM-QUICK-START-REMOVE START 날짜:20261126 : 기존 검색·위치 영역과 중복되는 첫 방문 안내 카드를 다시 만들지 않는지 검증 */
 test('모바일 첫 방문은 중복 위치 안내 카드를 표시하지 않는다',()=>{
@@ -68,31 +68,23 @@ test('유형 선택 상단은 반복되는 기관 판단 안내를 표시하지 
  assert.doesNotMatch(source,/기관을 이렇게 살펴보세요|care-type-review-guide|기관을 살펴보는 세 가지 기준/);
 });
 /** SOFTM-TYPE-REVIEW-GUIDE-REMOVE END */
-/** SOFTM-TYPE-GUIDE-COMPACT START 날짜:20261126 : 안내 링크가 제목 옆 버튼으로 배치되고 이전 문구가 제거되는지 검증 */
-test('이용 흐름 링크는 간결한 유형 선택 제목 옆 버튼으로 표시한다',()=>{
+// SOFTM-MOBILE-POPUP 날짜:20261129 : 선택지와 도움말이 헤더를 밀어내거나 지도·목록별로 달라지지 않게 검증한다.
+test('유형 선택에는 단일 제목, 바로 고르는 모든 유형, 필요할 때 펼치는 도움말이 있다',()=>{
  const source=readFileSync(new URL('../care-category-picker.js',import.meta.url),'utf8');
- const css=readFileSync(new URL('../care-seamless-journey.css',import.meta.url),'utf8');
- assert.match(source,/care-seamless-entry-head"><strong>돌봄 유형을 선택해 주세요<\/strong><a class="care-seamless-entry-link"/);
- assert.doesNotMatch(source,/돌봄 유형을 먼저 선택해 주세요/);
- assert.doesNotMatch(source,/선택하면 가까운 기관을 찾는 지도·목록으로 바로 이동합니다/);
- assert.match(css,/\.care-seamless-entry-head \{[^}]*justify-content: space-between/);
- assert.match(css,/\.care-seamless-entry-link \{[\s\S]*?border: 1px solid/);
+ assert.match(source,/<h2 id="careTypeTitle"[^>]*>어떤 돌봄이 필요하세요\?<\/h2>/);
+ assert.doesNotMatch(source,/돌봄 유형을 선택해 주세요|care-type-expand/);
+ assert.match(source,/<details class="care-type-help">[\s\S]*?<a href="service-guide\.html#seamless-journey"/);
+ assert.match(source,/for\(const link of list\.querySelectorAll\('\[data-type\]'\)\)link\.href=destination/);
+ assert.match(source,/showAll\(true\);/);
 });
-/** SOFTM-TYPE-GUIDE-COMPACT END */
-/** SOFTM-TYPE-LIST-SCROLL START 날짜:20261124 : 짧은 목록 화면에서 방문목욕 아래 유형도 자체 스크롤로 접근 가능한지 정적 검증 */
-test('목록 유형 패널은 남은 화면 높이를 사용하고 마지막 유형까지 자체 스크롤한다',()=>{
+test('좁은 화면의 선택창은 하나의 본문에서만 스크롤하고 제목과 닫기는 고정한다',()=>{
  const css=readFileSync(new URL('../care-category-picker.css',import.meta.url),'utf8');
- const source=readFileSync(new URL('../care-category-picker.js',import.meta.url),'utf8');
- assert.match(css,/\[data-care-mode="list"\] \.care-type-panel\{[\s\S]*height:var\(--care-type-list-space/);
- assert.match(css,/overflow-y:auto!important/);
- assert.match(css,/position:fixed;[\s\S]*touch-action:pan-y/);
- assert.match(css,/padding-bottom:calc\(28px \+ env\(safe-area-inset-bottom\)\)/);
- assert.match(source,/root\.visualViewport\?\.height\|\|root\.innerHeight/);
- assert.match(source,/--care-type-list-space/);
- assert.match(source,/--care-type-list-left/);
- assert.match(source,/function open\(\)[\s\S]*positionPanel\(\);resize\(\)/);
+ assert.match(css,/dialog\.care-type-panel \{[^}]*max-height: calc\(100dvh - var\(--type-top\) - var\(--type-bottom\)\)/);
+ assert.match(css,/\.care-type-heading \{[^}]*flex: none/);
+ assert.match(css,/\.care-type-scroll \{[^}]*min-height: 0;[^}]*overflow-y: auto/);
+ assert.match(css,/\.care-type-copy strong \{[^}]*font-size: 1\.125rem/);
+ assert.match(css,/\.care-type-copy > span \{ font-size: \.9375rem/);
 });
-/** SOFTM-TYPE-LIST-SCROLL END */
 test('첫 유형 선택은 손대지 않은 전국 지도를 넘기지 않고 일반 진입은 현재 위치를 우선한다',()=>{
  const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const picker=source.slice(source.indexOf('function mountCategoryPicker()'),source.indexOf('function bootUnselected()'));

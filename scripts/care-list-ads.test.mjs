@@ -215,13 +215,13 @@ assert.ok(adStart >= 0 && adEnd > adStart, '페이지 광고 함수 영역을 �
 const pageAdSource = page.slice(adStart, adEnd);
 const configSource = fs.readFileSync(new URL('../nationwide-care-ad-config.js', import.meta.url), 'utf8');
 
-function setupPage({ list = true, desktop = true } = {}) {
+function setupPage({ list = true, desktop = true, userAgent = '', dialogWidth = 360 } = {}) {
     const hosts = new Map(), destroyed = [], clearedTimers = [], timers = [];
     let queued = 0;
     function host() {
         let html = '', ads = [];
         const paragraph = { textContent: '' };
-        return { hidden: false, open: false, textContent: '',
+        return { hidden: false, open: false, textContent: '', clientWidth: dialogWidth,
             get innerHTML() { return html; },
             set innerHTML(value) {
                 html = value;
@@ -232,14 +232,14 @@ function setupPage({ list = true, desktop = true } = {}) {
                 if (selector === '.list-ad-slot') return ads.filter(ad => !ad.removed).map(ad => ({ remove() { ad.removed = true; } }));
                 return [];
             },
-            querySelector(selector) { return selector === 'p' ? paragraph : null; },
+            querySelector(selector) { return selector === 'p' ? paragraph : selector === 'ins' ? ads[0] : null; },
             replaceChildren() { this.innerHTML = ''; },
             showModal() { this.open = true; }, close() { this.open = false; },
             addEventListener(name, callback) { this[name] = callback; }
         };
     }
     for (const id of ['list', 'careAdBanner', 'careAdBannerHost', 'careListTopAd', 'careListTopAdHost', 'welcomeAdHost', 'welcomeAdDialog', 'welcomeAdClose', 'careCompareAdHost', 'careRouteAdHost']) hosts.set(id, host());
-    const scope = { $: id => hosts.get(id), esc: value => String(value || ''),
+    const scope = { navigator: { userAgent }, $: id => hosts.get(id), esc: value => String(value || ''),
         CareListMode: { isList: () => list }, matchMedia: query => ({ matches: query.includes('max-width') ? !desktop : desktop }),
         location: { href: 'https://example.invalid/index.html' }, URL,
         setTimeout(callback) { timers.push(callback); return callback; }, clearTimeout(value) { clearedTimers.push(value); },
@@ -291,8 +291,7 @@ test('실제 초기화는 목록에서 숨은 상단·환영 광고 요청을 �
     assert.equal(state.queued(), 0);
     assert.equal(state.hosts.get('careAdBanner').hidden, true);
     assert.equal(state.hosts.get('careListTopAd').hidden, true);
-    assert.equal(state.hosts.get('welcomeAdDialog').open, true, '광고 없이도 환영 안내는 유지한다');
-    assert.equal(state.hosts.get('welcomeAdClose').textContent, '목록에서 시작하기');
+    assert.equal(state.hosts.get('welcomeAdDialog').open, false, '명시한 목록은 지도용 환영창으로 가로막지 않는다');
     state.mode('map');
     state.scope.initCareAds();
     state.scope.initExpandedCareAds();
@@ -304,6 +303,49 @@ test('실제 초기화는 목록에서 숨은 상단·환영 광고 요청을 �
     assert.deepEqual(state.units('welcomeAdHost'), [config.welcome.mobile.unit]);
 });
 
+/** SOFTM-WELCOME-MAP START 날짜:20261129 : 기존·새 앱 WebView와 브라우저 배너 결과를 실제 초기화 코드로 검증 */
+test('기존·새 WebView는 환영 직접 배너만 표시하고 웹 광고를 요청하지 않는다', () => {
+    for (const userAgent of ['Mobile AdMobNative/1','Mozilla/5.0 (Linux; Android 14; SM-S; wv) AppleWebKit/537.36 Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36']) {
+        const state = setupPage({ list:false, userAgent });
+        state.scope.initWelcomeAd(); state.scope.initExpandedCareAds();
+        assert.equal(state.hosts.get('welcomeAdDialog').open,true);
+        assert.match(state.hosts.get('welcomeAdHost').innerHTML,/welcome-partner/);
+        assert.equal(state.scope.listAdHtml(11,30).includes('kakao_ad_area'),false);
+        assert.equal(state.queued(),0);
+    }
+});
+test('웹 환영 지면은 미수신·NOAD에 제휴 배너로 대체하고 올바른 수신 콜백만 인정한다', () => {
+    for (const result of ['noad','timeout','filled']) {
+        const state=setupPage({list:false}), host=state.hosts.get('welcomeAdHost');
+        state.scope.initWelcomeAd();
+        const ad=host.querySelector('ins'),timer=state.timers.at(-1);
+        assert.equal(ad.dataset.adOnload,'careWelcomeAdLoaded');
+        state.scope.careWelcomeAdFailed({});
+        assert.ok(host.querySelector('ins'));
+        if(result==='filled'){
+            state.scope.careWelcomeAdLoaded(ad);
+            assert.ok(state.clearedTimers.includes(timer));
+            assert.ok(host.querySelector('ins'));
+        }else{
+            if(result==='timeout')timer();else state.scope.careWelcomeAdFailed(ad);
+            assert.match(host.innerHTML,/welcome-partner/);
+            assert.equal(state.destroyed.length,1);
+        }
+    }
+    const state=setupPage({list:false,dialogWidth:280});
+    state.scope.initWelcomeAd();
+    assert.match(state.hosts.get('welcomeAdHost').innerHTML,/welcome-partner/);
+    assert.equal(state.queued(),0);
+});
+test('비활성 지면은 비워 두고 세션 복원·기관 공유 진입을 막지 않는다', () => {
+    const state=setupPage({list:false});state.scope.CARE_AD_CONFIG.enabled=false;
+    state.scope.initWelcomeAd();
+    assert.equal(state.hosts.get('welcomeAdHost').hidden,true);
+    assert.equal(state.queued(),0);
+    const share=setupPage({list:false});share.scope.location.href+='?institution=123';
+    share.scope.initWelcomeAd();assert.equal(share.hosts.get('welcomeAdDialog').open,false);
+});
+/** SOFTM-WELCOME-MAP END */
 test('실제 모드 정리는 이전 목록·숨은 호스트를 파괴하되 비교·경로는 보존하고 늦은 fallback도 차단한다', () => {
     const state = setupPage({ list: false });
     state.scope.initCareAds();

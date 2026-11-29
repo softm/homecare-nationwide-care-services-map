@@ -7,6 +7,22 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
  const evidence = sheet.locator('.detail-view:visible .care-detail-evidence');
  const contact = sheet.locator('.detail-view:visible .care-detail-contact');
  await contact.waitFor({state:'visible'});
+ /** SOFTM-MOBILE-DETAIL-READING START 날짜:20261129 : 기관 변경 후 고정 제목과 실제 표시 데이터가 같고 닫기와 수치가 작은 화면에서 읽히는지 확인 */
+ if (width <= 1000) {
+  assert.equal(await sheet.locator('.care-detail-toolbar #detailName').count(), 1, '제목 원본을 고정 헤더에서 사용');
+  assert.equal(await sheet.locator('[id=detailName]').count(), 1);
+  const close = await sheet.locator('#detailClose').boundingBox();
+  assert.ok(close && close.width >= 44 && close.height >= 44);
+  if (!hospital) {
+   const positions = await summary.locator('.care-decision-evaluation dd').evaluateAll(cells => cells.map(cell => ({
+    top: cell.getBoundingClientRect().top,
+    size: parseFloat(getComputedStyle(cell).fontSize)
+   })));
+   assert.ok(positions.length === 2 && positions.every(value => value.size >= 20));
+   assert.ok(Math.abs(positions[0].top - positions[1].top) < 2, '등급과 점수는 같은 줄에서 비교');
+  }
+ }
+ /** SOFTM-MOBILE-DETAIL-READING END */
  const [evidenceBox, contactBox] = await Promise.all([evidence.boundingBox(), contact.boundingBox()]);
  assert.ok(evidenceBox && contactBox && evidenceBox.y + evidenceBox.height <= contactBox.y + 1, '기관 현황이 위치·연락처 위에 표시');
  const grade = summary.getByText('공단 평가등급', {exact:true});

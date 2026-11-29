@@ -152,8 +152,8 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(partial, /준비 중/);
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261129-contact1/);
- assert.match(mapHtml,/care-detail-layout\.js\?v=20261129-contact1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261129-mobile-popup1/);
+ assert.match(mapHtml,/care-detail-layout\.js\?v=20261129-mobile-popup1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
 /** SOFTM-CONTACT-INFO END */

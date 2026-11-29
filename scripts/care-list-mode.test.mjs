@@ -74,12 +74,13 @@ test('URL의 명시적 목록모드만 복원하고 기존 주소와 잘못된 �
         assert.equal(api.resolveMode(`https://dolbomhannun.kr/${query}`), 'map');
     }
     assert.equal(setup('https://dolbomhannun.kr/?mode=list').body.dataset.careMode, 'list');
-    assert.equal(api.resolveMode('https://dolbomhannun.kr/?type=daycare', true), 'list'); // SOFTM-MOBILE-LIST-FIRST 날짜:20261126 : 쿼리 없는 모바일은 목록을 기본으로 사용
+    assert.equal(setup('https://dolbomhannun.kr/?type=daycare', true).api.isList(), false); // SOFTM-MAP-START 날짜:20261129 : 모바일 기본 모드도 실제 지도
+    assert.equal(setup('https://dolbomhannun.kr/', true).body.dataset.careMode, 'map');
 });
 
 /** SOFTM-FIRST-TYPE START 날짜:20261129 : 첫 모바일 지도 전환 직후 유형을 선택하거나 새로고침해도 지도를 유지 */
 test('유형이 없는 모바일 목록에서 선택한 지도 모드는 유형 링크와 재진입에도 남는다', async () => {
-    const session = setup('https://dolbomhannun.kr/?q=서울#here', true);
+    const session = setup('https://dolbomhannun.kr/?mode=list&q=서울#here', true);
     assert.equal(session.api.isList(), true);
     session.api.mount({});
     await session.api.setMode('map');

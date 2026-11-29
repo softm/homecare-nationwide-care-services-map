@@ -166,7 +166,7 @@ async function run(c,width){
    assert.ok(await picker.evaluate(el=>el.contains(document.activeElement)),'첫 유형 창이 키보드 포커스를 받음');
    assert.deepEqual(errors,[],'유형 선택 전 스크립트 오류 없음');
    if(width<=1000){
-    assert.equal(await page.locator('body').getAttribute('data-care-mode'),'list');
+    assert.equal(await page.locator('body').getAttribute('data-care-mode'),'map'); // SOFTM-MAP-START 날짜:20261129 : 새 모바일 방문은 지도에서 시작
     await picker.locator('[data-close]').click();
     await page.locator('[data-care-mode-choice=map]').click();
     await picker.waitFor({state:'visible'});
@@ -236,10 +236,14 @@ async function run(c,width){
     await page.locator('.care-type-toggle').click();
     const panel=page.locator('#careTypePanel'),last=panel.locator('[data-type="nursing-hospital"]');
     await panel.waitFor({state:'visible'});
-    const before=await panel.evaluate(node=>node.scrollTop);
+    // SOFTM-MOBILE-POPUP START 날짜:20261129 : 이미 한 화면에 맞는 경우와 본문을 내려야 하는 경우 모두 마지막 유형과 고정 닫기 접근을 검사
+    const scroller=panel.locator('.care-type-scroll');
+    const before=await scroller.evaluate(node=>node.scrollTop);
+    const needsScroll=await last.evaluate(node=>node.getBoundingClientRect().bottom>node.closest('.care-type-scroll').getBoundingClientRect().bottom);
     await last.scrollIntoViewIfNeeded();
-    const after=await panel.evaluate(node=>node.scrollTop);
-    assert.ok(after>before,'목록 유형 패널이 마지막 유형까지 스크롤됨');
+    if(needsScroll)assert.ok(await scroller.evaluate(node=>node.scrollTop)>before,'마지막 유형까지 본문 스크롤');
+    await panel.locator('[data-close]').click({trial:true});
+    // SOFTM-MOBILE-POPUP END
     await last.click({trial:true});
     assert.ok(await last.isVisible(),'마지막 유형을 화면에서 선택 가능');
    }
