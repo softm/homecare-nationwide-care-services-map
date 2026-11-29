@@ -1398,8 +1398,11 @@ function ensureCareNaverSdk(){
   const script=document.createElement('script');script.async=true;
   let poll;
   const fail=()=>{clearTimeout(poll);script.remove();reject(new Error('위치의 지역명을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'))};
-  const started=Date.now();
-  const ready=()=>{if(window.naver?.maps?.Service){resolve();return;}if(Date.now()-started>=12000){fail();return;}poll=setTimeout(ready,100)};
+  /** SOFTM-MAP-START START 날짜:20261129 : 느린 모바일 연결에서 지도 본체를 받는 시간과 주소 검색 모듈 준비 시간을 따로 보장 */
+  let deadline=Date.now()+30000;
+  script.onload=()=>{deadline=Date.now()+20000;};
+  const ready=()=>{if(window.naver?.maps?.Service){resolve();return;}if(Date.now()>=deadline){fail();return;}poll=setTimeout(ready,100)};
+  /** SOFTM-MAP-START END */
   script.src='https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=etfcybk8vf&submodules=geocoder';
   script.onerror=fail;document.head.appendChild(script);ready();
  }).catch(error=>{careNaverSdkPromise=null;throw error});
