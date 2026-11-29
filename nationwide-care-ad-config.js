@@ -1,3 +1,5 @@
+// SOFTM-NATIVE-WEB-ADS 날짜:20261129 : 기존 Android 설치본의 기본 WebView와 새 앱 전용 표식을 모두 인식
+window.CARE_NATIVE_ADS = /AdMobNative\/1\b|HannunAndroid|; wv\).*Version\/4\.0.*Mobile Safari\/[\d.]+$/i.test(window.navigator?.userAgent || '');
 /**
  * 전국 요양기관찾기 광고 운영 설정
  *

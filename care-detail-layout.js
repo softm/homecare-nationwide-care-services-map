@@ -223,6 +223,31 @@
             if (!title.id) title.id = 'careDaycareDetailName';
             sheet.setAttribute('aria-labelledby', title.id);
         }
+        /** SOFTM-MOBILE-DETAIL-READING START 날짜:20261129 : 좁은 화면에서는 기관명만 고정하고 긴 지역·급여 유형은 본문 전체 폭에서 읽게 하며 넓어지면 원래 읽기 순서로 복귀 */
+        const region = head.querySelector('#detailRegion');
+        if (host.id === 'detailSheet' && title && region) {
+            const identity = document.createElement('div');
+            identity.className = 'care-detail-identity';
+            state.label.before(identity);
+            const mobile = window.matchMedia('(max-width: 1000px)');
+            const positionTitle = () => {
+                if (!mobile.matches) {
+                    if (title.parentElement === identity) region.after(title);
+                    return;
+                }
+                if (sheet.hidden || !sheet.clientHeight) return;
+                if (title.parentElement !== identity) identity.append(title);
+                // 한글 확대와 긴 기관명이 함께 쓰여도 고정 제목 아래에 스크롤할 공간을 남긴다.
+                if (title.offsetHeight > sheet.clientHeight * .3) region.after(title);
+            };
+            positionTitle();
+            const size = new ResizeObserver(positionTitle);
+            size.observe(sheet);
+            size.observe(title);
+            new MutationObserver(positionTitle).observe(title, { childList: true, characterData: true, subtree: true });
+            mobile.addEventListener('change', positionTitle);
+        }
+        /** SOFTM-MOBILE-DETAIL-READING END */
         scroll.addEventListener('scroll', () => {
             const pastTitle = scroll.scrollTop > head.offsetHeight;
             state.label.textContent = pastTitle ? title?.textContent || '핵심 정보' : '핵심 정보';
@@ -274,11 +299,18 @@
             toggle.type = 'button';
             toggle.className = 'care-detail-resize';
             toggle.setAttribute('aria-controls', contentId);
+            /** SOFTM-MOBILE-DETAIL-READING START 날짜:20261129 : 전체 크기와 작은 시트의 전환은 기관명이 긴 화면에서도 독립 조작으로 제공 */
+            const resizeText = document.createElement('span');
+            toggle.innerHTML = '<svg class="care-detail-size-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="enlarge" d="M15 3h6v6m0-6-7 7M9 21H3v-6m0 6 7-7"/><path class="reduce" d="M21 3l-7 7m0-6v6h6M3 21l7-7m-6 0h6v6"/></svg>';
+            toggle.append(resizeText);
             const state = { label, close, savedScroll: null, setExpanded(expanded) {
                 sheet.dataset.detailExpanded = String(expanded);
                 toggle.setAttribute('aria-expanded', String(expanded));
-                toggle.textContent = expanded ? '지도 넓게' : '상세 크게';
+                resizeText.textContent = expanded ? '지도 넓게' : '상세 크게';
+                toggle.title = resizeText.textContent;
+                toggle.setAttribute('aria-label', resizeText.textContent);
             } };
+            /** SOFTM-MOBILE-DETAIL-READING END */
             sheets.set(sheet, state);
             toggle.addEventListener('click', event => {
                 event.stopPropagation();

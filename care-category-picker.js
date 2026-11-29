@@ -3,15 +3,21 @@
  'use strict';
  const key='careCategory:v1';
  const categories=[
-  ['daycare','낮 동안 돌봄받기','주·야간보호','낮이나 저녁에 기관을 이용해요','☀','blue'],
-  ['home-care','집에서 돌봄받기','방문요양','집으로 방문하는 돌봄을 찾아요','⌂','green'],
-  ['facility','시설에서 생활하기','요양원·공동생활가정','생활하며 돌봄받을 곳을 찾아요','▤','purple'],
-  ['home-nursing','방문간호','방문간호','집에서 받는 간호','✚','green'],
-  ['home-bath','방문목욕','방문목욕','집으로 찾아오는 목욕 지원','♧','blue'],
-  ['short-stay','단기보호','단기보호','일정 기간 기관에서 돌봄','◷','purple'],
-  ['welfare-equipment','복지용구','복지용구','일상생활 보조용품','◇','green'],
-  ['dementia','치매전담형','특화기관 모아보기','치매전담 특화기관 모아보기','♡','purple'],
-  ['nursing-hospital','요양병원','의료기관','입원 진료를 제공하는 의료기관','✚','blue']
+  ['daycare','낮 동안 돌봄받기','주·야간보호','낮이나 저녁에 센터를 오가며 돌봄','☀','blue'],
+  ['home-care','집에서 돌봄받기','방문요양','요양보호사가 방문해 일상생활 지원','⌂','green'],
+  ['facility','시설에서 생활하기','요양원·공동생활가정','시설에 입소해 생활하며 돌봄','▤','purple'],
+  ['home-nursing','방문간호','방문간호','간호 인력이 방문해 건강 관리','✚','green'],
+  ['home-bath','방문목욕','방문목욕','목욕 인력이 방문해 목욕 지원','♧','blue'],
+  ['short-stay','단기보호','단기보호','짧은 기간 시설에 머물며 돌봄','◷','purple'],
+  ['welfare-equipment','복지용구','복지용구','휠체어 등 복지용구 구입·대여','◇','green'],
+  ['dementia','치매전담형','특화기관 모아보기','치매전담 서비스를 제공하는 기관','♡','purple'],
+  ['nursing-hospital','요양병원','의료기관','입원하여 진료를 받는 의료기관','✚','blue']
+ ];
+ // SOFTM-MOBILE-POPUP 날짜:20261129 : 유형별 데이터와 이동 경로를 유지하고 이용 상황에 따라 아홉 개의 선택을 묶는다.
+ const groups=[
+  {label:'센터·시설에서 돌봄', types:['daycare','facility','short-stay'], icon:'M3 21h18M5 21V7l7-4 7 4v14M9 10h1m4 0h1m-6 4h1m4 0h1m-5 7v-4h4v4'},
+  {label:'집에서 받는 지원', types:['home-care','home-nursing','home-bath','welfare-equipment'], icon:'m3 11 9-8 9 8M5 10v11h5v-6h4v6h5V10'},
+  {label:'치매전담·입원 진료', types:['dementia','nursing-hospital'], icon:'M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1c-2 2-2 5 0 8l8 7 8-7c2-3 2-6 0-8ZM8 11h2l1-2 2 5 1-3h2'}
  ];
  /** SOFTM-TYPE-MENU-TEXT START 날짜:20260911 : 상단에는 생활 상황 문구 대신 기존 기관 카테고리명을 간결하게 표시 */
  const menuLabels=Object.freeze({facility:'요양원·공동생활가정',daycare:'주야간보호','home-care':'방문요양','home-nursing':'방문간호','home-bath':'방문목욕','short-stay':'단기보호','welfare-equipment':'복지용구',dementia:'치매전담형','nursing-hospital':'요양병원(의료기관)'});
@@ -94,60 +100,49 @@
   document.fonts?.ready.then(revealSelectedCategory);
   /** SOFTM-CATEGORY-VISIBLE END */
   const panel=document.createElement('dialog');panel.id='careTypePanel';panel.className='care-type-panel';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-labelledby','careTypeTitle'); // SOFTM-TYPE-A11Y 날짜:20261126 : 유형 선택을 배경 탐색과 분리된 접근성 대화상자로 제공
-  /** SOFTM-SEAMLESS-JOURNEY START 날짜:20261119 : 위저드처럼 보이는 진행 단계를 만들지 않고 유형 선택 후 지도·목록으로 바로 진입함을 안내 */
-  panel.innerHTML=`<header><div><span class="care-type-eyebrow">돌봄한눈 · 기관 찾기</span><h2 id="careTypeTitle" tabindex="-1">어떤 돌봄이 필요하세요?</h2></div><button type="button" data-close aria-label="유형 선택 닫기">×</button></header>
-    <div class="care-seamless-entry">
-      <div class="care-seamless-entry-copy"><div class="care-seamless-entry-head"><strong>돌봄 유형을 선택해 주세요</strong><a class="care-seamless-entry-link" href="service-guide.html#seamless-journey">전체 이용 흐름 보기</a></div>\n      <!-- SOFTM-TYPE-REVIEW-GUIDE-REMOVE 날짜:20261128 : 유형 선택과 결과 화면에서 반복되는 기관 판단 안내 제거 -->
-      </div>
-    </div>
-    <div class="care-type-options"></div><button type="button" class="care-type-all" aria-expanded="true">주요 유형만 보기</button><details class="care-type-help"><summary>유형이 헷갈리나요?</summary><p>낮이나 저녁에 기관을 오가며 이용하려면 <b>주·야간보호</b>, 집에서 일상생활 도움을 받으려면 <b>방문요양</b>, 기관에서 생활하며 돌봄받으려면 <b>요양원·공동생활가정</b>을 살펴보세요.</p><p>일정 기간의 돌봄은 단기보호, 집에서 간호·목욕 지원은 방문간호·방문목욕입니다. 치매전담형은 특화기관 모아보기이며 요양병원은 입원 진료를 제공하는 의료기관입니다.</p></details><button type="button" class="care-type-expand" aria-expanded="false" aria-label="유형 선택 화면 높이 조절">확대 ↑</button>`; // SOFTM-TYPE-DEFAULT 날짜:20260914 : 추가 조작 없이 모든 기관 유형을 먼저 비교할 수 있도록 기본 펼침 상태 제공
-  /** SOFTM-SEAMLESS-JOURNEY END */
-  document.body.append(panel); // SOFTM-FIRST-TYPE 날짜:20261129 : 결과 영역의 숨김·스크롤·화면 전환에 영향을 받지 않는 공통 대화상자
-  /** SOFTM-TYPE-OVERLAY START 날짜:20261007 : 지도와 광고 사이의 실제 가용 영역 중앙에 유형 선택을 배치 */
-  let overlayFrame=0;
-  function positionPanel(){
-   cancelAnimationFrame(overlayFrame);
-   overlayFrame=requestAnimationFrame(()=>{
-    const isMap=document.body.dataset.careMode==='map';
-    panel.classList.toggle('care-type-map-overlay',isMap);
-    if(panel.hidden)return;
-    /** SOFTM-TYPE-LIST-SCROLL START 날짜:20261124 : 고정 헤더·검색 레일 아래의 실제 가용 높이를 목록 유형 패널에 전달 */
-    if(!isMap){
-     const viewportHeight=root.visualViewport?.height||root.innerHeight;
-     const host=document.querySelector('.results'),rect=host.getBoundingClientRect();
-     const top=Math.max(0,rect.top),left=Math.max(0,rect.left),width=Math.min(rect.width,root.innerWidth-left);
-     panel.style.setProperty('--care-type-list-top',`${top}px`);
-     panel.style.setProperty('--care-type-list-left',`${left}px`);
-     panel.style.setProperty('--care-type-list-width',`${width}px`);
-     panel.style.setProperty('--care-type-list-space',`${Math.max(0,viewportHeight-top)}px`);
-     return;
-    }
-    /** SOFTM-TYPE-LIST-SCROLL END */
-    const rect=document.querySelector('#naverMap').getBoundingClientRect();
-    const ad=document.querySelector('.care-list-ad-zone:not([hidden])');
-    const top=Math.max(0,rect.top),bottom=Math.min(root.innerHeight,rect.bottom,ad?ad.getBoundingClientRect().top:root.innerHeight);
-    panel.style.setProperty('--type-center-x',`${rect.left+rect.width/2}px`);
-    panel.style.setProperty('--type-center-y',`${top+(bottom-top)/2}px`);
-    panel.style.setProperty('--type-space',`${Math.max(0,bottom-top-24)}px`);
-    panel.style.setProperty('--type-width',`${Math.max(0,rect.width-24)}px`);
-   });
-  }
-  new MutationObserver(positionPanel).observe(document.body,{attributes:true,attributeFilter:['class','data-care-mode']});
-  if(root.ResizeObserver){const observer=new ResizeObserver(positionPanel);observer.observe(document.querySelector('#naverMap'));}
-  root.addEventListener('resize',positionPanel);
-  positionPanel();
-  /** SOFTM-TYPE-OVERLAY END */
+  panel.innerHTML=`<header class="care-type-heading"><h2 id="careTypeTitle" tabindex="-1">어떤 돌봄이 필요하세요?</h2><button type="button" data-close aria-label="유형 선택 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+   <div class="care-type-scroll">
+    <div class="care-type-options" id="careTypeOptions"></div>
+    <footer class="care-type-tools">
+     <button type="button" class="care-type-all" aria-expanded="true" aria-controls="careTypeOptions">주요 유형만 보기</button>
+     <details class="care-type-help"><summary>유형이 헷갈리나요?</summary><p>센터를 오가며 돌봄을 받으려면 <b>주·야간보호</b>, 집에서 일상생활 도움을 받으려면 <b>방문요양</b>, 시설에서 생활하려면 <b>요양원·공동생활가정</b>을 살펴보세요.</p><p>일정 기간만 시설에 머물 때는 <b>단기보호</b>, 집에서 간호나 목욕을 받으려면 <b>방문간호·방문목욕</b>을 선택하세요.</p><a href="service-guide.html#seamless-journey">전체 이용 흐름 보기</a></details>
+    </footer>
+   </div>`;
+  document.body.append(panel);
+  const scrollArea=panel.querySelector('.care-type-scroll');
   const list=panel.querySelector('.care-type-options');
-  for(const [id,title,official,description,icon,color]of categories){
-   /** SOFTM-TYPE-LINK START 날짜:20261119 : 스크립트 실행 오류나 오래된 캐시에서도 유형 카드가 실제 유형 URL로 진입하도록 링크를 기본 동작으로 제공 */
-   const button=document.createElement('a');button.href=destination(location.href,id).href;button.className='care-type-option '+color;button.dataset.type=id;button.hidden=false; // SOFTM-TYPE-DEFAULT 날짜:20260914 : 유형 패널을 열면 9개 기관 유형을 처음부터 모두 표시
-   button.innerHTML=`<span class="care-type-icon" aria-hidden="true">${icon}</span><span><strong>${title}</strong><small>${official}</small><span>${description}</span></span><span aria-hidden="true">›</span>`;
-   button.classList.toggle('care-type-simple',title===official); // SOFTM-TYPE-SPACE 날짜:20261007 : 같은 유형명을 두 줄로 반복하지 않아 선택 목록의 공간을 확보
-   if(id===type){button.setAttribute('aria-current','true');button.lastElementChild.textContent='✓';button.lastElementChild.className='care-type-selected';button.title='현재 선택된 유형';} // SOFTM-TYPE-SELECTOR 날짜:20261121 : 선택창을 열어도 현재 검색 중인 유형을 잃지 않도록 체크 표시
-   button.onclick=event=>{try{selectType(id);event.preventDefault();}catch(error){console.error(error);}};list.append(button); // SOFTM-TYPE-MENU 날짜:20260911 : 현재 상태를 보존해 전환하되 오류가 나면 링크의 기본 이동을 사용
-   /** SOFTM-TYPE-LINK END */
+  for(const group of groups){
+   const section=document.createElement('section');
+   section.className='care-type-group';
+   section.innerHTML=`<h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${group.icon}"/></svg>${group.label}</h3><div class="care-type-group-list"></div>`;
+   const rows=section.querySelector('.care-type-group-list');
+   for(const id of group.types){
+    const [,title,official,description]=categories.find(row=>row[0]===id);
+    const name=id==='dementia'||id==='nursing-hospital'?title:official;
+    const button=document.createElement('a');button.href=destination(location.href,id).href;
+    button.className='care-type-option';button.dataset.type=id;
+    button.innerHTML=`<span class="care-type-copy"><strong>${name}</strong><span>${description}</span></span>`;
+    if(id===type){
+     button.setAttribute('aria-current','true');
+     button.insertAdjacentHTML('beforeend','<span class="care-type-selected">선택됨</span>');
+    }
+    button.onclick=event=>{try{selectType(id);event.preventDefault();}catch(error){console.error(error);}};
+    rows.append(button);
+   }
+   list.append(section);
   }
-  const expandButton=panel.querySelector('.care-type-expand');panel.querySelector('header').insertBefore(expandButton,panel.querySelector('[data-close]'));
+  const all=panel.querySelector('.care-type-all');
+  function showAll(expanded){
+   all.setAttribute('aria-expanded',String(expanded));
+   all.textContent=expanded?'주요 유형만 보기':'전체 유형 보기 · 9개';
+   for(const section of list.children){
+    for(const option of section.querySelectorAll('[data-type]')){
+     option.hidden=!expanded&&!['daycare','home-care','facility'].includes(option.dataset.type);
+    }
+    section.hidden=!section.querySelector('[data-type]:not([hidden])');
+   }
+  }
+  all.onclick=()=>showAll(all.getAttribute('aria-expanded')!=='true');
   /** SOFTM-FIRST-TYPE START 날짜:20261129 : 첫 실행과 수동 재진입에서 동일한 대화상자를 한 번 열고 닫을 때 원래 조작으로 복귀 */
   let opener=toggle, previousSaved=false;
   function open(){
@@ -156,22 +151,22 @@
    previousSaved=document.body.dataset.careWorkspace==='saved';
    if(previousSaved)document.getElementById('careSearchTab')?.click();
    if(document.body.classList.contains('care-mobile-filters-open'))document.querySelector('.care-filter-panel-close')?.click();
-   for(const link of list.children)link.href=destination(location.href,link.dataset.type).href;
-   panel.classList.toggle('care-type-map-overlay',document.body.dataset.careMode==='map');
+   showAll(true);
+   for(const link of list.querySelectorAll('[data-type]'))link.href=destination(location.href,link.dataset.type).href;
+   panel.querySelector('.care-type-help').open=false;
    document.body.classList.add('care-type-open');
    toggle.setAttribute('aria-expanded','true');
    panel.hidden=false;
    panel.showModal();
    panel.querySelector('h2').focus({preventScroll:true});
-   positionPanel();resize();
+   scrollArea.scrollTop=0;
+   resize();
   }
   function close(){
    if(!panel.open)return;
    panel.close();
    panel.hidden=true;
-   document.body.classList.remove('care-type-open','care-type-expanded');
-   expandButton.setAttribute('aria-expanded','false');
-   expandButton.textContent='확대 ↑';
+   document.body.classList.remove('care-type-open');
    toggle.setAttribute('aria-expanded','false');
    if(previousSaved)document.getElementById('careSavedTab')?.click();
    resize();
@@ -181,8 +176,6 @@
   panel.querySelector('[data-close]').onclick=close;
   panel.addEventListener('cancel',event=>{event.preventDefault();close();});
   /** SOFTM-FIRST-TYPE END */
-  const all=panel.querySelector('.care-type-all');all.onclick=()=>{const expanded=all.getAttribute('aria-expanded')!=='true';all.setAttribute('aria-expanded',String(expanded));all.textContent=expanded?'주요 유형만 보기':'전체 유형 보기 · 9개';[...list.children].forEach((button,index)=>button.hidden=!expanded&&index>=3);};
-  const expand=panel.querySelector('.care-type-expand');expand.onclick=()=>{const expanded=document.body.classList.toggle('care-type-expanded');expand.setAttribute('aria-expanded',String(expanded));expand.textContent=expanded?'축소 ↓':'확대 ↑';resize();};
   if(!type)open(); // SOFTM-FIRST-TYPE 날짜:20261129 : 유형이 없는 첫 진입에서는 탐색 모드와 무관하게 바로 선택
   return {open,close};
  }

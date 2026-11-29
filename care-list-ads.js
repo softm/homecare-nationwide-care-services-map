@@ -141,7 +141,7 @@
     /** SOFTM-LIST-AD-READING END */
 
     function mount(settings = {}) {
-        if (zone || !root.document) return;
+        if (zone || !root.document || root.CARE_NATIVE_ADS) return; // SOFTM-NATIVE-WEB-ADS 날짜:20261129 : 앱 하단 AdMob과 겹치는 웹 광고 및 접기 손잡이 생성을 건너뜀
         options = settings;
         config = root.CARE_LIST_AD_CONFIG || {};
         try { expanded = root.sessionStorage.getItem(storageKey) !== '1'; } catch {}

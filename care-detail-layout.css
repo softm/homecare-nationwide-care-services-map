@@ -269,3 +269,145 @@ body.care-map-page .care-detail-contact .basic-live-item dd a {
     body.care-map-page .care-detail-contact .basic-live-item:not(.wide) dd { padding-left: 28px; }
 }
 /** SOFTM-CONTACT-INFO END */
+
+/** SOFTM-MOBILE-DETAIL-READING START 날짜:20261129 : 휴대폰의 고정 영역을 기관명·닫기에 집중하고 본문에는 읽을 폭과 줄 간격을 확보 */
+.care-detail-identity:empty, .care-detail-size-icon { display: none; }
+
+@media (max-width: 1000px) {
+    body.care-map-page #detailSheet .care-detail-toolbar {
+        gap: 4px;
+        padding: 6px 8px 6px 14px;
+    }
+    #detailSheet .care-detail-context { display: none; }
+    #detailSheet .care-detail-toolbar:has(.care-detail-identity:empty) .care-detail-context { display: block; }
+    #detailSheet .care-detail-identity { flex: 1; min-width: 0; }
+    #detailSheet .care-detail-identity h3,
+    #detailSheet .care-compact-head #detailName {
+        margin: 0;
+        color: #173f36;
+        font-size: 1.25rem;
+        line-height: 1.32;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+    }
+    #detailSheet .care-compact-head #detailRegion {
+        display: block;
+        margin: 0 0 3px;
+        color: #52685e;
+        font-size: .8125rem;
+        line-height: 1.4;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+    }
+    body.care-map-page #detailSheet .care-detail-resize {
+        position: relative;
+        width: 44px;
+        padding: 0;
+        color: #255d50;
+    }
+    #detailSheet .care-detail-resize span { display: none; }
+    #detailSheet .care-detail-size-icon {
+        display: block;
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    #detailSheet .care-detail-resize[aria-expanded=false] .reduce,
+    #detailSheet .care-detail-resize[aria-expanded=true] .enlarge { display: none; }
+    body[data-care-mode=list] #detailSheet .care-detail-toolbar .care-detail-resize { display: none; }
+    body.care-map-page #detailSheet .care-detail-scroll { scrollbar-gutter: auto; }
+    body.care-map-page #detailSheet .care-compact-head { padding: 6px 14px 0; }
+
+    #detailSheet #detailDecision { container: care-summary-reading / inline-size; }
+    #detailSheet #detailDecision .care-decision-evaluation {
+        gap: 0 10px;
+        padding: 10px 12px;
+    }
+    #detailSheet #detailDecision .care-decision-evaluation > div {
+        display: grid;
+        grid-row: span 3;
+        grid-template-rows: subgrid;
+        align-items: start;
+    }
+    #detailSheet #detailDecision .care-decision-evaluation dt { font-size: .875rem; }
+    #detailSheet #detailDecision .care-decision-evaluation dd { font-size: 1.5rem; }
+    #detailSheet #detailDecision .care-decision-score meter { align-self: center; }
+    #detailSheet #detailDecision .care-decision-evaluation + .care-decision-grid .care-decision-context {
+        color: #52685e;
+        font-size: .75rem;
+    }
+
+    body.care-map-page #detailSheet .detail-view { padding: 12px 14px; }
+    body.care-map-page #detailSheet .care-detail-group {
+        padding-bottom: 14px;
+        margin-bottom: 14px;
+    }
+    body.care-map-page #detailSheet .care-detail-group > h3 {
+        margin-bottom: 8px;
+        font-size: 1.0625rem;
+        line-height: 1.4;
+    }
+    body.care-map-page #detailSheet .care-detail-evidence .detail-metrics {
+        display: block;
+        margin: 0;
+    }
+    #detailSheet .care-detail-evidence .metric {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 2px 12px;
+        padding: 6px 0;
+        border: 0;
+        border-bottom: 1px solid #e2ebe6;
+        border-radius: 0;
+        background: transparent;
+    }
+    #detailSheet .care-detail-evidence .metric:last-child { border-bottom: 0; }
+    #detailSheet .care-detail-evidence .metric span { color: #52685e; font-size: .875rem; }
+    #detailSheet .care-detail-evidence .metric b { margin: 0; color: #254a3e; font-size: 1rem; }
+    #detailSheet .care-detail-contact .care-detail-address-content,
+    #detailSheet .care-detail-contact .basic-live-item dd,
+    #detailSheet .care-detail-contact .basic-live-item dd a { font-size: 1rem; line-height: 1.5; }
+    #detailSheet .care-detail-contact .care-detail-label,
+    #detailSheet .care-detail-contact .basic-live-item dt { font-size: .8125rem; }
+
+    body.care-map-page #detailSheet .official-tabs { gap: 6px; padding: 6px 12px; }
+    body.care-map-page #detailSheet .official-tab {
+        min-height: 44px;
+        padding: 5px 12px;
+        font-size: .875rem;
+        line-height: 1.4;
+    }
+}
+
+
+@container care-summary-reading (max-width: 16rem) {
+    #detailSheet #detailDecision .care-decision-evaluation { grid-template-columns: minmax(0,1fr); gap: 6px; }
+    #detailSheet #detailDecision .care-decision-evaluation > div { display: block; grid-row: auto; }
+    #detailSheet #detailDecision .care-decision-score { border: 0; border-top: 1px solid #d9e7df; padding: 6px 0 0; }
+}
+@container care-contact (max-width: 15rem) {
+    #detailSheet .care-detail-contact :is(.care-contact-address-line,.basic-live-item) { grid-template-columns: minmax(0,1fr); }
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+    body.care-map-page[data-care-mode=map] #detailSheet {
+        left: max(12px, env(safe-area-inset-left));
+        right: max(12px, env(safe-area-inset-right));
+        bottom: max(6px, env(safe-area-inset-bottom));
+        width: auto;
+        height: 81dvh;
+        max-height: 81dvh;
+        border-radius: 16px;
+    }
+    body.care-map-page[data-care-mode=map] #detailSheet[data-detail-expanded=true] {
+        height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom)));
+        max-height: none;
+    }
+}
+/** SOFTM-MOBILE-DETAIL-READING END */
