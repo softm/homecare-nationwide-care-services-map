@@ -271,7 +271,12 @@ function setupPage({ list = true, desktop = true, userAgent = '', dialogWidth = 
         addEventListener: viewportEvents.addEventListener.bind(viewportEvents),
         removeEventListener: viewportEvents.removeEventListener.bind(viewportEvents),
         dispatchEvent: viewportEvents.dispatchEvent.bind(viewportEvents), $: id => hosts.get(id), esc: value => String(value || ''),
-        prompt(message, operation) { assert.equal(message, 'DOLBOM_WELCOME_ADFIT'); bridgeCalls.push(operation); return bridgeStatus; },
+        prompt(message, operation) {
+            assert.equal(message, 'DOLBOM_WELCOME_ADFIT');
+            bridgeCalls.push(operation);
+            if (operation === 'status') return '진단: 돌봄한눈 1.0.12 · 카카오 광고 요청 가능';
+            return bridgeStatus;
+        },
         CareListMode: { isList: () => list }, matchMedia: query => ({ matches: query.includes('max-width') ? !desktop : desktop }),
         location: { href: 'https://dolbomhannun.kr/index.html' }, URL,
         setTimeout(callback, delay) { const handle = () => callback(); handle.delay = delay; timers.push(handle); return handle; }, clearTimeout(value) { clearedTimers.push(value); },
@@ -512,6 +517,18 @@ test('환영창의 상태 버튼은 광고 요청 결과를 키보드로 열 수
         assert.equal(button.getAttribute('aria-expanded'), 'false');
         assert.equal(status.hidden, true);
     }
+});
+
+test('앱 버전과 네이티브 진단은 요청할 때만 읽고 별도 광고를 요청하지 않는다', () => {
+    const state = setupPage({ list: false, userAgent: registeredApp + ' DolbomApp/14' });
+    state.scope.initWelcomeAd();
+    assert.deepEqual(state.bridgeCalls, ['open']);
+    state.hosts.get('welcomeAdStatusToggle').click();
+    assert.deepEqual(state.bridgeCalls, ['open', 'status']);
+    assert.match(state.hosts.get('welcomeAdStatus').textContent, /돌봄한눈 1\.0\.12.*카카오 광고 요청 가능/);
+    assert.equal(state.scripts.length, 1);
+    state.hosts.get('welcomeAdStatusToggle').click();
+    assert.deepEqual(state.bridgeCalls, ['open', 'status']);
 });
 
 test('앱이 거절했거나 대기 중 창을 닫으면 늦게 도착한 준비 완료가 광고를 열지 않는다', () => {
