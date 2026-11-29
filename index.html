@@ -238,7 +238,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <script src="care-data.js?v=20260904-data"></script> <!-- SOFTM-DATA-UNIFIED 날짜:20260904 : 수집 JSON 공용 로더로 교체 -->
 <!-- SOFTM-VIEWPORT-REGIONS START 날짜:20260904 : 두 지도의 화면영역 검색이 같은 경계 자료로 빠짐없이 지역을 판별 -->
 <script src="region-bounds.js?v=20260914-neighborhood1"></script>
-<script src="viewport-regions.js?v=20260916-input-yield1"></script> <!-- SOFTM-QUERY-YIELD 날짜:20260916 : 대량 마커 처리 중 필터 입력을 허용하는 공용 처리기를 적용 -->
+<script src="viewport-regions.js?v=20261129-region-fill1"></script> <!-- SOFTM-REGION-FILL 날짜:20261129 : 지역 조회에서 남는 여백이 충분할 때 경계를 한 단계 더 크게 표시 -->
 <!-- SOFTM-VIEWPORT-REGIONS END -->
 <!-- SOFTM-LOCATION-HELP 날짜:20260913 : 읽기 쉽게 나눈 권한 안내를 캐시 갱신으로 적용 -->
 <script src="care-location.js?v=20261124-quick1"></script> <!-- SOFTM-QUICK-LOCATION 날짜:20261124 : 첫 화면 위치 확인은 짧게 제한하고 수동 요청만 정밀 재시도 -->
@@ -503,7 +503,9 @@ function activateRegionSearchScope(province,city){
 function clearRegionSearchScope(){careRegionSearchScope=null;clearRegionOutline()}
 function fitRegionSearchScope(scope){
  if(!mapReady||!scope)return false;const box=MapViewportSearch.regionBounds(scope.province,scope.city);if(!box)return false;
- skipIdleUntil=Date.now()+1800;map.fitBounds(new window.naver.maps.LatLngBounds(new window.naver.maps.LatLng(box[1],box[0]),new window.naver.maps.LatLng(box[3],box[2])),{top:55,right:42,bottom:55,left:42});return true;
+ skipIdleUntil=Date.now()+1800;map.fitBounds(new window.naver.maps.LatLngBounds(new window.naver.maps.LatLng(box[1],box[0]),new window.naver.maps.LatLng(box[3],box[2])),{top:55,right:42,bottom:55,left:42});
+ if(MapViewportSearch.shouldTightenRegionFit(box,map.getBounds())&&map.getZoom()<16)map.setZoom(map.getZoom()+1);
+ return true;
 }
 /** SOFTM-REGION-SCOPE END */
 function fitRegionMarkers(rows){

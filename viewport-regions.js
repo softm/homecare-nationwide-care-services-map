@@ -21,6 +21,17 @@
         return index[key] || index[key.split('|')[0] + '|'] || null;
     }
 
+    /** SOFTM-REGION-FILL START 날짜:20261129 : 정수 배율 맞춤 뒤 경계보다 화면이 지나치게 넓을 때만 한 단계 더 확대 */
+    function shouldTightenRegionFit(box, bounds, minimumRatio = 1.65) {
+        if (!Array.isArray(box) || box.length < 4 || !bounds) return false;
+        const sw = bounds.getSW(), ne = bounds.getNE();
+        const regionWidth = box[2] - box[0], regionHeight = box[3] - box[1];
+        const viewportWidth = ne.lng() - sw.lng(), viewportHeight = ne.lat() - sw.lat();
+        if (![regionWidth, regionHeight, viewportWidth, viewportHeight].every(value => Number.isFinite(value) && value > 0)) return false;
+        return viewportWidth / regionWidth >= minimumRatio && viewportHeight / regionHeight >= minimumRatio;
+    }
+    /** SOFTM-REGION-FILL END */
+
     /** SOFTM-VIEWPORT-CANDIDATES START 날짜:20260914 : 공식 관할 관계로 합친 경계와 주소의 법정 읍면동을 안전하게 연결 */
     function normalizeNeighborhood(value) {
         return String(value || '').replace(/\s+/g, '');
@@ -110,6 +121,6 @@
     }
     /** SOFTM-VIEWPORT-RESOLVE END */
 
-    global.MapViewportSearch = { select, resolve, regionKey, regionBounds, rowNeighborhood };
+    global.MapViewportSearch = { select, resolve, regionKey, regionBounds, rowNeighborhood, shouldTightenRegionFit };
 })(window);
 /** SOFTM-VIEWPORT-CANDIDATES END */
