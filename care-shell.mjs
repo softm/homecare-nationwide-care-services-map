@@ -1,19 +1,23 @@
 /** SOFTM-MEMBERS START 날짜:20261120 : 지도·맞춤·담기·상담에 같은 메뉴와 계정 진입점 제공 */
 import { refreshSession, currentSession, api } from './care-member-api.mjs';
-import { snapshot, applySnapshot, mergeSnapshots, switchOwner } from './care-workspace.mjs';
+import { TYPES, snapshot, applySnapshot, mergeSnapshots, switchOwner } from './care-workspace.mjs';
 import { escapeHtml as esc } from './care-photos-common.js';
 const paths={map:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6zm6-3v15m6-12v15',match:'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6',saved:'M6 3h12v18l-6-4-6 4V3z',records:'M7 4H4v17h16V4h-3M8 2h8v5H8V2zm0 10h8m-8 4h6'};
 export const icon=key=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key]||paths.map}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 export function notice(message,error=false){const el=document.getElementById('hcStatus');if(el){el.textContent=message;el.dataset.error=String(error);}}
 export async function task(button,fn){if(button)button.disabled=true;try{return await fn();}catch(e){notice(e.message,true);return null;}finally{if(button)button.disabled=false;}}
 export function finishLoading(){document.getElementById('hcStartup')?.remove();}
+// SOFTM-MAP-TAB-TYPE 날짜:20261129 : 유형을 지정하지 않은 지도 탭은 첫 선택·마지막 선택 복원을 지도 진입 로직에 맡긴다.
+export function mapTabUrl(type) {
+ return TYPES.includes(type) ? `index.html?type=${encodeURIComponent(type)}` : 'index.html';
+}
 function renderShell(){
  document.body.classList.add('hc-integrated');
  const map=location.pathname.endsWith('/index.html')||location.pathname.endsWith('/'),file=location.pathname.split('/').pop();
  const selected=map?'map':file==='care-analysis.html'?'match':['care-saved.html','care-compare.html','care-facility.html'].includes(file)?'saved':'records';
- const type=new URLSearchParams(location.search).get('type')||'daycare';
+ const type=new URLSearchParams(location.search).get('type');
  const nav=document.createElement('nav');nav.className='hc-nav';nav.setAttribute('aria-label','주요 서비스');
- nav.innerHTML=[['map',`index.html?type=${encodeURIComponent(type)}`,'지도 찾기'],['match',`care-analysis.html?type=${encodeURIComponent(type)}`,'맞춤 찾기'],['saved','care-saved.html','담은 기관'],['records','care-records.html','상담 기록']].map(([key,url,label])=>`<a href="${url}" ${selected===key&&!file?.includes('account')&&!file?.includes('institution')?'aria-current="page"':''}>${icon(key)}<span>${label}</span></a>`).join('');
+ nav.innerHTML=[['map',mapTabUrl(type),'지도 찾기'],['match',`care-analysis.html?type=${encodeURIComponent(type||'daycare')}`,'맞춤 찾기'],['saved','care-saved.html','담은 기관'],['records','care-records.html','상담 기록']].map(([key,url,label])=>`<a href="${url}" ${selected===key&&!file?.includes('account')&&!file?.includes('institution')?'aria-current="page"':''}>${icon(key)}<span>${label}</span></a>`).join('');
  document.body.append(nav);
  if(map){const account=document.createElement('a');account.className='hc-account-link hc-map-account';account.href='care-account.html';account.dataset.hcAccount='';account.textContent='로그인';document.body.append(account);}
  // SOFTM-BRAND-CONSISTENCY 날짜:20261121 : 지도와 회원·맞춤·상담 화면에서 동일한 대표 아이콘 사용

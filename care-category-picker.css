@@ -4,7 +4,11 @@
 .care-type-toggle{border:1px solid #bed1e5;border-radius:12px;background:#edf5fe;color:#194e85;min-height:40px;padding:7px 16px;font-weight:800;cursor:pointer}
 .care-type-open .results > :not(.care-type-panel){display:none!important}
 .care-type-panel{height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px 16px;background:#fff;color:#203d58;scrollbar-gutter:stable}
+/* SOFTM-FIRST-TYPE START 날짜:20261129 : 기본 대화상자 여백을 제거하고 목록·지도별 가용 영역에 맞춰 배치 */
+dialog.care-type-panel{inset:auto;margin:0;border:0;max-width:none}
+dialog.care-type-panel::backdrop{background:rgba(23,54,47,.2)}
 .care-type-panel[hidden]{display:none!important}
+/* SOFTM-FIRST-TYPE END */
 /** SOFTM-TYPE-LIST-SCROLL START 날짜:20261124 : 목록 화면에서도 유형 패널이 실제 남은 높이를 차지해 마지막 유형까지 독립 스크롤 */
 body.stitch-desktop.care-map-page[data-care-mode="list"] .care-type-panel{
  box-sizing:border-box;
@@ -24,6 +28,14 @@ body.stitch-desktop.care-map-page[data-care-mode="list"] .care-type-panel{
  scroll-padding-block:12px calc(28px + env(safe-area-inset-bottom));
 }
 /** SOFTM-TYPE-LIST-SCROLL END */
+/* SOFTM-FIRST-TYPE START 날짜:20261129 : 가로로 낮은 화면에서는 검색 영역 위까지 써서 첫 유형을 바로 누를 수 있게 함 */
+@media (orientation:landscape) and (max-height:500px) {
+ body.stitch-desktop.care-map-page[data-care-mode="list"] .care-type-panel {
+  top:max(8px,env(safe-area-inset-top));
+  height:calc(100dvh - max(8px,env(safe-area-inset-top)) - max(8px,env(safe-area-inset-bottom)))!important;
+ }
+}
+/* SOFTM-FIRST-TYPE END */
 .care-type-panel header{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
 .care-type-eyebrow{font-size:11px;color:#58728a;font-weight:650}
 .care-type-panel h2{margin:6px 0;font-size:22px;letter-spacing:-.04em}

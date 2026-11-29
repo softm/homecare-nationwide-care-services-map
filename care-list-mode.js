@@ -61,7 +61,7 @@
         options.beforeChange?.(next, previous);
         mode = next;
         const url = new URL(root.location.href);
-        if (isList()) url.searchParams.set('mode', 'list'); else url.searchParams.delete('mode');
+        url.searchParams.set('mode', mode); // SOFTM-FIRST-TYPE 날짜:20261129 : 모바일에서 직접 선택한 지도도 유형 선택과 새로고침 뒤에 유지
         root.history.replaceState(root.history.state, '', url);
         sync();
         try { await options.change?.(mode, previous, { current }); }
@@ -77,7 +77,14 @@
         toggle.innerHTML = `<button type="button" data-care-mode-choice="list" aria-label="목록모드" title="목록모드로 보기"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>목록</span></button>
             <button type="button" data-care-mode-choice="map" aria-label="지도모드" title="지도모드로 보기"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6ZM9 3v15M15 6v15"/></svg><span>지도</span></button>`;
         /** SOFTM-MODE-ICONS END */
-        toggle.addEventListener('click', event => { const button = event.target.closest('[data-care-mode-choice]'); if (button) void setMode(button.dataset.careModeChoice); });
+        // SOFTM-FIRST-TYPE START 날짜:20261129 : 미선택 방문자가 창을 닫은 후 현재 탭을 다시 눌러도 유형을 선택하도록 연결
+        toggle.addEventListener('click', event => {
+            const choice = event.target.closest('[data-care-mode-choice]')?.dataset.careModeChoice;
+            if (!choice) return;
+            if (choice === mode) options.reselect?.();
+            else void setMode(choice);
+        });
+        // SOFTM-FIRST-TYPE END
         root.document.body.append(toggle);
         const list = root.document.getElementById('list'), summary = root.document.createElement('details');
         summary.id = 'careListSummary'; summary.setAttribute('aria-label', '검색 결과 분석'); summary.hidden = true; list?.before(summary);
