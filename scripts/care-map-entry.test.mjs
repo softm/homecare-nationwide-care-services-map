@@ -74,6 +74,17 @@ test('목록에서 첫 지도 진입은 현재 위치를 요청하고 그 좌표
     assert.equal(s.context.careListMapStarting, false);
 });
 
+/** SOFTM-FIRST-TYPE START 날짜:20261129 : 유형 선택을 닫고 지도를 누르면 SDK 준비나 위치 확인을 기다리지 않고 다시 선택 */
+test('미선택 목록에서 지도 전환 시 주변 조회보다 유형 선택이 먼저 열린다', async () => {
+    const session = setup({deferMap: true});
+    session.context.TYPE = null;
+    session.context.categoryPicker = {open() { session.calls.push('picker'); }};
+    await session.enter();
+    assert.equal(session.calls.filter(event => event === 'picker').length, 1);
+    assert.ok(!session.calls.includes('location'));
+});
+/** SOFTM-FIRST-TYPE END */
+
 test('목록에서 직접 정한 지역·기관 검색은 첫 지도에서도 유지한다', async () => {
     for (const options of [{ search: '아이러브요양원' }, { province: '경기도' }]) {
         const s = setup(options); await s.enter();

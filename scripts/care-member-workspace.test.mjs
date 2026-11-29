@@ -4,7 +4,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as workspace from '../care-workspace.mjs';
+import { mapTabUrl } from '../care-shell.mjs';
 import {memberInstitutionId} from '../institution-content.js';
+// SOFTM-MAP-TAB-TYPE 날짜:20261129 : 지도 탭의 임의 기본값이 첫 유형 선택이나 재방문 선택 복원을 가로막지 않는지 검증
+test('지도 찾기 탭은 유효한 명시적 유형만 전달한다', () => {
+ for (const type of [null, '', 'unknown']) assert.equal(mapTabUrl(type), 'index.html');
+ for (const type of workspace.TYPES) assert.equal(mapTabUrl(type), `index.html?type=${type}`);
+});
 const reset=()=>{const data=new Map();globalThis.sessionStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),key:i=>[...data.keys()][i],get length(){return data.size;}};return data;};
 test('새 기기에서 합쳐 저장해도 서버 조건을 잃지 않고 빈 저장본을 불러오면 이전 지도 조건도 해제한다',()=>{const data=reset();workspace.saveConditions({type:'daycare',preferences:['evaluation-ab']});const remote=workspace.snapshot();workspace.clearWorkspace();assert.deepEqual(workspace.mergeSnapshots(remote,workspace.snapshot()).conditions,remote.conditions);workspace.saveConditions({type:'facility',preferences:['photos']});workspace.applySnapshot({...remote,conditions:null});assert.equal(workspace.conditions(),null);assert.equal(data.has('careMatch:v1'),false);});
 test('기존 지도 키를 사용하고 담은 후보는 유지하면서 비교 선택만 3곳으로 제한한다',()=>{reset();workspace.setBasket('daycare',['1','2','3','4']);for(const id of ['1','2','3'])workspace.toggleActive('daycare',id);assert.throws(()=>workspace.toggleActive('daycare','4'),/3곳/);assert.equal(workspace.basketIds('daycare').length,4);workspace.setBasket('daycare',['2','3','4']);assert.deepEqual(workspace.activeIds('daycare'),['2','3']);});

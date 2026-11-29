@@ -47,7 +47,10 @@ test('유형 선택 카드는 스크립트 오류가 나도 이동 가능한 실
  assert.match(source,/document\.createElement\('a'\)/);
  assert.match(source,/button\.href=destination\(location\.href,id\)\.href/);
  assert.match(source,/selectType\(id\);event\.preventDefault\(\)/);
- assert.match(index,/care-category-picker\.js\?v=20261128-review-guide-remove1/); // SOFTM-TYPE-REVIEW-GUIDE-REMOVE 날짜:20261128 : 반복 판단 안내 제거 최신 자산 확인
+ // SOFTM-FIRST-TYPE 날짜:20261129 : 설치된 브라우저에서도 첫 유형 창의 입력·레이아웃·모드 선택 자산을 함께 갱신
+ assert.match(index,/care-category-picker\.js\?v=20261129-first-type1/);
+ assert.match(index,/care-category-picker\.css\?v=20261129-first-type1/);
+ assert.match(index,/care-list-mode\.js\?v=20261129-first-type1/);
 });
 /** SOFTM-QUICK-START-REMOVE START 날짜:20261126 : 기존 검색·위치 영역과 중복되는 첫 방문 안내 카드를 다시 만들지 않는지 검증 */
 test('모바일 첫 방문은 중복 위치 안내 카드를 표시하지 않는다',()=>{
@@ -107,4 +110,41 @@ test('첫 유형 선택은 손대지 않은 전국 지도를 넘기지 않고 �
  assert.ok(basket>=0&&basket<photo&&photo<shared&&shared<region&&region<current);
  assert.doesNotMatch(init,/else void refreshFromMap\(\)/);
 });
+/** SOFTM-FIRST-TYPE START 날짜:20261129 : 최초 유형 선택이 기기 화면 폭이나 위치·지도 SDK에 의존하지 않게 검증 */
+test('저장한 유형이 없는 목록과 지도는 첫 진입에 선택창을 한 번 연다', () => {
+ const html = readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const boot = html.slice(html.indexOf('function mountCategoryPicker()'), html.indexOf('/** SOFTM-TYPE-ENTRY END */', html.indexOf('function bootUnselected()')));
+ for (const listMode of [true, false]) {
+  const events = [], elements = new Map();
+  const context = {
+   TYPE: null, params: new URLSearchParams(), mapReady: false, hideLoading() {}, initCareListMode() { events.push('controls'); },
+   CareListMode: { isList: () => listMode },
+   CareCategoryPicker: { mount(options) {
+    const picker = { open() { events.push('picker'); } };
+    if (!options.type && !options.deferInitialOpen) picker.open();
+    return picker;
+   } },
+   loadNaver() { events.push('sdk'); },
+   $: id => {
+    if (!elements.has(id)) elements.set(id, { addEventListener() {} });
+    return elements.get(id);
+   }
+  };
+  vm.createContext(context);
+  vm.runInContext(boot, context);
+  context.bootUnselected();
+  assert.equal(events.filter(event => event === 'picker').length, 1);
+  assert.ok(events.indexOf('controls') < events.indexOf('picker'), '모드 조작부를 초기화한 뒤 유형을 선택');
+  if (listMode) assert.ok(!events.includes('sdk'), '목록의 첫 선택에 지도 SDK를 요구하지 않음');
+ }
+});
+test('유형 선택 링크는 현재 지도·목록 모드와 검색어를 보존한다', () => {
+ for (const mode of ['map','list']) {
+  const url = api.destination('https://dolbomhannun.kr/?mode='+mode+'&q=기관','home-care');
+  assert.equal(url.searchParams.get('mode'), mode);
+  assert.equal(url.searchParams.get('q'), '기관');
+  assert.equal(url.searchParams.get('type'), 'home-care');
+ }
+});
+/** SOFTM-FIRST-TYPE END */
 /** SOFTM-TYPE-ENTRY END */

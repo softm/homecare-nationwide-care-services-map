@@ -39,7 +39,7 @@ function createElement() {
     };
 }
 
-function setup(href = 'https://dolbomhannun.kr/index.html?type=facility') {
+function setup(href = 'https://dolbomhannun.kr/index.html?type=facility', mobile = false) {
     const body = createElement(), nodes = new Map(), replacements = [];
     const buttons = ['list', 'map'].map(mode => ({ ...createElement(), dataset: { careModeChoice: mode } }));
     const list = { before(node) { nodes.set(node.id, node); } };
@@ -49,7 +49,7 @@ function setup(href = 'https://dolbomhannun.kr/index.html?type=facility') {
     let synced = 0;
     const location = { href }, historyState = { retained: 'history state' };
     const context = {
-        URL, location,
+        URL, location, matchMedia: query => ({ matches: mobile && query === '(max-width:1000px)', addEventListener() {} }),
         document: {
             body, createElement,
             getElementById: id => nodes.get(id) || null,
@@ -76,6 +76,23 @@ test('URL의 명시적 목록모드만 복원하고 기존 주소와 잘못된 �
     assert.equal(setup('https://dolbomhannun.kr/?mode=list').body.dataset.careMode, 'list');
     assert.equal(api.resolveMode('https://dolbomhannun.kr/?type=daycare', true), 'list'); // SOFTM-MOBILE-LIST-FIRST 날짜:20261126 : 쿼리 없는 모바일은 목록을 기본으로 사용
 });
+
+/** SOFTM-FIRST-TYPE START 날짜:20261129 : 첫 모바일 지도 전환 직후 유형을 선택하거나 새로고침해도 지도를 유지 */
+test('유형이 없는 모바일 목록에서 선택한 지도 모드는 유형 링크와 재진입에도 남는다', async () => {
+    const session = setup('https://dolbomhannun.kr/?q=서울#here', true);
+    assert.equal(session.api.isList(), true);
+    session.api.mount({});
+    await session.api.setMode('map');
+    const url = new URL(session.location.href);
+    assert.equal(url.searchParams.get('mode'), 'map');
+    assert.equal(url.searchParams.get('q'), '서울');
+    assert.equal(url.hash, '#here');
+    url.searchParams.set('type', 'daycare');
+    assert.equal(setup(url.href, true).api.isList(), false);
+    await session.api.setMode('list');
+    assert.equal(session.api.resolveMode(session.location.href, true), 'list');
+});
+/** SOFTM-FIRST-TYPE END */
 
 test('90개를 넘는 전체 기관을 기관기호로 집계하고 동일 명칭의 별도 등록과 지역을 구분한다', () => {
     const { api } = setup();
@@ -156,7 +173,10 @@ test('모드 전환은 기존 검색·공유 쿼리와 해시·history state를 
     assert.equal(s.replacements.length, 1);
     await s.api.setMode('map');
     await s.api.setMode('map');
-    assert.equal(s.location.href, initial);
+    const mapUrl = new URL(s.location.href);
+    assert.equal(mapUrl.searchParams.get('mode'), 'map');
+    mapUrl.searchParams.delete('mode');
+    assert.equal(mapUrl.href, initial);
     assert.equal(s.body.dataset.careMode, 'map');
     assert.equal(s.nodes.get('careListSummary').hidden, true);
     assert.equal(s.buttons[0].attributes['aria-pressed'], 'false');

@@ -76,7 +76,7 @@ const cases=[
  {name:'legacy-gwangmyeong',url:'gwangmyeong-daycare-center-map.html'},
  {name:'region-province',url:'regions/gyeonggi-daycare.html'},
  {name:'region-city',url:'regions/seoul-마포구-daycare.html'},
- {name:'map-picker',url:'index.html'},
+ {name:'map-picker',url:'index.html',action:'fresh-type'}, // SOFTM-FIRST-TYPE 날짜:20261129 : 저장한 유형이 없는 첫 화면에서 실제 선택까지 확인
  {name:'map-list-types',url:'index.html?type=home-bath&mode=list',action:'map-list-types'}, // SOFTM-TYPE-LIST-SCROLL 날짜:20261124 : 목록 화면에서 마지막 유형까지 실제 스크롤·선택 검증
  {name:'map-daycare',url:'index.html?type=daycare'},
  {name:'map-facility',url:'index.html?type=facility'},
@@ -105,11 +105,11 @@ async function run(c,width){
  const context=await browser.newContext({viewport:{width,height:width<600?844:960},locale:'ko-KR',serviceWorkers:'block',geolocation:c.type==='short-stay'?{latitude:37.536,longitude:127.067}:{latitude:37.5663,longitude:126.9018},permissions:['geolocation'],reducedMotion:'reduce'}); // SOFTM-CANDIDATE-FACTS 날짜:20261121 : 단기보호는 공개 기관이 있는 광진구에서 실제 카드 검증
  const page=await context.newPage();page.setDefaultTimeout(12000);
  const errors=[];page.on('pageerror',e=>errors.push(String(e.message).slice(0,240)));
- await context.addInitScript(({seed,rows,record,user})=>{
-  localStorage.setItem('hannun-pwa-install-dismissed','1');
+ await context.addInitScript(({seed,rows,record,user,freshType})=>{
+  if(!freshType)localStorage.setItem('hannun-pwa-install-dismissed','1');
   if(seed){sessionStorage.setItem('careCompare:v1:daycare',JSON.stringify(rows.map(r=>String(r.i))));sessionStorage.setItem('careCompareActive:v1:daycare',JSON.stringify(rows.map(r=>String(r.i))));sessionStorage.setItem('careMemberRecords:v1',JSON.stringify([record]));}
   if(user)sessionStorage.setItem('careWorkspaceOwner','layout-user');
- },{seed:c.seed,rows,record,user:c.user});
+ },{seed:c.seed,rows,record,user:c.user,freshType:c.action==='fresh-type'});
  await page.route('**/*',async route=>{
   const req=route.request(),u=new URL(req.url());
   if(u.hostname==='api.dolbomhannun.kr'){
@@ -157,6 +157,29 @@ async function run(c,width){
   if(c.name==='institution-profile')assert.ok((await page.locator('.portal-brand img').getAttribute('src')).endsWith(expectedBrand),'기관 관리 헤더 새 로고');
   if(c.name==='facility')assert.ok((await page.locator('.hc-brand-icon').getAttribute('src')).endsWith(expectedBrand),'독립 상세 헤더 새 로고');
   /** SOFTM-BRAND-LOGO END */
+  /** SOFTM-FIRST-TYPE START 날짜:20261129 : 설치 직후 유형 창의 실제 노출과 포커스, 지도 전환과 유형 저장까지 확인 */
+  if(c.action==='fresh-type'){
+   const picker=page.locator('#careTypePanel:modal');
+   await picker.waitFor({state:'visible'});
+   assert.equal(await page.evaluate(()=>localStorage.getItem('careCategory:v1')),null);
+   assert.equal(await picker.locator('[data-type]').count(),9);
+   assert.ok(await picker.evaluate(el=>el.contains(document.activeElement)),'첫 유형 창이 키보드 포커스를 받음');
+   assert.deepEqual(errors,[],'유형 선택 전 스크립트 오류 없음');
+   if(width<=1000){
+    assert.equal(await page.locator('body').getAttribute('data-care-mode'),'list');
+    await picker.locator('[data-close]').click();
+    await page.locator('[data-care-mode-choice=map]').click();
+    await picker.waitFor({state:'visible'});
+    assert.ok(await picker.evaluate(el=>el.contains(document.activeElement)),'지도 전환 뒤에도 선택창으로 포커스 이동');
+   }
+   assert.equal(await page.locator('body').getAttribute('data-care-mode'),'map');
+   await picker.locator('[data-type=daycare]').click();
+   await page.waitForURL(url=>url.searchParams.get('type')==='daycare',{waitUntil:'domcontentloaded'});
+   assert.equal(await page.evaluate(()=>localStorage.getItem('careCategory:v1')),'daycare');
+   assert.equal(await page.locator('body').getAttribute('data-care-mode'),'map','유형을 선택해도 지도 유지');
+   assert.equal(await picker.count(),0,'선택한 유형의 화면은 선택창을 다시 열지 않음');
+  }
+  /** SOFTM-FIRST-TYPE END */
   if(c.name.startsWith('signup-')){
    const initial=c.name==='signup-institution'?'institution':'personal';
    assert.equal(await page.locator('[name=kind]:checked').inputValue(),initial);
