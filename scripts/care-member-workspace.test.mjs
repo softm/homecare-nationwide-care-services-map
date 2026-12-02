@@ -28,6 +28,27 @@ test('공개 기관 화면은 회원 세션을 기다리지 않고 먼저 렌더
 });
 /** SOFTM-PUBLIC-FIRST END */
 
+/** SOFTM-DETAIL-VIEW-MODE START 날짜:20261202 : 독립 상세가 기존 정보와 공단 사진을 토글하고 사진 직접 링크를 복원 */
+test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주소로 직접 열 수 있다',()=>{
+ const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../care-service.css',import.meta.url),'utf8');
+ assert.match(source,/data-facility-view="info"/);
+ assert.match(source,/data-facility-view="photos"/);
+ assert.match(source,/data-facility-panel="photos"/);
+ assert.match(source,/globalThis\.NhisStaticData\.photos\(row\.i\)/);
+ assert.match(source,/url\.searchParams\.set\('view','photos'\)/);
+ assert.match(source,/const selected=view==='photos'/);
+ assert.match(source,/const manifest=await CareData\.manifest\(\),isNhis=manifest\[type\]\.source==='nhis'/);
+ assert.doesNotMatch(source,/지도와 상세 공개정보/);
+ assert.match(html,/nhis-static-data\.js\?v=20260904-2/);
+ assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
+ assert.match(html,/care-service\.css\?v=20261202-detail-view1/);
+ assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
+ assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
+});
+/** SOFTM-DETAIL-VIEW-MODE END */
+
 /** SOFTM-RECIPIENT-RETURN START 날짜:20261121 : 대상자 입력 복귀를 허용해도 외부 주소·임의 해시를 허용하지 않는지 확인 */
 test('대상자 입력 복귀 위치만 보존하고 외부 로그인 복귀 주소를 차단한다',async t=>{
  const previous=globalThis.location;t.after(()=>{if(previous===undefined)delete globalThis.location;else globalThis.location=previous;});

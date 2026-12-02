@@ -152,11 +152,25 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(partial, /준비 중/);
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261129-mobile-popup1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261202-detail-page-entry1/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261129-mobile-popup1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
 /** SOFTM-CONTACT-INFO END */
+
+/** SOFTM-DETAIL-PAGE-ENTRY START 날짜:20261202 : 지도 팝업은 요약 맥락을 유지하고 전체 상세와 사진 보기로 직접 연결 */
+test('지도 팝업은 전체 상세 페이지의 정보형과 사진형 주소를 구분한다',()=>{
+ assert.match(mapHtml,/function fullDetailUrl\(c,view='info'\)/);
+ assert.match(mapHtml,/care-facility\.html\?\$\{query\}/);
+ assert.match(mapHtml,/if\(view==='photos'\)query\.set\('view','photos'\)/);
+ assert.match(mapHtml,/data-detail-page-entry/);
+ assert.match(mapHtml,/전체 상세 보기/);
+ assert.match(mapHtml,/사진 \$\{count\}장 보기/);
+ assert.match(mapHtml,/void mountDetailPageEntry\(c\)/);
+ assert.match(detailLayoutCss,/SOFTM-DETAIL-PAGE-ENTRY START 날짜:20261202/);
+ assert.match(detailLayoutCss,/\.care-detail-page-photo\{/);
+});
+/** SOFTM-DETAIL-PAGE-ENTRY END */
 
 /** SOFTM-DETAIL-ESSENTIALS START 날짜:20261121 : 간결한 요약도 담기 행동 뒤·긴 본문 전에 제공하고 변경 자산 캐시를 갱신 */
 test('상세 상단은 담기 행동 다음에 핵심 정보와 필요한 확인 내용을 렌더링한다',()=>{
