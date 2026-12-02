@@ -18,21 +18,28 @@
         const detail = info({ reason }), error = new Error(`${detail.title}. ${detail.message}`);
         error.reason = reason; return error;
     }
-    function requestPosition(env = root, { isCurrent = () => true, quick = false } = {}) {
+    async function requestPosition(env = root, { isCurrent = () => true, quick = false } = {}) {
         if (env.isSecureContext === false) return Promise.reject(failure('insecure'));
         const policy = env.document?.permissionsPolicy || env.document?.featurePolicy;
         if (policy?.allowsFeature && !policy.allowsFeature('geolocation')) return Promise.reject(failure('policy'));
         if (!env.navigator?.geolocation) return Promise.reject(failure('unsupported'));
+        /** SOFTM-LOCATION-PERMISSION START 날짜:20261202 : 첫 권한창 응답 시간을 6.5초 위치 타임아웃에 포함하지 않음 */
+        let permissionState = '';
+        if (quick) {
+            try { permissionState = (await env.navigator.permissions?.query({ name: 'geolocation' }))?.state || ''; } catch {}
+        }
+        const quickTimeout = permissionState === 'granted' ? 12000 : 30000;
+        /** SOFTM-LOCATION-PERMISSION END */
         const attempt = enableHighAccuracy => new Promise((resolve, reject) => {
             try {
                 env.navigator.geolocation.getCurrentPosition(position => {
                     const point = { lat: position.coords.latitude, lng: position.coords.longitude };
                     if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng) || Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180) reject(failure('unavailable'));
                     else resolve(point);
-                }, error => reject(failure(reasonFor(error))), { enableHighAccuracy, timeout: quick ? 6500 : enableHighAccuracy ? 20000 : 15000, maximumAge: 60000 });
+                }, error => reject(failure(reasonFor(error))), { enableHighAccuracy, timeout: quick ? quickTimeout : enableHighAccuracy ? 20000 : 15000, maximumAge: 60000 });
             } catch (error) { reject(failure(error.name === 'SecurityError' ? 'denied' : 'unavailable')); }
         });
-        return attempt(false).catch(error => {
+        return attempt(quick).catch(error => { // SOFTM-LOCATION-PERMISSION 날짜:20261202 : 첫 자동 확인도 네트워크 위치만 기다리지 않고 한 번의 GPS 요청으로 완료
             if (quick || !isCurrent() || !['timeout', 'unavailable'].includes(error.reason)) throw error;
             return attempt(true);
         });
