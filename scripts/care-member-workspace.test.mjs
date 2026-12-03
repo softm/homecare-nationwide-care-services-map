@@ -43,11 +43,31 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.doesNotMatch(source,/지도와 상세 공개정보/);
  assert.match(html,/nhis-static-data\.js\?v=20260904-2/);
  assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
- assert.match(html,/care-service\.css\?v=20261202-detail-view1/);
+ assert.match(html,/care-service\.css\?v=20261204-common-summary1/); // SOFTM-DETAIL-COMMON-SUMMARY 날짜:20261204 : 공통 요약 스타일 캐시 버전을 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
 });
 /** SOFTM-DETAIL-VIEW-MODE END */
+
+/** SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204 : 정보·사진 보기가 같은 핵심 기관정보를 유지하고 정보 본문은 중복 지표를 제외 */
+test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한다',()=>{
+ const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
+ const comparison=readFileSync(new URL('../care-comparison-workspace.js',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../care-service.css',import.meta.url),'utf8');
+ const summaryIndex=source.indexOf('facilityCommonSummary(row');
+ const infoPanelIndex=source.indexOf('data-facility-panel="info"');
+ const photoPanelIndex=source.indexOf('data-facility-panel="photos"');
+ assert.ok(summaryIndex>=0&&summaryIndex<infoPanelIndex&&summaryIndex<photoPanelIndex);
+ assert.match(source,/facilityCommonMetricKeys=new Set\(\['evaluation','capacity','nursing','caregiver','designated'\]\)/);
+ assert.match(source,/omitMetrics:\[\.\.\.facilityCommonMetricKeys\]/);
+ assert.match(comparison,/const omittedMetrics = new Set/);
+ assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
+ assert.match(html,/care-service\.css\?v=20261204-common-summary1/);
+ assert.match(html,/care-pages\.mjs\?v=20261204-common-summary1/);
+ assert.match(css,/SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204/);
+});
+/** SOFTM-DETAIL-COMMON-SUMMARY END */
 
 /** SOFTM-RECIPIENT-RETURN START 날짜:20261121 : 대상자 입력 복귀를 허용해도 외부 주소·임의 해시를 허용하지 않는지 확인 */
 test('대상자 입력 복귀 위치만 보존하고 외부 로그인 복귀 주소를 차단한다',async t=>{
