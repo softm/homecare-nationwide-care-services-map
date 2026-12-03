@@ -94,7 +94,10 @@
         const allRows = Array.isArray(options.allRows) ? options.allRows : [], active = new Set((options.activeIds || []).map(String));
         const rows = (Array.isArray(options.rows) ? options.rows : []).slice(0, 3), count = Math.max(rows.length, 1);
         const type = options.type || 'daycare', source = options.source || (type === 'nursing-hospital' ? 'hira' : 'nhis');
-        const metrics = metricsFor(type, source), selectedCriteria = Array.isArray(options.selectedCriteria) ? options.selectedCriteria.filter(Boolean) : [];
+        /** SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204 : 독립 상세 상단으로 옮긴 핵심 지표가 정보 본문에서 반복되지 않도록 호출 화면이 제외 항목을 지정 */
+        const omittedMetrics = new Set(Array.isArray(options.omitMetrics) ? options.omitMetrics : []);
+        const metrics = metricsFor(type, source).filter(metric => !omittedMetrics.has(metric.key)), selectedCriteria = Array.isArray(options.selectedCriteria) ? options.selectedCriteria.filter(Boolean) : [];
+        /** SOFTM-DETAIL-COMMON-SUMMARY END */
         const policy = root.CareCompareEvidence?.build?.(rows, { source, sourceDate: options.sourceDate });
         const picker = allRows.length ? `<section class="care-compare-picker" aria-labelledby="careComparePickerTitle"><div><strong id="careComparePickerTitle">비교할 시설 선택</strong><span>${allRows.length}곳 보관 · 최대 3곳 비교</span></div><div class="care-compare-picker-list">${allRows.map(row => `<button type="button" data-comparison-select="${escape(row.i)}" aria-pressed="${active.has(String(row.i))}">${escape(row.n)}</button>`).join('')}</div></section>` : '';
         const minimumRows = options.single === true ? 1 : 2; // SOFTM-MEMBERS 날짜:20261120 : 단일 기관 상세에서도 공개 지표를 동일하게 표시
