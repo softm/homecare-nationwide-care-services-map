@@ -25,31 +25,26 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
  const evidence = sheet.locator('.detail-view:visible .care-detail-evidence');
  const contact = sheet.locator('.detail-view:visible .care-detail-contact');
  await contact.waitFor({state:'visible'});
- /** SOFTM-DETAIL-TOP-SUMMARY START 날짜:20261204 : 전체 상세 진입이 상단 왼쪽에서 등급·점수와 같은 카드에 놓이는지 검증 */
+ /** SOFTM-DETAIL-TOP-SUMMARY START 날짜:20261204 : 대표사진과 등급·점수가 같은 카드에서 넘치지 않는지 검증 */
  const topSummary = sheet.locator('.care-detail-top-summary');
  const topMetrics = await topSummary.evaluate(element => {
   const entry = element.querySelector('[data-detail-page-entry]');
   const decision = element.querySelector('#detailDecision');
-  const entryBox = entry.getBoundingClientRect();
-  const decisionBox = decision.getBoundingClientRect();
   return {
    fits: element.scrollWidth <= element.clientWidth + 1,
    entryFirst: entry.compareDocumentPosition(decision) & Node.DOCUMENT_POSITION_FOLLOWING,
-   entryAtLeftOrTop: entryBox.left < decisionBox.left || entryBox.top < decisionBox.top,
    sharedBackground: getComputedStyle(element).backgroundColor,
-   detailLinks: entry.querySelectorAll('.care-detail-page-actions a').length
+   photoLinks: entry.querySelectorAll('.care-detail-page-photo').length
   };
  });
- assert.ok(topMetrics.entryFirst, '전체 상세 진입을 등급·점수보다 먼저 배치');
- assert.equal(topMetrics.entryAtLeftOrTop, true, '전체 상세 진입은 넓은 화면에서 왼쪽, 좁은 화면에서 위쪽에 배치');
+ assert.ok(topMetrics.entryFirst, '대표사진 영역을 등급·점수보다 먼저 배치');
  assert.equal(topMetrics.fits, true, '상단 통합 카드가 가로로 넘치지 않음');
- assert.ok(topMetrics.detailLinks >= 1, '전체 상세 보기 링크 유지');
  /** SOFTM-DETAIL-TOP-SUMMARY END */
- /** SOFTM-DETAIL-TITLE-ACTIONS START 날짜:20261204 : 기관명과 담기·보기 버튼이 한 행 안에서 넘치지 않는지 검증 */
- const titleRow = sheet.locator('.care-detail-title-row');
+ /** SOFTM-DETAIL-NAME-FULL-LINK START 날짜:20261204 : 기관명과 전체 상세 보기가 한 행 안에서 넘치지 않는지 검증 */
+ const titleRow = sheet.locator('.care-detail-name-bar');
  const titleMetrics = await titleRow.evaluate(element => {
   const title = element.querySelector('#detailName');
-  const actions = element.querySelector('#detailBasketAction');
+  const actions = element.querySelector('#detailFullPage');
   const titleBox = title.getBoundingClientRect();
   const actionBox = actions.getBoundingClientRect();
   return {
@@ -57,18 +52,20 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
    sameLine: Math.abs((titleBox.top + titleBox.height / 2) - (actionBox.top + actionBox.height / 2)) < 3,
    actionsAfterTitle: actionBox.left >= titleBox.left + titleBox.width - 1,
    titleWhiteSpace: getComputedStyle(title).whiteSpace,
-   actionButtons: actions.querySelectorAll('button').length
+   actionText: actions.textContent.trim(),
+   actionHref: actions.getAttribute('href')
   };
  });
- assert.equal(titleMetrics.actionButtons, 2, '제목 행에 담기와 담은 기관 보기 버튼 표시');
- assert.equal(titleMetrics.sameLine, true, '기관명과 두 버튼을 같은 줄에 정렬');
- assert.equal(titleMetrics.actionsAfterTitle, true, '두 버튼을 기관명 오른쪽에 배치');
+ assert.equal(titleMetrics.actionText, '전체 상세 보기', '제목 행에 전체 상세 보기 표시');
+ assert.match(titleMetrics.actionHref, /^care-facility\.html\?/);
+ assert.equal(titleMetrics.sameLine, true, '기관명과 전체 상세 버튼을 같은 줄에 정렬');
+ assert.equal(titleMetrics.actionsAfterTitle, true, '전체 상세 버튼을 기관명 오른쪽에 배치');
  assert.equal(titleMetrics.fits, true, '좁은 화면에서도 제목 행이 가로로 넘치지 않음');
- assert.equal(titleMetrics.titleWhiteSpace, 'nowrap', '긴 기관명은 버튼을 밀지 않고 한 줄 말줄임');
- /** SOFTM-DETAIL-TITLE-ACTIONS END */
+ assert.notEqual(titleMetrics.titleWhiteSpace, 'nowrap', '긴 기관명은 버튼을 유지하며 필요한 만큼 줄바꿈');
+ /** SOFTM-DETAIL-NAME-FULL-LINK END */
  /** SOFTM-MOBILE-DETAIL-READING START 날짜:20261129 : 기관 변경 후 고정 제목과 실제 표시 데이터가 같고 닫기와 수치가 작은 화면에서 읽히는지 확인 */
  if (width <= 1000) {
-  assert.equal(await sheet.locator('.care-detail-title-row #detailName').count(), 1, '제목 원본을 행동과 같은 헤더 행에서 사용');
+  assert.equal(await sheet.locator('.care-detail-name-bar #detailName').count(), 1, '제목 원본을 전체 상세 행동과 같은 헤더 행에서 사용');
   assert.equal(await sheet.locator('[id=detailName]').count(), 1);
   const close = await sheet.locator('#detailClose').boundingBox();
   assert.ok(close && close.width >= 44 && close.height >= 44);
