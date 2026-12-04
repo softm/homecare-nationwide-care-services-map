@@ -51,7 +51,7 @@
     function metricsFor(type, source = 'nhis') {
         const metrics = [{ key: 'distance', label: '기준지 거리', help: '직선거리' }];
         if (type !== 'nursing-hospital' && source !== 'hira') metrics.push({ key: 'evaluation', label: '공공 평가', help: '평가연도 함께 확인' });
-        if (institutionTypes.has(type)) metrics.push({ key: 'capacity', label: '공개 정원', help: '빈자리와 다름' });
+        if (institutionTypes.has(type)) metrics.push({ key: 'capacity', label: '공개 정원', help: '시설 수용 규모' }); // SOFTM-CAPACITY-NOTE 날짜:20261205 : 부정형 빈자리 안내 대신 정원이 뜻하는 시설 규모를 설명
         if (staffTypes.has(type)) metrics.push({ key: 'nursing', label: '간호 인력', help: '공개 인력 현황' }, { key: 'caregiver', label: '요양보호사', help: '공개 인력 현황' });
         metrics.push({ key: 'designated', label: type === 'nursing-hospital' ? '개설일' : '지정·개설일', help: '공개자료 기준' });
         if (type === 'welfare-equipment') metrics.push({ key: 'availability', label: '품목·배송', help: '재고와 배송지역' });
@@ -70,7 +70,7 @@
         if (metric.key === 'evaluation') return evaluation(row, type, source);
         if (metric.key === 'capacity') {
             const capacity = numeric(row.z);
-            return capacity !== null && capacity > 0 ? { value: `${capacity}명`, note: '현재 빈자리 아님', tone: 'confirmed' } : { value: '미확인', note: '기관에 확인', tone: 'unknown' };
+            return capacity !== null && capacity > 0 ? { value: `${capacity}명`, note: '시설 수용 규모', tone: 'confirmed' } : { value: '미확인', note: '기관에 확인', tone: 'unknown' }; // SOFTM-CAPACITY-NOTE 날짜:20261205 : 정원 카드의 반복 경고를 실제 지표 의미로 교체
         }
         if (metric.key === 'nursing') {
             if (row.staffMissing) return { value: '일부 미확인', note: '기관에 현재 배치 확인', tone: 'unknown' };
