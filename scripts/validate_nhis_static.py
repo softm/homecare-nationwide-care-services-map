@@ -70,17 +70,21 @@ def main():
     evaluation_rows = [row for rows in evaluation_institutions.values() for row in rows]
     evaluation_years = Counter(str(row.get("year")) for row in evaluation_rows if row.get("year"))
     evaluation_keys = [
-        (institution_id, row.get("service"), row.get("evaluation"), row.get("date"))
+        (institution_id, row.get("service"), row.get("evaluation"))
         for institution_id, rows in evaluation_institutions.items() for row in rows
     ]
     assert evaluations.get("count") == len(evaluation_institutions), "평가 기관 수가 실제 기관 묶음과 다릅니다."
     assert evaluations.get("recordCount") == len(evaluation_rows), "평가 이력 수가 실제 행 수와 다릅니다."
-    assert len(evaluation_rows) >= 27_947, "공식 평가 원본의 과거 이력이 다시 제거됐습니다."
+    assert len(evaluation_rows) >= 41_776, "공식 주기성 과거 평가 또는 수시평가 이력이 다시 제거됐습니다."
     assert evaluations.get("years") == dict(sorted(evaluation_years.items())), "평가연도별 건수 메타데이터가 실제 이력과 다릅니다."
-    assert {"2021", "2023", "2024", "2025"}.issubset(evaluation_years), "필수 평가회차가 누락됐습니다."
-    assert len(evaluation_keys) == len(set(evaluation_keys)), "기관·급여·평가회차·평가일이 같은 평가 이력이 중복됐습니다."
+    assert {"2019", "2020", "2021", "2023", "2024", "2025"}.issubset(evaluation_years), "필수 정기평가 회차가 누락됐습니다."
+    assert len(evaluation_keys) == len(set(evaluation_keys)), "기관·급여·평가회차가 같은 과거·최신 파일 행이 중복됐습니다."
     assert any(row.get("year") == 2021 and str(row.get("date", "")).startswith("2022-") for row in evaluation_rows), "2022년까지 연장된 2021년 평가 이력이 누락됐습니다."
     assert any(row.get("year") == 2025 and row.get("service2025") is not None for row in evaluation_rows), "2025년 개편 평가영역 점수가 누락됐습니다."
+    followup_rows = [row for row in evaluation_rows if row.get("evaluationType") == "followup"]
+    assert len(followup_rows) >= 1_964, "별도 공개된 2023~2025년 수시평가가 누락됐습니다."
+    assert any(row.get("year") == 2025 and row.get("criteriaVersion") == "legacy" and row.get("safety") is not None for row in followup_rows), "2025년 수시평가의 기존 5개 평가영역이 개편 4개 영역으로 잘못 분류됐습니다."
+    assert set(evaluations.get("sources", [])) == {"data.go.kr:15104801", "data.go.kr:15168158"}, "정기·수시평가 공식 출처가 모두 기록되지 않았습니다."
     shard_files = sorted((DATA / "evaluation-history").glob("*.json.gz"))
     expected_prefixes = sorted({institution_id[:2] for institution_id in evaluation_institutions})
     assert [path.name.removesuffix(".json.gz") for path in shard_files] == expected_prefixes, "브라우저용 평가 이력 묶음이 기관기호 앞 두 자리와 다릅니다."

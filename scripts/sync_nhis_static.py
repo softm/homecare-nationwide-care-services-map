@@ -70,6 +70,7 @@ TYPE_LABELS = {
 FILE_SOURCES = {
     "facility": {"id": "15124763", "extension": "xlsx", "prefix": "nhis-longtermcare-"},
     "evaluation": {"id": "15104801", "extension": "csv", "prefix": "nhis_longtermcare_evaluations_"},
+    "evaluationFollowup": {"id": "15168158", "extension": "csv", "prefix": "nhis_longtermcare_followup_evaluations_"}, # SOFTM-EVALUATION-SOURCES 날짜:20261205 : 정기평가와 별도로 공개되는 수시평가 원본도 연간 확인
 }
 
 
@@ -201,6 +202,15 @@ def latest_source(pattern: str, label: str) -> Path:
     if not paths:
         raise FileNotFoundError(f"{label} 원본 파일이 없습니다: source-data/{pattern}")
     return paths[-1]
+
+
+def evaluation_source_paths() -> list[Path]:
+    # SOFTM-EVALUATION-SOURCES 날짜:20261205 : 최신 정기평가만 고르지 않고 포털에 보존한 주기성 과거 파일과 수시평가 파일을 함께 정규화
+    paths = sorted(SOURCE_ROOT.glob("nhis_longtermcare_evaluations_*.csv"))
+    paths.extend(sorted(SOURCE_ROOT.glob("nhis_longtermcare_followup_evaluations_*.csv")))
+    if not paths:
+        raise FileNotFoundError("평가 결과 원본 파일이 없습니다: source-data/nhis_longtermcare*_evaluations_*.csv")
+    return paths
 
 
 class ApiBudgetExceeded(RuntimeError):
@@ -573,8 +583,7 @@ def merge_detail_document(existing: dict[str, Any], institution: dict[str, Any],
 
 def evaluation_rows(path: Path | None = None) -> dict[str, Any]:
     # /** SOFTM-EVALUATION-HISTORY START 날짜:20261205 : 기관·급여별 최신 행만 남기던 처리 대신 공식 CSV의 연도별 평가 이력을 모두 보존 */
-    source_path = path or latest_source("nhis_longtermcare_evaluations_*.csv", "평가 결과")
-    return read_evaluation_rows(source_path)
+    return read_evaluation_rows(path or evaluation_source_paths())
     # /** SOFTM-EVALUATION-HISTORY END */
 
 
@@ -846,8 +855,7 @@ def main() -> int:
     evaluations_document = load_json(DATA_ROOT / "evaluations.json", {"institutions": {}})
     if "evaluations" in scopes:
         # /** SOFTM-EVALUATION-HISTORY START 날짜:20261205 : 기관 수와 평가 이력 수·연도별 수를 분리해 원본 전체 반영 여부를 검증 가능하게 기록 */
-        evaluation_path = latest_source("nhis_longtermcare_evaluations_*.csv", "평가 결과")
-        evaluations_document = build_evaluation_document(evaluation_path, generated_at)
+        evaluations_document = build_evaluation_document(evaluation_source_paths(), generated_at)
         # /** SOFTM-EVALUATION-HISTORY END */
         write_json(DATA_ROOT / "evaluations.json", evaluations_document)
         write_evaluation_history_shards(evaluations_document["institutions"], DATA_ROOT / "evaluation-history", generated_at)  # SOFTM-EVALUATION-HISTORY 날짜:20261205 : 단일 기관 화면이 전국 평가 파일 전체를 내려받지 않도록 앞 두 자리별 압축 묶음 생성
@@ -952,6 +960,7 @@ def main() -> int:
         "sources": {
             "catalogApi": "https://www.data.go.kr/data/15059029/openapi.do", "detailApi": "https://www.data.go.kr/data/15058856/openapi.do",
             "facilityFile": "https://www.data.go.kr/data/15124763/fileData.do", "evaluationFile": "https://www.data.go.kr/data/15104801/fileData.do",
+            "evaluationFollowupFile": "https://www.data.go.kr/data/15168158/fileData.do", # SOFTM-EVALUATION-SOURCES 날짜:20261205 : 수시평가의 별도 공식 출처 기록
             "officialDetailPage": PHOTO_PAGE, # SOFTM-NHIS-OFFICIAL-PAGE 날짜:20260903 : 기본·근속·CCTV 화면 항목의 실제 수집 출처
         },
     })

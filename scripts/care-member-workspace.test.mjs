@@ -113,6 +113,11 @@ test('전체 상세는 선택 기관의 평가 묶음만 읽고 연도별 세부
  assert.match(loader,/evaluation-history\/\$\{key\.slice\(0,2\)\}\.json\.gz/);
  assert.match(source,/globalThis\.NhisStaticData\.evaluations\(row\.i\)/);
  assert.match(source,/data-evaluation-select/);
+ assert.match(source,/const revised=evaluation\.criteriaVersion==='2025',domainItems=/);
+ assert.doesNotMatch(source,/criteriaVersion==='2025'\|\|Number\(evaluation\.year\)>=2025/);
+ assert.doesNotMatch(source,/evaluation\.score\?\?row\.es/);
+ assert.doesNotMatch(source,/evaluation\.date\|\|row\.ed/);
+ assert.match(source,/const detailNumber=value=>detailKnown\(value\)&&Number\.isFinite/);
  for(const field of ['operation2025','respect2025','service2025','result2025'])assert.match(source,new RegExp(field));
  assert.match(source,/2025년 정기평가부터 평가영역이 5개에서 4개로 변경/);
  assert.match(css,/\.hc-evaluation-history-control select/);

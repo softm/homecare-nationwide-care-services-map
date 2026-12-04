@@ -8,6 +8,7 @@ import gzip
 import json
 import re
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -32,46 +33,63 @@ def _number(value: Any) -> int | float | None:
         return None
 
 
-def read_evaluation_rows(path: Path) -> dict[str, list[dict[str, Any]]]:
+def _evaluation_paths(paths: Path | Iterable[Path]) -> list[Path]:
+    return [paths] if isinstance(paths, Path) else sorted((Path(path) for path in paths), key=lambda path: path.name)
+
+
+def _source_id(path: Path) -> str:
+    return "data.go.kr:15168158" if "followup" in path.name else "data.go.kr:15104801"
+
+
+def read_evaluation_rows(paths: Path | Iterable[Path]) -> dict[str, list[dict[str, Any]]]:
     histories: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    seen: set[tuple[str, str, str, str]] = set()
-    with path.open(encoding="cp949", newline="") as handle:
-        for row in csv.DictReader(handle):
-            institution_id = _digits(row.get("장기요양기관기호"))
-            service = _clean(row.get("급여종류"))
-            evaluation = _clean(row.get("평가구분"))
-            date = _clean(row.get("평가일자"))
-            if not institution_id or not service or not date:
-                continue
-            identity = (institution_id, service, evaluation, date)
-            if identity in seen:
-                continue
-            seen.add(identity)
-            # SOFTM-EVALUATION-HISTORY 날짜:20261205 : 시행일 달력연도를 평가회차로 오인하지 않고 공단 평가구분에서만 연도를 읽음
-            year_match = re.search(r"20\d{2}", evaluation)
-            year = int(year_match.group()) if year_match else None
-            evaluation_type = "followup" if "수시" in evaluation else "regular" if "정기" in evaluation else "unknown"
-            histories[institution_id].append({
-                "service": service, "evaluation": evaluation, "evaluationType": evaluation_type,
-                "date": date, "year": year, "criteriaVersion": "2025" if year and year >= 2025 else "legacy",
-                "grade": _clean(row.get("평가등급")), "score": _number(row.get("평가총점")),
-                "operation": _number(row.get("기관운영")), "safety": _number(row.get("환경및안전")),
-                "rights": _number(row.get("수급자권리보장")), "process": _number(row.get("급여제공과정")),
-                "result": _number(row.get("급여제공결과")), "operation2025": _number(row.get("기관운영(2025)")),
-                "respect2025": _number(row.get("수급자존중(2025)")), "service2025": _number(row.get("서비스제공(2025)")),
-                "result2025": _number(row.get("서비스결과(2025)")), "source": "data.go.kr:15104801",
-            })
+    records: dict[tuple[str, str, str], dict[str, Any]] = {}
+    # SOFTM-EVALUATION-SOURCES 날짜:20261205 : 포털의 주기성 과거 파일과 별도 수시평가 파일을 합치되 최신 공식 파일이 중복 회차를 대체
+    for path in _evaluation_paths(paths):
+        with path.open(encoding="cp949", newline="") as handle:
+            for row in csv.DictReader(handle):
+                institution_id = _digits(row.get("장기요양기관기호"))
+                service = _clean(row.get("급여종류"))
+                evaluation = _clean(row.get("평가구분"))
+                date = _clean(row.get("평가일자"))
+                if not institution_id or not service or not date:
+                    continue
+                # SOFTM-EVALUATION-SOURCES 날짜:20261205 : 이전 파일의 오기 평가일이 최신 파일에서 정정된 경우 같은 평가회차를 두 번 만들지 않음
+                identity = (institution_id, service, evaluation)
+                # SOFTM-EVALUATION-HISTORY 날짜:20261205 : 시행일 달력연도를 평가회차로 오인하지 않고 공단 평가구분에서만 연도를 읽음
+                year_match = re.search(r"20\d{2}", evaluation)
+                year = int(year_match.group()) if year_match else None
+                evaluation_type = "followup" if "수시" in evaluation else "regular" if "정기" in evaluation else "unknown"
+                revised_values = {
+                    "operation2025": _number(row.get("기관운영(2025)")),
+                    "respect2025": _number(row.get("수급자존중(2025)")),
+                    "service2025": _number(row.get("서비스제공(2025)")),
+                    "result2025": _number(row.get("서비스결과(2025)")),
+                }
+                records[identity] = {
+                    "service": service, "evaluation": evaluation, "evaluationType": evaluation_type,
+                    "date": date, "year": year, "criteriaVersion": "2025" if any(value is not None for value in revised_values.values()) else "legacy",
+                    "grade": _clean(row.get("평가등급")), "score": _number(row.get("평가총점")),
+                    "operation": _number(row.get("기관운영")), "safety": _number(row.get("환경및안전")),
+                    "rights": _number(row.get("수급자권리보장")), "process": _number(row.get("급여제공과정")),
+                    "result": _number(row.get("급여제공결과")), **revised_values, "source": _source_id(path),
+                }
+    for (institution_id, _service, _evaluation), row in records.items():
+        histories[institution_id].append(row)
     return {
         institution_id: sorted(items, key=lambda item: (item.get("date", ""), item.get("service", ""), item.get("evaluation", "")), reverse=True)
         for institution_id, items in sorted(histories.items())
     }
 
 
-def build_evaluation_document(path: Path, generated_at: str) -> dict[str, Any]:
-    institutions = read_evaluation_rows(path)
+def build_evaluation_document(paths: Path | Iterable[Path], generated_at: str) -> dict[str, Any]:
+    source_paths = _evaluation_paths(paths)
+    institutions = read_evaluation_rows(source_paths)
     years = Counter(str(row["year"]) for rows in institutions.values() for row in rows if row.get("year"))
+    sources = sorted({_source_id(path) for path in source_paths})
     return {
         "schemaVersion": 1, "generatedAt": generated_at, "source": "data.go.kr:15104801",
+        "sources": sources, "sourceFiles": [path.name for path in source_paths],
         "count": len(institutions), "recordCount": sum(len(rows) for rows in institutions.values()),
         "years": dict(sorted(years.items())), "institutions": institutions,
     }
@@ -84,8 +102,10 @@ def write_evaluation_history_shards(institutions: dict[str, list[dict[str, Any]]
     directory.mkdir(parents=True, exist_ok=True)
     paths = []
     for prefix, values in sorted(shards.items()):
+        sources = sorted({row.get("source") for rows in values.values() for row in rows if row.get("source")})
         document = {
             "schemaVersion": 1, "generatedAt": generated_at, "source": "data.go.kr:15104801",
+            "sources": sources,
             "prefix": prefix, "recordCount": sum(len(rows) for rows in values.values()), "institutions": values,
         }
         raw = (json.dumps(document, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n").encode("utf-8")
@@ -105,9 +125,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="공단 평가 CSV의 모든 연도 이력을 정적 JSON으로 생성")
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--additional-input", action="append", default=[], type=Path)
     args = parser.parse_args()
     generated_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    document = build_evaluation_document(args.input, generated_at)
+    document = build_evaluation_document([args.input, *args.additional_input], generated_at)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(document, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n", encoding="utf-8")
     shards = write_evaluation_history_shards(document["institutions"], args.output.parent / "evaluation-history", generated_at)
