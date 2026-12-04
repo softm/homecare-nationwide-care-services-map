@@ -4,6 +4,24 @@ import assert from 'node:assert/strict';
 async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
  const sheet = page.locator('#detailSheet');
  const summary = sheet.locator('#detailDecision');
+ /** SOFTM-DETAIL-TOOLBAR-ACTIONS START 날짜:20261204 : 확장·닫기 버튼을 우측의 얇은 조작 바로 유지하고 중복 지역 문구를 차단 */
+ const toolbarMetrics = await sheet.locator('.care-detail-toolbar').evaluate(element => {
+  const visibleButtons = [...element.querySelectorAll('button')].filter(button => getComputedStyle(button).display !== 'none');
+  const toolbarBox = element.getBoundingClientRect();
+  const lastBox = visibleButtons.at(-1)?.getBoundingClientRect();
+  const previousBox = visibleButtons.at(-2)?.getBoundingClientRect();
+  return {
+   height: toolbarBox.height,
+   rightGap: lastBox ? toolbarBox.right - lastBox.right : Infinity,
+   buttonGap: lastBox && previousBox ? lastBox.left - previousBox.right : 0,
+   hasRegion: Boolean(document.querySelector('#detailRegion'))
+  };
+ });
+ assert.ok(toolbarMetrics.height <= 50, '상단 조작 바를 50px 이하로 압축');
+ assert.ok(toolbarMetrics.rightGap <= 8, '마지막 조작 버튼을 오른쪽 끝에 배치');
+ assert.ok(toolbarMetrics.buttonGap <= 4, '확장·닫기 버튼을 가까이 배치');
+ assert.equal(toolbarMetrics.hasRegion, false, '중복 지역·시설유형 문구 제거');
+ /** SOFTM-DETAIL-TOOLBAR-ACTIONS END */
  const evidence = sheet.locator('.detail-view:visible .care-detail-evidence');
  const contact = sheet.locator('.detail-view:visible .care-detail-contact');
  await contact.waitFor({state:'visible'});
