@@ -124,7 +124,7 @@ function setFacilityView(row,view,{replace=true}={}){
  document.querySelectorAll('[data-facility-panel]').forEach(panel=>panel.hidden=panel.dataset.facilityPanel!==selected);
  if(replace){const url=new URL(location.href);if(selected==='photos')url.searchParams.set('view','photos');else url.searchParams.delete('view');history.replaceState(null,'',url);}
  if(selected==='photos')void loadFacilityPhotos(row,document.getElementById('facilityPhotos'));
- document.querySelector('.hc-detail-view-toggle')?.scrollIntoView({block:'start'});
+ if(replace)document.querySelector('.hc-detail-view-toggle')?.scrollIntoView({block:'start'}); // SOFTM-DETAIL-PAGE-ENTRY 날짜:20261205 : 첫 진입은 문서 최상단을 유지하고 사용자가 보기 탭을 전환할 때만 탭 위치로 이동
 }
 async function facility(){
  const row=(await CareData.category(type)).find(r=>String(r.i)===params.get('id'));if(!row)throw new Error('기관을 찾지 못했습니다. 지도에서 기관을 다시 선택해 주세요.');
