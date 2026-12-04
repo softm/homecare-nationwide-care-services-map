@@ -102,6 +102,16 @@ test('좌우로 충분히 민 경우만 이전·다음 기관으로 이동한다
  assert.equal(step(-64,0,900),'next');
  assert.equal(step(100,0,2000),'previous');
 });
+test('스와이프 기관 전환은 열린 팝업을 숨기지 않고 내부 내용만 교체한다',()=>{
+ const start=mapHtml.indexOf('function openDetailFromSwipe('),end=mapHtml.indexOf('function focusCenter(',start);
+ const source=mapHtml.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.match(source,/openDetail\(c\)/);
+ assert.match(source,/CareMapExperience\.beginDetail/);
+ assert.doesNotMatch(source,/detailSheet[^\n]*(?:hidden|visibility)|closeDetail\(|focusCenter\(/);
+ assert.match(mapHtml,/CareDetailLayout\.navigation\(c,[^\n]+,openDetailFromSwipe\)/);
+ assert.doesNotMatch(mapHtml,/CareDetailLayout\.navigation\(c,[^\n]+,focusCenter\)/);
+});
 /** SOFTM-DETAIL-SWIPE END */
 
 /** SOFTM-DETAIL-HEIGHT START 날짜:20261012 : 모바일 기본 상세 팝업 높이와 캐시 버전을 검증 */
@@ -154,7 +164,7 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
  assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-toolbar-actions1/);
- assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-toolbar-actions1/);
+ assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-swipe-continuous1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
 /** SOFTM-CONTACT-INFO END */
@@ -185,7 +195,7 @@ test('상세 상단은 담기 행동 다음에 핵심 정보와 필요한 확인
  assert.match(detailLayoutCss,/\.care-detail-title-row \{[\s\S]*?display: flex;[\s\S]*?align-items: center;/);
  assert.match(detailLayoutCss,/\.care-detail-title-row #detailName \{[\s\S]*?text-overflow: ellipsis;[\s\S]*?white-space: nowrap;/);
  assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-toolbar-actions1/);
- assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-toolbar-actions1/);
+ assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-swipe-continuous1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
  // SOFTM-SERVICE-ROW 날짜:20261129 : 지도 상세의 새 요약·스타일을 함께 요청하는지 확인
