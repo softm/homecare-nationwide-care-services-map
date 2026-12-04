@@ -20,6 +20,18 @@ test('목록·지도 전환은 오른쪽 로그인 버튼의 전용 공간을 �
     assert.match(serviceStyles, /hc-integrated\[data-care-mode=list\] \.care-mode-toggle\{top:2px!important;right:60px!important;bottom:auto!important/);
 });
 
+/** SOFTM-LIST-FULL-DETAIL START 날짜:20261205 : 목록 카드 선택은 요약 팝업 대신 전체 상세 페이지로 이동 */
+test('목록 화면의 기관 선택과 상세 버튼은 전체 상세 페이지로 이동한다', () => {
+    const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const focusStart = index.indexOf('function focusCenter(id)');
+    const listBranch = index.slice(focusStart, index.indexOf('preserveCareSelectionResults()', focusStart));
+    assert.match(listBranch, /CareListMode\.isList\(\)[\s\S]*location\.assign\(fullDetailUrl\(row\)\)/);
+    assert.doesNotMatch(listBranch, /openDetail\(|CareDetailLayout\.focus|detailSheet/);
+    assert.match(index, /function careListDetailLabel\(\)\{if\(CareListMode\.isList\(\)\)return '전체 상세'/);
+    assert.match(index, /CareListMode\.isList\(\)\?'전체 상세 보기':'상세 보기'/);
+});
+/** SOFTM-LIST-FULL-DETAIL END */
+
 /** SOFTM-MODE-INACTIVE-VISIBLE START 날짜:20261204 : 미선택 탭도 선택 가능한 버튼으로 보이는지 검증 */
 test('미선택 목록·지도 버튼은 별도 테두리 없이 배경과 선명한 글자를 유지한다', () => {
     assert.match(styles, /\[data-care-mode-choice\]:not\(\[aria-pressed="true"\]\) \{[\s\S]*?border-color:transparent;[\s\S]*?background:#edf6f3;[\s\S]*?color:#245c52;[\s\S]*?box-shadow:none;/);
