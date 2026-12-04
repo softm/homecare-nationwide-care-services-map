@@ -163,7 +163,7 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(partial, /준비 중/);
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-toolbar-actions1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-toolbar-overlay3/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-swipe-continuous1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
@@ -194,7 +194,7 @@ test('상세 상단은 담기 행동 다음에 핵심 정보와 필요한 확인
  assert.match(mapHtml,/care-detail-title-row"><h3 id="detailName"><\/h3><div class="care-popup-basket-action" id="detailBasketAction"><\/div><\/div>/);
  assert.match(detailLayoutCss,/\.care-detail-title-row \{[\s\S]*?display: flex;[\s\S]*?align-items: center;/);
  assert.match(detailLayoutCss,/\.care-detail-title-row #detailName \{[\s\S]*?text-overflow: ellipsis;[\s\S]*?white-space: nowrap;/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-toolbar-actions1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-toolbar-overlay3/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-swipe-continuous1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
@@ -208,6 +208,10 @@ test('상세 상단은 담기 행동 다음에 핵심 정보와 필요한 확인
 test('팝업 확장·닫기 조작은 오른쪽 끝에 압축하고 중복 지역 문구를 만들지 않는다',()=>{
  assert.match(detailLayoutCss,/\.care-detail-toolbar \{[^}]*justify-content:flex-end;[^}]*min-height:48px;[^}]*padding:2px 6px;/);
  assert.match(detailLayoutCss,/\.care-detail-toolbar \.care-detail-resize \{[^}]*min-width:44px;[^}]*height:44px;[^}]*margin-left:auto;/);
+ assert.match(detailLayoutCss,/@media \(max-width: 1000px\) \{[\s\S]*?#detailSheet \.care-detail-toolbar \{[\s\S]*?position: absolute;[\s\S]*?top: 6px;[\s\S]*?right: 6px;[\s\S]*?min-height: 40px;[\s\S]*?background: transparent;/);
+ assert.match(detailLayoutCss,/#detailSheet \.care-detail-title-row \{ min-height:40px; padding-right:84px; \}/);
+ assert.match(detailLayoutCss,/data-care-mode=list\] #detailSheet \.care-detail-title-row \{ padding-right:42px; \}/);
+ assert.match(detailLayoutCss,/@media \(max-width: 350px\) \{[\s\S]*?\.care-popup-basket-action \.care-basket-button::after \{ content:'담기'; font-size:12px; \}[\s\S]*?aria-pressed=true\]::after \{ content:'담음'; \}/);
  assert.doesNotMatch(mapHtml,/id="detailRegion"|\$\('detailRegion'\)/);
  assert.doesNotMatch(detailLayoutJs,/#detailRegion|care-detail-identity/);
 });
