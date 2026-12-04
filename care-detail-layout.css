@@ -170,8 +170,6 @@ body.care-map-page #detailSheet .care-detail-page-entry:empty{min-height:112px;b
 .care-detail-page-photo img{display:block;width:100%;height:100%;object-fit:cover}
 .care-detail-page-photo span{position:absolute;right:6px;bottom:6px;padding:3px 7px;border-radius:999px;background:#142820d9;color:#fff;font-size:11px;font-weight:750}
 .care-detail-page-copy{display:flex;flex:1;flex-direction:column;min-width:0}
-.care-detail-page-copy>strong{display:block;color:#24493d;font-size:12px;line-height:1.45;word-break:keep-all}
-.care-detail-page-copy>p{display:none}
 .care-detail-page-actions{display:grid;gap:6px;margin-top:auto;padding-top:4px}
 body.care-map-page .care-detail-page-actions a{display:flex;align-items:center;justify-content:center;min-height:36px;padding:6px 7px;border:1px solid #4c8b76;border-radius:8px;background:#fff;color:#245c4e;font-size:12px;font-weight:750;line-height:1.35;text-align:center;text-decoration:none;word-break:keep-all}
 body.care-map-page .care-detail-page-actions a:first-child{background:#245c4e;color:#fff}
@@ -184,7 +182,6 @@ body.care-map-page #detailSheet .care-detail-top-summary #detailDecision .care-d
     body.care-map-page #detailSheet .care-detail-page-entry{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;padding:0 0 10px;border-right:0;border-bottom:1px solid #d9e7df}
     body.care-map-page #detailSheet .care-detail-page-entry:not(:has(.care-detail-page-photo)){grid-template-columns:minmax(0,1fr)}
     body.care-map-page #detailSheet .care-detail-page-photo{height:76px;min-height:76px}
-    body.care-map-page #detailSheet .care-detail-page-copy>strong{font-size:12px}
     body.care-map-page #detailSheet .care-detail-page-actions{padding-top:5px}
 }
 /** SOFTM-DETAIL-TOP-SUMMARY END */
@@ -595,6 +592,7 @@ body.care-map-page #detailSheet .official-panel {
     padding: 16px;
     border-top: 0;
     background: #f5f8f7;
+    container: official-panel / inline-size;
 }
 body.care-map-page #detailSheet .official-info-groups {
     display: grid;
@@ -706,6 +704,13 @@ body.care-map-page #detailSheet .official-status.is-negative { background: #f1f3
     body.care-map-page #detailSheet .official-field { grid-template-columns: minmax(88px,.38fr) minmax(0,1fr); padding: 11px 12px; }
 }
 @media (max-width: 360px) {
+    body.care-map-page #detailSheet .official-field { grid-template-columns: minmax(0,1fr); gap: 4px; }
+    body.care-map-page #detailSheet .official-value-action { margin-left: -8px; }
+}
+@container official-panel (max-width: 32rem) {
+    body.care-map-page #detailSheet .official-info-groups { grid-template-columns: minmax(0,1fr); gap: 10px; }
+}
+@container official-panel (max-width: 24rem) {
     body.care-map-page #detailSheet .official-field { grid-template-columns: minmax(0,1fr); gap: 4px; }
     body.care-map-page #detailSheet .official-value-action { margin-left: -8px; }
 }
