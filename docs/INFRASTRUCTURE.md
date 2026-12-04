@@ -140,7 +140,7 @@
 <!-- SOFTM-DATA-UNIFIED END -->
 
 <!-- SOFTM-ADVANCED-SEARCH START 날짜:20260904 : 검색 조건 확인과 일반 이용자의 외부 호출 경계를 유지 -->
-공단 상세검색은 `scripts/collect_nhis_search.py`가 공개 검색 결과를 수집하여 `source-data/nhis-search/YYYYMMDD/`에 원문을 보존하고 `data/nhis/search-index.json.gz`로 압축합니다. 두 지도는 `advanced-search.js`에서 이 파일만 읽어 설립주체와 서비스 조건을 판정합니다. 브라우저의 공단 실시간 요청이나 Vercel 검색 프록시는 추가하지 않습니다. 상세검색 확인일은 기본 목록 기준일과 별도로 표시합니다.
+공단 상세검색은 `scripts/collect_nhis_search.py`가 공개 검색 결과를 수집하여 `source-data/nhis-search/YYYYMMDD/`에 원문을 보존하고 `data/nhis/search-index.json.gz`로 압축합니다. 요양시설의 평가·인력·프로그램·입소현황 조건은 `scripts/build_nhis_facility_filter_index.py`가 이미 수집한 목록·기관별 상세를 `data/nhis/facility-filter-index.json.gz`로 축약합니다. 두 지도는 `advanced-search.js`에서 이 정적 파일만 읽으며 브라우저의 공단 실시간 요청이나 Vercel 검색 프록시는 추가하지 않습니다. 각 인덱스의 확인일은 기본 목록 기준일과 구분해 표시합니다. <!-- SOFTM-FACILITY-SEARCH-FILTERS 날짜:20261205 : 상세조건 파생자료의 생성·브라우저 경계를 명시 -->
 <!-- SOFTM-ADVANCED-SEARCH END -->
 
 <!-- SOFTM-DATA-REGIONS 날짜:20260904 : 수집 후 지역 검색 페이지에 이전 기관 자료가 남지 않도록 생성 순서를 함께 기록 -->
