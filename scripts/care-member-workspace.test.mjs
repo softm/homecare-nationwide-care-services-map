@@ -43,7 +43,7 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.doesNotMatch(source,/지도와 상세 공개정보/);
  assert.match(html,/nhis-static-data\.js\?v=20261205-evaluation-history1/);
  assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
- assert.match(html,/care-service\.css\?v=20261205-evaluation-summary1/); // SOFTM-EVALUATION-SUMMARY 날짜:20261205 : 기관 기본정보 평가 연결 스타일 캐시 버전을 검증
+ assert.match(html,/care-service\.css\?v=20261205-vacancy-summary1/); // SOFTM-VACANCY-SUMMARY 날짜:20261205 : 기관 기본정보 빈자리 강조 스타일 캐시 버전을 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
 });
@@ -65,8 +65,8 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.match(comparison,/const omittedMetrics = new Set/);
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
- assert.match(html,/care-service\.css\?v=20261205-evaluation-summary1/);
- assert.match(html,/care-pages\.mjs\?v=20261205-evaluation-summary1/);
+ assert.match(html,/care-service\.css\?v=20261205-vacancy-summary1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-vacancy-summary1/);
  assert.match(source,/data-facility-common-evaluation/);
  assert.match(source,/data-facility-evaluation-score/);
  assert.match(source,/updateFacilityCommonEvaluation\(host,evaluation,row\)/);
@@ -104,11 +104,16 @@ test('전체 상세는 공단 정원과 남녀 현원이 모두 있을 때만 �
  assert.match(source,/male\+female/);
  assert.match(source,/Math\.max\(0,total-current\)/);
  assert.match(source,/공단 공개자료 기준 예상 빈자리/);
+ assert.match(source,/data-facility-common-vacancy/);
+ assert.match(source,/facilityVacancyMetric\(null\)/);
+ assert.match(source,/updateFacilityCommonVacancy\(host,expectedVacancy\(payload\?\.document\?\.capacity\|\|\{\}\)\)/);
+ assert.match(source,/정원 \$\{vacancy\.total\.toLocaleString\(\)\}명 − 현원 \$\{vacancy\.current\.toLocaleString\(\)\}명 · 기관 확인 필요/);
  assert.match(source,/실제 이용 가능 여부와 대기 순서는 기관에 확인/);
  assert.match(index,/\['대기',v\.reserved/);
  assert.match(index,/\['예상 빈자리'/);
  assert.doesNotMatch(index,/\['예약',v\.reserved/);
- assert.match(html,/care-pages\.mjs\?v=20261205-evaluation-summary1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-vacancy-summary1/);
+ assert.match(css,/\.hc-facility-common-vacancy\[data-known=true\] dd/);
  assert.match(css,/SOFTM-EXPECTED-VACANCY START 날짜:20261205/);
 });
 /** SOFTM-EXPECTED-VACANCY END */
