@@ -1,4 +1,4 @@
-/** SOFTM-DETAIL-SPECIALTIES START 날짜:20261129 : 실제 제공 서비스 한 줄과 펼친 유형·기준일을 검증 */
+/** SOFTM-DETAIL-SPECIALTIES START 날짜:20261204 : 실제 제공기관 등록을 작은 배지로 표시하고 미등재는 단정하지 않는지 검증 */
 import assert from 'node:assert/strict';
 
 async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
@@ -61,70 +61,31 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
 
 export async function verifyDetailSpecialties(page, { expected, out, name, width }) {
  await verifyDetailOrder(page, {hospital: name === 'map-specialties-hospital', scored: name === 'map-specialties-multiple', out, name, width});
- const section = page.locator('#detailDecision details.care-detail-features');
+ const section = page.locator('#detailDecision .care-detail-features');
  assert.equal(await page.evaluate(() => sessionStorage.getItem('careMatch:v1')), null, '맞춤조건 없이도 서비스 표시');
  if (!expected.length) {
   assert.equal(await section.count(), 0, '미등재·자료 실패·의료기관에는 빈 서비스 행 미표시');
   assert.doesNotMatch(await page.locator('#detailDecision').innerText(), /특화 없음|특화 미제공/);
   return { labels: [], section: false };
  }
-
- const toggle = section.locator('summary');
- const preview = toggle.locator('.care-feature-preview');
- const count = toggle.locator('.care-feature-count');
- const content = section.locator('.care-feature-content');
- const source = content.locator('.care-feature-source');
- await toggle.waitFor({state:'visible'});
- assert.equal(await toggle.locator('.care-feature-label').innerText(), '제공 서비스');
- assert.equal(await section.evaluate(element => element.open), false, '서비스 상세는 기본 접힘');
- assert.equal(await source.isVisible(), false, '닫힌 행에는 기준일 미표시');
- const previewText = (await preview.innerText()).trim();
- assert.ok(previewText, '첫 서비스의 실제 이름 표시');
- if (expected.length === 1) {
-  assert.equal(previewText, '인지활동형 프로그램(주야간보호)');
-  assert.equal(await count.count(), 0, '서비스 하나면 추가 개수 미표시');
- } else {
-  assert.equal(previewText, '주야간보호 내 치매전담실');
-  assert.equal((await count.innerText()).trim(), `외 ${expected.length - 1}개`);
- }
- const metrics = await toggle.evaluate(element => {
-  const preview = element.querySelector('.care-feature-preview');
+ await section.waitFor({state:'visible'});
+ const badges = section.locator('.care-feature-badge');
+ assert.equal(await badges.count(), expected.length, '확인된 서비스 수만큼 배지 표시');
+ const titles = await badges.evaluateAll(nodes => nodes.map(node => node.getAttribute('title') || ''));
+ expected.forEach(label => assert.ok(titles.some(title => title.includes(label)), `${label} 공식 명칭 유지`));
+ if (expected.includes('인지활동형 프로그램 제공기관')) assert.ok((await badges.allTextContents()).includes('인지활동형 프로그램 제공'));
+ const metrics = await section.evaluate(element => {
+  const badgeHeights = [...element.querySelectorAll('.care-feature-badge')].map(badge => badge.getBoundingClientRect().height);
   return {
    fits: element.scrollWidth <= element.clientWidth + 1,
-   tapHeight: element.getBoundingClientRect().height,
-   closedHeight: element.parentElement.getBoundingClientRect().height,
-   previewHeight: preview.getBoundingClientRect().height,
-   lineHeight: parseFloat(getComputedStyle(preview).lineHeight)
+   maxBadgeHeight: Math.max(...badgeHeights),
+   hasDetails: !!element.querySelector('details,summary,.care-feature-content')
   };
  });
- assert.ok(metrics.fits, '좁은 화면에서도 행이 가로로 넘치지 않음');
- assert.ok(metrics.tapHeight >= 44 && metrics.closedHeight <= 50, '기본 접힌 행은 44px 이상 터치 가능하고 한 행 높이로 유지');
- if (width >= 390) assert.ok(metrics.previewHeight <= metrics.lineHeight + 1, '기본 글자 크기에서 한 줄 요약');
- await toggle.screenshot({ path: `${out}/${name}-${width}-features.png`, animations: 'disabled' });
-
- await toggle.click();
- assert.equal(await section.evaluate(element => element.open), true, '누르면 상세 펼침');
- assert.ok(await source.isVisible(), '펼친 상태에서 공단 출처와 기준일 표시');
- assert.match(await source.innerText(), /공단 기관검색.*2026-09-04/);
- const services = content.locator('li');
- const labels = await services.locator('b').allTextContents();
- assert.deepEqual(labels, expected, '모든 공식 서비스명 표시');
- for (const item of await services.all()) {
-  const label = await item.locator('b').innerText();
-  if (label === '주야간보호기관 내 단기보호 시범사업') {
-   assert.equal(await item.locator('span').count(), 0, '이름과 세부 유형이 같은 시범사업은 한 번만 표시');
-  } else {
-   const type = item.locator('span');
-   assert.ok(await type.isVisible() && (await type.innerText()).trim(), '서비스별 실제 급여 유형 표시');
-  }
- }
- assert.ok(await content.evaluate(element => element.scrollWidth <= element.clientWidth + 1), '긴 세부 유형의 가로 넘침 없음');
- assert.match(await content.innerText(), /현재 이용 대상·운영 일정은 기관에 확인/);
- await section.screenshot({ path: `${out}/${name}-${width}-feature-guide.png`, animations: 'disabled' });
- await toggle.focus();
- await page.keyboard.press('Enter');
- assert.equal(await section.evaluate(element => element.open), false, '키보드로 상세 접기');
- assert.equal(await source.isVisible(), false, '접으면 기준일 숨김');
- return { labels, preview: previewText, section: true, metrics };
+ assert.ok(metrics.fits, '좁은 화면에서도 배지가 가로로 넘치지 않음');
+ assert.ok(metrics.maxBadgeHeight <= 36, '배지는 본문을 밀어내지 않는 압축 높이 유지');
+ assert.equal(metrics.hasDetails, false, '넓은 펼침 영역 제거');
+ await section.screenshot({ path: `${out}/${name}-${width}-features.png`, animations: 'disabled' });
+ return { labels: titles, section: true, metrics };
 }
 /** SOFTM-DETAIL-SPECIALTIES END */

@@ -113,47 +113,42 @@ for (const score of [null, undefined, -1, 101, NaN]) {
 assert.doesNotMatch(renderReview({ ...base, es: 86.35 }, 'nursing-hospital'), /평가총점|<meter/);
 /** SOFTM-DETAIL-EVALUATION END */
 
-/** SOFTM-SERVICE-ROW START 날짜:20261129 : 기본 한 줄과 펼쳐 보는 공단 서비스·기준일의 범위를 검증 */
+/** SOFTM-SERVICE-ROW START 날짜:20261204 : 공단 제공기관 등록을 넓은 펼침 없이 확인 배지로만 표시하는 범위를 검증 */
 const cognitive = { id: 'cognitive', label: '인지활동형 프로그램 제공기관', services: [{ key: 'cognitive-daycare', label: '주야간보호' }] };
 const featureReport = { sourceDate: '20260904', items: [
  cognitive,
  { id: 'dementia', label: '치매전담형 장기요양기관', services: [{ key: 'dementia-daycare', label: '주야간보호 내 치매전담실' }] },
  { id: 'integrated', label: '통합재가서비스', services: [{ key: 'integrated-daycare', label: '주야간보호형' }, { key: 'integrated-home', label: '가정방문형' }] }
 ] };
-function featureRow(html) {
- const match = html.match(/<details\b([^>]*\bclass="care-detail-features"[^>]*)>\s*<summary\b[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/);
- assert.ok(match, '제공 서비스가 네이티브 펼침으로 표시');
- assert.doesNotMatch(match[1], /\bopen\b/, '제공 서비스 행은 기본 접힘');
- return { preview: match[2], content: match[3] };
+function featureBadges(html) {
+ const match = html.match(/<div\b[^>]*\bclass="care-detail-features"[^>]*>([\s\S]*?)<\/div>/);
+ assert.ok(match, '확인된 제공 서비스를 배지 묶음으로 표시');
+ assert.doesNotMatch(match[0], /<details|<summary|care-feature-content/);
+ return match[1];
 }
-const single = featureRow(renderReview(base, 'daycare', { hideReview: true, features: { ...featureReport, items: [cognitive] } }));
-assert.match(single.preview, /제공 서비스/);
-assert.match(single.preview, /인지활동형 프로그램\(주야간보호\)/);
-assert.doesNotMatch(single.preview, /care-feature-count|공단|2026-09-04/);
-assert.match(single.content, /인지활동형 프로그램 제공기관/);
-assert.match(single.content, /2026-09-04/);
+const single = featureBadges(renderReview(base, 'daycare', { hideReview: true, features: { ...featureReport, items: [cognitive] } }));
+assert.match(single, /data-feature-id="cognitive"/);
+assert.match(single, />인지활동형 프로그램 제공<\/span>/);
+assert.match(single, /인지활동형 프로그램 제공기관 · 주야간보호 · 공단 특화자료 기준 2026-09-04 · 현재 운영은 기관 확인/);
 const featuresHtml = renderReview(base, 'daycare', { features: featureReport, sourceDate: '2026-09-30' });
 assert.match(featuresHtml, /care-decision-grid.*care-detail-features.*care-decision-review/s, '핵심 수치 바로 뒤에 제공 서비스 배치');
-const multiple = featureRow(featuresHtml);
-assert.match(multiple.preview, /인지활동형 프로그램\(주야간보호\)/);
-assert.match(multiple.preview, /외 2개/, '세부 유형 수와 별개로 나머지 서비스 그룹 수를 표시');
-assert.doesNotMatch(multiple.preview, /치매전담형 장기요양기관|통합재가서비스|2026-09-04/);
+const multiple = featureBadges(featuresHtml);
+assert.equal((multiple.match(/class="care-feature-badge"/g)||[]).length,3);
+assert.doesNotMatch(multiple, /외 2개|제공 서비스/);
 for (const item of featureReport.items) {
- assert.ok(multiple.content.includes(item.label), item.label);
- for (const service of item.services) assert.ok(multiple.content.includes(service.label), service.label);
+ assert.ok(multiple.includes(item.label), item.label);
+ for (const service of item.services) assert.ok(multiple.includes(service.label), service.label);
 }
-assert.match(multiple.content, /공단.*2026-09-04/s);
-assert.match(multiple.content, /이용 대상.*운영 일정/s);
 assert.match(featuresHtml, /검색자료 기준 2026-09-30/);
 assert.doesNotMatch(renderReview(base, 'daycare', { features: { items: [] } }), /care-detail-features|특화 없음|미제공/);
 assert.doesNotMatch(renderReview(base, 'daycare'), /care-detail-features/);
 assert.doesNotMatch(renderReview(base, 'nursing-hospital', { features: featureReport }), /care-detail-features|치매전담/);
-const escaped = featureRow(renderReview(base, 'daycare', { features: { sourceDate: '<date>', items: [{ label: '<label>', services: [{ label: '<type>' }] }] } }));
-assert.doesNotMatch(escaped.preview + escaped.content, /<label>|<type>|<date>/);
-assert.match(escaped.content, /&lt;label&gt;/);
-assert.match(escaped.content, /&lt;type&gt;/);
-assert.match(escaped.content, /&lt;date&gt;/);
-console.log('care-decision-summary: 한 줄 제공 서비스·펼친 세부 유형·자료 기준일 검증 통과');
+const escaped = featureBadges(renderReview(base, 'daycare', { features: { sourceDate: '<date>', items: [{ label: '<label>', services: [{ label: '<type>' }] }] } }));
+assert.doesNotMatch(escaped, /<label>|<type>|<date>/);
+assert.match(escaped, /&lt;label&gt;/);
+assert.match(escaped, /&lt;type&gt;/);
+assert.match(escaped, /&lt;date&gt;/);
+console.log('care-decision-summary: 제공 서비스 확인 배지·자료 설명 검증 통과');
 /** SOFTM-SERVICE-ROW END */
 
 /** SOFTM-MARKER-INSIGHT-TEST START 날짜:20260930 : 근접 지도에서 유형에 맞는 판단 근거와 수집 누락을 일관되게 안내하도록 검증 */
