@@ -66,7 +66,7 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
  assert.match(html,/care-service\.css\?v=20261205-vacancy1/);
- assert.match(html,/care-pages\.mjs\?v=20261205-vacancy1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-evaluation-sources1/);
  assert.match(css,/SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204/);
 });
 /** SOFTM-DETAIL-COMMON-SUMMARY END */
@@ -100,7 +100,7 @@ test('전체 상세는 공단 정원과 남녀 현원이 모두 있을 때만 �
  assert.match(index,/\['대기',v\.reserved/);
  assert.match(index,/\['예상 빈자리'/);
  assert.doesNotMatch(index,/\['예약',v\.reserved/);
- assert.match(html,/care-pages\.mjs\?v=20261205-vacancy1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-evaluation-sources1/);
  assert.match(css,/SOFTM-EXPECTED-VACANCY START 날짜:20261205/);
 });
 /** SOFTM-EXPECTED-VACANCY END */
