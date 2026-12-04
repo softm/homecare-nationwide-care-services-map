@@ -1,7 +1,7 @@
 /** SOFTM-DATA-STATUS-TEST START 날짜:20260910 : 수집률·월간 생략·경과 표 계산이 실제 수집 상태를 왜곡하지 않도록 검사 */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCollectionRows, formatDuration, formatKoreanDate, normalizeWorkflowRun, percentOf } from '../data-status.js';
+import { buildCollectionRows, buildPhotoMigrationProgress, formatDuration, formatKoreanDate, normalizeWorkflowRun, percentOf } from '../data-status.js';
 
 test('기관 상세와 사진 수집률은 기관목록을 기준으로 계산한다', () => {
   assert.equal(percentOf(31_033, 31_033), 100);
@@ -19,6 +19,31 @@ test('기관 상세와 사진 수집률은 기관목록을 기준으로 계산�
   assert.equal(rows.find(row => row.label === '사진 정보').status, '수집 완료');
   assert.equal(rows.find(row => row.label === '기관 평가').rate, null);
   assert.equal(rows.find(row => row.label === '사진 제목 보완').status, '2건 확인 필요');
+});
+
+test('전체 사진 이관은 회차별 처리량이 아니라 누적 대상과 남은 기관으로 진행률을 계산한다', () => {
+  const progress = buildPhotoMigrationProgress({
+    photoCollection: {
+      mode: 'capped-refresh',
+      candidateCount: 10_931,
+      migrationTotal: 10_931,
+      migrationCompleted: 1_200,
+      remaining: 9_731,
+      status: 'partial',
+      updatedAt: '2026-12-05T01:30:00+09:00'
+    }
+  });
+  assert.equal(progress.completed, 1_200);
+  assert.equal(progress.total, 10_931);
+  assert.equal(progress.remaining, 9_731);
+  assert.equal(progress.rate, 11);
+  assert.equal(progress.status, '다음 정기 실행 대기');
+
+  const complete = buildPhotoMigrationProgress({
+    photoCollection: { mode: 'capped-refresh', candidateCount: 10_931, remaining: 0, status: 'complete' }
+  });
+  assert.equal(complete.rate, 100);
+  assert.equal(complete.status, '전체 이관 완료');
 });
 
 test('월간 예약은 매월 1일이 아니면 성공 실행과 구분한다', () => {

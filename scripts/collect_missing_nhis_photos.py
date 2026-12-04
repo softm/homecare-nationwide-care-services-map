@@ -37,6 +37,14 @@ def needs_collection(document, institution_id, refresh_capped=False):
                 and int(document.get("count") or 0) >= LEGACY_PHOTO_CAP)
 
 
+def migration_progress(previous, candidate_count):
+    previous_total = int(previous.get("migrationTotal") or previous.get("candidateCount") or 0)
+    previous_remaining = int(previous.get("remaining") or 0)
+    previous_completed = int(previous.get("migrationCompleted") or max(0, previous_total - previous_remaining))
+    total = max(previous_total, previous_completed + candidate_count)
+    return total, max(0, total - candidate_count)
+
+
 def fetch_photo(institution, max_photos):
     code = sync.preferred_service(institution, "")
     if not code:
@@ -65,8 +73,14 @@ def fetch_photo(institution, max_photos):
 
 def save_progress(state, failures):
     photo_ids = sorted(path.stem for path in (DATA / "photos").glob("*/*.json"))
-    state.update(updatedAt=sync.now_iso(), photoManifestCount=len(photo_ids),
-                 remaining=max(0, state["candidateCount"] - state["success"]))
+    remaining = max(0, state["candidateCount"] - state["success"])
+    state.update(updatedAt=sync.now_iso(), photoManifestCount=len(photo_ids), remaining=remaining)
+    if state.get("mode") == "capped-refresh":
+        state.update(
+            migrationCompleted=max(0, state["migrationTotal"] - remaining),
+            migrationRate=round(max(0, state["migrationTotal"] - remaining) / state["migrationTotal"] * 100, 1)
+            if state["migrationTotal"] else 100.0,
+        )
     sync.write_json(DATA / "checkpoints" / "photos-missing.json", state)
     sync.write_json(DATA / "failures" / "photos.json", {
         "schemaVersion": 1, "generatedAt": state["updatedAt"], "items": list(failures.values())})
@@ -87,11 +101,18 @@ def run(workers=3, max_photos=0, limit=0, refresh_capped=False, institution_ids=
     failures = {item["id"]: item for item in
                 sync.load_json(DATA / "failures" / "photos.json", {}).get("items", [])
                 if item["id"] in target_ids}
+    previous = sync.load_json(DATA / "manifest.json", {}).get("photoCollection", {})
+    migration_total, migration_completed = migration_progress(previous, len(candidates)) if refresh_capped else (0, 0)
     state = {"schemaVersion": 1, "scope": ["photos"], "mode": "capped-refresh" if refresh_capped else "missing-only",
              "startedAt": sync.now_iso(), "catalogCount": len(catalog),
              "candidateCount": len(candidates), "targets": len(targets), "preserved": len(catalog) - len(candidates),
              "processed": 0, "success": 0, "failed": 0, "withPhotos": 0,
              "empty": 0, "photoUrls": 0, "workers": workers, "maxPhotos": max_photos or "all", "status": "running"}
+    if refresh_capped:
+        state.update(migrationTotal=migration_total, migrationCompleted=migration_completed,
+                     migrationRate=round(migration_completed / migration_total * 100, 1)
+                     if migration_total else 100.0)
+    # SOFTM-NHIS-PHOTO-PROGRESS 날짜:20261205 : 회차별 후보 수가 줄어도 최초 전체 대상과 누적 완료율을 유지
     save_progress(state, failures)
     iterator = iter(targets)
     rate_limited = False

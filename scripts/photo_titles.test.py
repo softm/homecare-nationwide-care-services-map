@@ -32,6 +32,13 @@ class PhotoTitleTests(unittest.TestCase):
         self.assertTrue(photo_collection.needs_collection(legacy, "1", True))
         self.assertFalse(photo_collection.needs_collection(complete, "1", True))
 
+    def test_migration_progress_keeps_original_total_across_batches(self):
+        self.assertEqual(photo_collection.migration_progress({}, 10_931), (10_931, 0))
+        previous = {"candidateCount": 10_931, "remaining": 9_731}
+        self.assertEqual(photo_collection.migration_progress(previous, 9_731), (10_931, 1_200))
+        previous = {"migrationTotal": 10_931, "migrationCompleted": 1_200, "remaining": 9_731}
+        self.assertEqual(photo_collection.migration_progress(previous, 9_736), (10_936, 1_200))
+
     def test_full_title_keeps_parentheses_and_entities(self):
         parser = sync.PhotoTitleParser()
         parser.feed('<span class="other">메뉴</span><span class="tbl_tit f_l">즐거운 <b>체조</b> &amp; 음악 (20220401)</span><p>작성자</p>')
