@@ -39,8 +39,8 @@ test('검색 결과와 담은 기관 마커는 같은 첫 클릭 상세 동작�
  assert.match(mapHtml,/Event\.addListener\(marker,'click',\(\)=>handleMarkerClick\(c\.i\)\)/);
  assert.match(mapHtml,/Event\.addListener\(marker,'click',\(\)=>handleMarkerClick\(row\.i\)\)/);
 });
-test('전체보기 목록은 하단 손잡이와 기관 카드만 표시한다',()=>{
- assert.match(focusCss,/care-focus-list \.results>:not\(\.care-sheet-handle\):not\(#list\)\{display:none!important\}/);
+test('전체보기 목록은 하단 손잡이·빈자리 조건과 기관 카드만 표시한다',()=>{
+ assert.match(focusCss,/care-focus-list \.results>:not\(\.care-sheet-handle\):not\(#vacancyTools\):not\(#list\)\{display:none!important\}/);
  assert.match(focusCss,/care-focus-list \.results #list\{flex:1!important/);
 });
 /** SOFTM-MOBILE-IMMERSIVE START 날짜:20261010 : 카카오맵처럼 모바일 전체 지도에서 주변 오버레이를 접는 토글 회귀검사 */

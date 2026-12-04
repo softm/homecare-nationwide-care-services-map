@@ -339,9 +339,9 @@ function restoredLocation({ province, city, mode = 'list' }) {
         return { options: values.map(item => ({ value: item })), add(option) { this.options.push(option); },
             get value() { return value; }, set value(next) { value = this.options.some(option => option.value === next) ? next : ''; } };
     }
-    const nodes = { q: { value: '' }, province: select(['', '경기도']), city: select(['', '광명시']) };
-    const params = new URLSearchParams({ mode, p: province, c: city, q: '선택한 기관', grades: 'A,B,invalid', scores: 'high', conf: 'medium' });
-    const context = vm.createContext({ params, CONFIG: { source: 'nhis' }, CareListMode: { isList: () => mode === 'list' },
+    const nodes = { q: { value: '' }, province: select(['', '경기도']), city: select(['', '광명시']), vacancyOnly: { checked: false } };
+    const params = new URLSearchParams({ mode, p: province, c: city, q: '선택한 기관', grades: 'A,B,invalid', scores: 'high', conf: 'medium', vacancy: '1' });
+    const context = vm.createContext({ params, CONFIG: { source: 'nhis' }, TYPE: 'daycare', VACANCY_TYPES: new Set(['facility', 'daycare', 'short-stay', 'dementia']), vacancyOnly: false, CareListMode: { isList: () => mode === 'list' },
         NATIONAL_REGION_BOUNDS: { regions: { ...bounds, '세종특별자치시|세종시': [0, 0, 1, 1] } }, MapViewportSearch: { regionKey },
         $: id => nodes[id], Option: function (text, value) { this.text = text; this.value = value; },
         updateCities() { nodes.city.options = [{ value: '' }, ...rows.filter(row => row.p === nodes.province.value).map(row => ({ value: row.c }))]; nodes.city.value = ''; },
@@ -361,6 +361,8 @@ for (const [province, city] of [['대전광역시', '유성구'], ['세종특별
     assert.deepEqual([...context.gradeFilters], ['A', 'B']);
     assert.deepEqual([...context.scoreFilters], ['high']);
     assert.deepEqual([...context.confidenceFilters], ['medium']);
+    assert.equal(context.vacancyOnly, true);
+    assert.equal(nodes.vacancyOnly.checked, true);
     assert.equal(rows.filter(row => (!nodes.province.value || row.p === nodes.province.value) && (!nodes.city.value || row.c === nodes.city.value)).length, 0);
 });
 
