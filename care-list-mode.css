@@ -32,18 +32,18 @@
     cursor:pointer;
 }
 .care-mode-toggle [data-care-mode-choice]:not([aria-pressed="true"]) {
-    border-color:#bfd8d0;
+    border-color:transparent;
     background:#edf6f3;
     color:#245c52;
-    box-shadow:inset 0 0 0 1px #ffffff80;
-} /* SOFTM-MODE-INACTIVE-VISIBLE 날짜:20261204 : 미선택 목록·지도도 누를 수 있는 별도 버튼으로 인식되도록 표시 */
+    box-shadow:none;
+} /* SOFTM-MODE-INACTIVE-VISIBLE 날짜:20261204 : 미선택 목록·지도는 별도 테두리 없이 배경과 선명한 아이콘으로 인식 */
 .care-mode-toggle [data-care-mode-choice][aria-pressed="true"] {
     border-color:#004541;
     background:#004541;
     color:#fff;
     box-shadow:0 1px 3px #123d3426;
 }
-.care-mode-toggle [data-care-mode-choice]:not([aria-pressed="true"]):hover { border-color:#76aa9e; background:#dceee8; color:#004541; }
+.care-mode-toggle [data-care-mode-choice]:not([aria-pressed="true"]):hover { border-color:transparent; background:#dceee8; color:#004541; }
 .care-mode-toggle [data-care-mode-choice]:focus-visible {
     outline:3px solid #43877b;
     outline-offset:2px;
