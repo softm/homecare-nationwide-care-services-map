@@ -40,6 +40,28 @@ function detailField(label,value,{href='',note=''}={}){
 }
 function detailSection(id,title,description,body){return body?`<section class="hc-facility-detail-section" id="facility-detail-${id}" aria-labelledby="facility-detail-${id}-title"><div class="hc-facility-detail-heading"><h3 id="facility-detail-${id}-title">${esc(title)}</h3>${description?`<p>${esc(description)}</p>`:''}</div>${body}</section>`:'';}
 function detailMetrics(items){const rows=items.filter(([,value])=>detailKnown(value));return rows.length?`<dl class="hc-facility-detail-metrics">${rows.map(([label,value,note])=>detailField(label,value,{note})).join('')}</dl>`:'';}
+/** SOFTM-EVALUATION-HISTORY START 날짜:20261205 : 선택 급여의 전체 평가회차와 개편 전후 영역 점수를 연도 선택으로 확인 */
+const evaluationServiceHints={'facility':['입소시설','공동생활가정','노인요양시설'],'daycare':['주야간보호'],'home-care':['방문요양'],'home-nursing':['방문간호'],'home-bath':['방문목욕'],'short-stay':['단기보호'],'welfare-equipment':['복지용구'],'dementia':['입소시설','공동생활가정','주야간보호']};
+function facilityEvaluations(row,payload){
+ const document=payload?.document||{},history=Array.isArray(payload?.evaluations)&&payload.evaluations.length?payload.evaluations:Array.isArray(document.evaluation)?document.evaluation:[],hints=[row.et,...(evaluationServiceHints[type]||[])].filter(Boolean);
+ const matched=history.filter(item=>hints.some(hint=>String(item.service||'').includes(hint)));
+ // SOFTM-EVALUATION-HISTORY 날짜:20261205 : 선택 급여와 무관한 다른 서비스의 평가이력을 대신 노출하지 않음
+ return matched.length?matched:row.ev?[row.ev]:history.slice(0,1);
+}
+function evaluationLabel(evaluation){return [evaluation.evaluation||evaluation.year&&`${evaluation.year}년 평가`,String(evaluation.service||'').replace(/^\d+\./,'')].filter(Boolean).join(' · ')||'평가정보';}
+function evaluationDetailHtml(evaluation,row){
+ const revised=evaluation.criteriaVersion==='2025'||Number(evaluation.year)>=2025,domainItems=revised?[['기관운영',evaluation.operation2025],['수급자 존중',evaluation.respect2025],['서비스 제공',evaluation.service2025],['서비스 결과',evaluation.result2025]]:[['기관운영',evaluation.operation],['환경·안전',evaluation.safety],['수급자 권리보장',evaluation.rights],['급여제공과정',evaluation.process],['급여제공결과',evaluation.result]];
+ const items=[['기관 평가등급',evaluation.grade?`${evaluation.grade}등급`:row.g?`${row.g}등급`:null],['평가총점',detailNumber(evaluation.score??row.es)!==null?`${Number(evaluation.score??row.es).toFixed(1)}점`:null],['평가일',evaluation.date||row.ed],...domainItems.map(([label,value])=>[label,detailNumber(value)!==null?`${value}점`:null])];
+ return `${detailMetrics(items)}${revised?'<p class="hc-evaluation-criteria-note">2025년 정기평가부터 평가영역이 5개에서 4개로 변경됐습니다.</p>':''}`;
+}
+function evaluationHistoryHtml(row,payload){
+ const evaluations=facilityEvaluations(row,payload),evaluation=evaluations[0]||row.ev||{};
+ if(!evaluations.length)return detailMetrics([['기관 평가등급',row.g?`${row.g}등급`:null],['평가총점',detailNumber(row.es)!==null?`${Number(row.es).toFixed(1)}점`:null],['평가일',row.ed]]);
+ const control=evaluations.length>1?`<label class="hc-evaluation-history-control"><span>평가회차</span><select data-evaluation-select aria-label="표시할 평가회차 선택">${evaluations.map((item,index)=>`<option value="${index}">${esc(evaluationLabel(item))}</option>`).join('')}</select></label>`:`<p class="hc-evaluation-history-single">${esc(evaluationLabel(evaluation))}</p>`;
+ return `<div class="hc-evaluation-history-head">${control}<span>공단 공개 평가 ${evaluations.length}회</span></div><div data-evaluation-detail>${evaluationDetailHtml(evaluation,row)}</div>`;
+}
+function bindEvaluationHistory(host,row,payload){const evaluations=facilityEvaluations(row,payload),select=host.querySelector('[data-evaluation-select]'),detail=host.querySelector('[data-evaluation-detail]');if(!select||!detail)return;select.addEventListener('change',()=>{const evaluation=evaluations[Number(select.value)];if(evaluation)detail.innerHTML=evaluationDetailHtml(evaluation,row);});}
+/** SOFTM-EVALUATION-HISTORY END */
 function facilityDetailHtml(row,payload,{sourceDate}={}){
  const document=payload?.document||{},basic=document.basic||{},fields=document.officialPage?.tabs?.['11']?.fields||{},pick=(...keys)=>keys.map(key=>fields[key]).find(detailKnown);
  const phone=pick('전화번호')||basic.phone||'',email=pick('이메일주소','이메일')||'',website=pick('홈페이지 주소','홈페이지')||'',operation=pick('운영시간')||'',transport=pick('교통편')||'',parking=pick('주차시설')||'';
@@ -47,8 +69,7 @@ function facilityDetailHtml(row,payload,{sourceDate}={}){
  const contact=`<dl class="hc-facility-detail-list">${detailField('전화번호',phone,{href:phoneHref})}${detailField('이메일',email,{href:emailHref})}${detailField('홈페이지',website,{href:homepage})}${detailField('운영시간',operation)}${detailField('제공서비스',pick('제공서비스')||row.tn)}${detailField('주소',basic.address||row.a)}${detailField('교통편',transport)}${detailField('주차시설',parking)}${detailField('지정일자',pick('지정일자')||basic.designationDate||row.d)}${detailField('설치신고일자',pick('설치신고일자')||basic.installationDate)}${detailField('전문인배상책임보험',pick('전문인배상책임보험')==='Y'?'가입':'미가입·미확인')}${detailField('손해배상책임보험',pick('손해배상책임보험')==='Y'?'가입':'미가입·미확인')}</dl>`;
  const capacity=document.capacity||{},current=capacity.current||{},reserved=capacity.reserved||{},currentTotal=[current.male,current.female].map(detailNumber).filter(v=>v!==null).reduce((sum,value)=>sum+value,0),reservedTotal=[reserved.male,reserved.female].map(detailNumber).filter(v=>v!==null).reduce((sum,value)=>sum+value,0);
  const capacityBody=detailMetrics([['공개 정원',detailNumber(capacity.capacity??row.z)!==null?`${Number(capacity.capacity??row.z).toLocaleString()}명`:null,'현재 빈자리와 다름'],['현재 이용인원',detailKnown(current.male)||detailKnown(current.female)?`${currentTotal.toLocaleString()}명`:null,'남성·여성 공개 현원 합계'],['남성 현원',detailKnown(current.male)?`${Number(current.male).toLocaleString()}명`:null],['여성 현원',detailKnown(current.female)?`${Number(current.female).toLocaleString()}명`:null],['공개 대기인원',detailKnown(reserved.male)||detailKnown(reserved.female)?`${reservedTotal.toLocaleString()}명`:null,'실시간 대기와 다를 수 있음']]);
- const evaluation=(Array.isArray(document.evaluation)&&document.evaluation[0])||row.ev||{},scoreItems=[['기관 평가등급',evaluation.grade?`${evaluation.grade}등급`:row.g?`${row.g}등급`:null],['평가총점',detailNumber(evaluation.score??row.es)!==null?`${Number(evaluation.score??row.es).toFixed(1)}점`:null],['평가일',evaluation.date||row.ed],['기관운영',detailNumber(evaluation.operation)!==null?`${evaluation.operation}점`:null],['환경·안전',detailNumber(evaluation.safety)!==null?`${evaluation.safety}점`:null],['급여제공과정',detailNumber(evaluation.process)!==null?`${evaluation.process}점`:null],['급여제공결과',detailNumber(evaluation.result)!==null?`${evaluation.result}점`:null],['수급자 권리보장',detailNumber(evaluation.rights)!==null?`${evaluation.rights}점`:null]];
- const evaluationBody=detailMetrics(scoreItems);
+ const evaluationBody=evaluationHistoryHtml(row,payload);
  const staff=document.staff||{},staffLabels={director:'시설장',socialWorker:'사회복지사',doctor:'의사',contractDoctor:'촉탁의',nurse:'간호사',nursingAssistant:'간호조무사',dentalHygienist:'치과위생사',physicalTherapist:'물리치료사',occupationalTherapist:'작업치료사',careWorker:'요양보호사',careWorkerSecondary:'요양보호사(2급)',dietitian:'영양사',cook:'조리원',hygieneWorker:'위생원',officeWorker:'사무원',manager:'관리인',supportWorker:'보조원',other:'기타'};
  const staffItems=Object.entries(staffLabels).flatMap(([key,label])=>{const value=detailNumber(staff[key]);return value!==null&&value>0?[[label,`${value.toLocaleString()}명`]]:[];});
  const staffBody=detailMetrics(staffItems)||'<p class="hc-facility-detail-empty">공개된 인력 상세가 없습니다. 실제 근무시간과 이용 시간대 배치는 기관에 확인해 주세요.</p>';
@@ -64,7 +85,7 @@ function facilityDetailHtml(row,payload,{sourceDate}={}){
 }
 async function loadFacilityDetail(row,host,{sourceDate}={}){
  if(!host)return;
- try{const payload=await globalThis.NhisStaticData.detail(row.i,String(row.t||'').split(',')[0]);if(!host.isConnected)return;host.innerHTML=facilityDetailHtml(row,payload,{sourceDate});}
+ try{const [detailPayload,evaluations]=await Promise.all([globalThis.NhisStaticData.detail(row.i,String(row.t||'').split(',')[0]),globalThis.NhisStaticData.evaluations(row.i).catch(()=>[])]),payload={...detailPayload,evaluations};if(!host.isConnected)return;host.innerHTML=facilityDetailHtml(row,payload,{sourceDate});bindEvaluationHistory(host,row,payload);}
  catch(error){if(!host.isConnected)return;host.innerHTML=`<div class="hc-facility-detail-error"><strong>상세자료를 불러오지 못했습니다.</strong><p>${esc(error.message||'잠시 후 다시 확인해 주세요.')}</p><button type="button" class="secondary" data-detail-retry>다시 불러오기</button></div>`;host.querySelector('[data-detail-retry]').onclick=()=>loadFacilityDetail(row,host,{sourceDate});}
 }
 function facilityCostWorkspaceHtml(){return `<div class="care-compare-workspace hc-facility-cost-workspace"><div class="care-compare-layout"><div class="hc-facility-cost-result" data-cost-index="0" data-tone="verify"><span>입력한 조건으로 계산한 결과</span><strong>등급 입력 후 계산</strong><span>대상자의 등급과 이용 조건을 선택해 주세요.</span></div></div></div>`;}
