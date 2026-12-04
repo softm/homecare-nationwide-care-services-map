@@ -1679,13 +1679,26 @@ async function refreshCareList(feedback){
  await renderList(query);if(!query.current())return {cancelled:true};
  return publishCareResult(query,{count:areaRows.length,markerCount:0,mapReady:false,scope});
 }
+/** SOFTM-MAP-LIST-SAME-RESULT START 날짜:20261204 : 지도에서 목록으로 전환할 때 현재 지도 조회 결과와 건수를 그대로 유지 */
+async function restoreMapResultsInCareList(saved,transition){
+ const current=()=>transition.current()&&CareListMode.isList();
+ const rows=(saved.matchRows?.length===saved.count?saved.matchRows:saved.rows).slice();
+ areaRows=rows;careMatchRows=rows.slice();resultCount=rows.length;careUnresolvedCount=saved.unresolved;selected=new Set(saved.selected);
+ careMatchScope=saved.scope;careMatchPending=false;careMatchError=false;
+ globalThis.CareListSticky?.reset();$('list').scrollTop=0;$('list').scrollLeft=0;
+ CareListMode.renderSummary(areaRows,{type:TYPE,scope:saved.scope||'현재 지도 화면',sourceDate:CONFIG.sourceDate});
+ $('routeNote').textContent='현재 지도에서 조회한 기관입니다. 관심 기관을 담아 비교하거나 상세정보를 확인하세요.';
+ await renderList({current});
+ if(current())CareMapExperience.refreshMatch();
+}
+/** SOFTM-MAP-LIST-SAME-RESULT END */
 function initCareListMode(){
  CareListMode.mount({
   reselect(){if(!TYPE)categoryPicker?.open();}, // SOFTM-FIRST-TYPE 날짜:20261129 : 유형 선택 없이 닫은 뒤 같은 탐색 탭에서도 다시 선택
   beforeChange(next){
    careMapFocus?.leave();closeDetail();CareMapExperience.suspendModeMap();
    careListMapStarting=next==='map'&&!mapReady;
-   if(next==='list')careListMapState=mapReady?{signature:careListSignature(),rows:areaRows.slice(),matchRows:careMatchRows,count:resultCount,unresolved:careUnresolvedCount,selected:new Set(selected),scroll:$('list').scrollTop,scrollLeft:$('list').scrollLeft,scope:careMatchScope,pending:careMatchPending,sort:$('sort').value,note:$('routeNote').textContent,center:map.getCenter(),zoom:map.getZoom()}:null; // SOFTM-MOBILE-CAROUSEL 날짜:20261004 : 목록모드 왕복에도 지도 카드의 가로 위치를 보관
+   if(next==='list')careListMapState=mapReady?{signature:careListSignature(),rows:areaRows.slice(),matchRows:careMatchRows.slice(),count:resultCount,unresolved:careUnresolvedCount,selected:new Set(selected),scroll:$('list').scrollTop,scrollLeft:$('list').scrollLeft,scope:careMatchScope,pending:careMatchPending,sort:$('sort').value,note:$('routeNote').textContent,center:map.getCenter(),zoom:map.getZoom()}:null; // SOFTM-MAP-LIST-SAME-RESULT 날짜:20261204 : 목록 전환 뒤 전국 재조회가 현재 지도 결과를 덮지 않도록 전체 결과 집합도 복사해 보존
    if(next==='list')clearMapOnlyCareAds(); // SOFTM-LIST-ANCHOR-ADS 날짜:20260930 : 원래 스크롤 저장 뒤 숨길 지면을 정리해 복귀 위치를 보존
    ++refreshToken;++careListVersion;advancedSearch?.cancel();clearTimeout(refreshTimer);careViewportResearch?.cancel();hideLoading();
   },
@@ -1702,7 +1715,11 @@ function initCareListMode(){
     if(next==='map')loadNaver();
     return;
    }
-   if(next==='list'){await refreshCareList();return;}
+   if(next==='list'){
+    const saved=careListMapState;
+    if(saved&&!saved.pending&&saved.signature===careListSignature()){await restoreMapResultsInCareList(saved,transition);return;}
+    await refreshCareList();return;
+   }
    if(!mapReady){
     loadNaver();
     for(let i=0;i<80&&!mapReady&&transition.current();i++)await new Promise(resolve=>setTimeout(resolve,100));
