@@ -46,6 +46,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # SOFTM-NHIS-PHOTO-CHAIN 날짜:20261205 : 완료되지 않은 전체사진 배치를 다음 workflow_dispatch로 연결
 
 concurrency:
   group: nhis-static-refresh
@@ -99,7 +100,8 @@ jobs:
               run, mode, scope, max_calls = now.day == 1, "incremental", "catalog,evaluations", 300
           shard_count = int(os.environ.get("INPUT_SHARD_COUNT") or 14)
           if mode == "full": shard_count = max(14, shard_count)
-          if mode == "photos-full": scope, max_calls = "photos", 0
+          if mode == "photos-full":
+              scope, max_calls, photo_limit = "photos", 0, photo_limit or 1200
           shard = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).timetuple().tm_yday % shard_count
           output = Path(os.environ["GITHUB_OUTPUT"])
           output.write_text(f"run={str(run).lower()}\nmode={mode}\nscope={scope}\nshard={shard}\nshard_count={shard_count}\nmax_calls={max_calls}\nphoto_limit={photo_limit}\nforce={str(os.environ.get('INPUT_FORCE','').lower() == 'true').lower()}\ninstitution={os.environ.get('INPUT_INSTITUTION','')}\nservice_type={os.environ.get('INPUT_TYPE','')}\n")
@@ -180,4 +182,28 @@ jobs:
           done
           exit 1
           # SOFTM-NHIS-PUSH END
+      - name: 남은 전체사진 배치 연속 실행
+        if: steps.plan.outputs.run == 'true' && steps.plan.outputs.mode == 'photos-full'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read -r remaining status < <(python - <<'PY'
+          import json
+          from pathlib import Path
+          state = json.loads(Path("data/nhis/manifest.json").read_text()).get("photoCollection", {})
+          print(int(state.get("remaining") or 0), state.get("status") or "unknown")
+          PY
+          )
+          if [ "$remaining" -le 0 ]; then
+            echo "전체사진 이관 완료"
+            exit 0
+          fi
+          if [ "$status" = "rate-limited" ]; then
+            echo "공단 제한 응답으로 연속 실행을 멈추고 다음 01:13 복구 일정을 기다립니다. remaining=$remaining"
+            exit 0
+          fi
+          echo "남은 $remaining곳을 다음 1,200곳 배치로 연결합니다."
+          gh workflow run refresh-nhis-static.yml --ref "$GITHUB_REF_NAME" \
+            -f mode=photos-full -f scope=photos -f shard_count=14 -f force=false
+          # SOFTM-NHIS-PHOTO-CHAIN 날짜:20261205 : 배치 결과를 먼저 보존한 뒤 미완료분만 자동 재개
 # SOFTM-NHIS-ACTIONS END
