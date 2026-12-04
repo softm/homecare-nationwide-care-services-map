@@ -19,6 +19,9 @@ export function photoUrl(photo) {
 export function mapUrl(type, row) {
     return `index.html?${new URLSearchParams({ type, institution: row.i, p: row.p || '', c: row.c || '', q: row.n })}`;
 }
+export function mapBrowseUrl(type, row) {
+    return `index.html?${new URLSearchParams({ type, institution: row.i, p: row.p || '', c: row.c || '', browse: 'nearby' })}`;
+}
 export function filterRows(rows, summaries, { p = '', c = '', q = '' } = {}) {
     const query = q.trim().toLocaleLowerCase();
     return rows.filter(row => summaries[row.i]?.count > 0 && (!p || row.p === p) && (!c || row.c === c) && (!query || row.n.toLocaleLowerCase().includes(query)))

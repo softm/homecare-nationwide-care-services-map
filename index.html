@@ -1488,28 +1488,37 @@ function closePopupOnEscape(event){
 /** SOFTM-POPUP-ESC END */
 function bindEvents(){$('province').onchange=()=>{updateCities();searchByControls()};$('city').onchange=searchByControls;$('searchBtn').onclick=()=>searchByControls(true);$('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();searchByControls(true)}};$('sort').onchange=applySort;$('vacancyOnly').onchange=e=>void toggleVacancyFilter(e.target.checked);$('compareClose').onclick=closeCompare;$('compareExcel').onclick=downloadCompareExcel;$('compareLayer').onclick=e=>{if(e.target===$('compareLayer'))closeCompare()};$('shareBtn').onclick=shareState;$('locateBtn').onclick=()=>useCurrentLocation(false);$('zoomInBtn').onclick=()=>mapReady&&map.setZoom(Math.min(19,map.getZoom()+1),true);$('zoomOutBtn').onclick=()=>mapReady&&map.setZoom(Math.max(7,map.getZoom()-1),true);$('detailClose').onclick=closeDetail;document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>toggleMultiFilter(b.dataset.filter,b.dataset.value));document.addEventListener('keydown',closePopupOnEscape)} // SOFTM-VACANCY-FILTER 날짜:20261205 : 상단 일괄표시 체크 대신 빈자리 검색 스위치 연결 // SOFTM-SEARCH-MAP-SCROLL 날짜:20260907 : 조회 버튼과 Enter 완료 후에만 결과 지도로 이동 // SOFTM-POPUP-ESC 날짜:20260904 : 비교표뿐 아니라 기관 상세도 Esc로 닫을 수 있도록 연결 // SOFTM-BASKET-ROUTE 날짜:20260904 : 방문 경로 대상을 비교함 순서로 통일 // SOFTM-WORKSPACE 날짜:20260905 : 담은 기관의 상세 선택과 검색 체크를 분리하고 새 작업 화면을 연결
 /** SOFTM-PHOTO-SELECT START 날짜:20260910 : 같은 이름의 기관을 잘못 열지 않고 사진에서 고른 기관기호로 최초 진입 */
-let initialPhotoEntry=null,initialPhotoVersion=-1;
+let initialPhotoEntry=null,initialPhotoVersion=-1,initialPhotoBrowse=false;
 function preparePhotoInstitution(){
  const id=params.get('institution');
  if(!id)return;
  initialPhotoEntry=DATA.find(row=>row.i===id)||null;
  if(!initialPhotoEntry){toast('선택한 기관을 현재 유형에서 찾을 수 없습니다.');return}
- $('province').value=initialPhotoEntry.p;updateCities();$('city').value=initialPhotoEntry.c;$('q').value=initialPhotoEntry.n;
+ initialPhotoBrowse=params.get('browse')==='nearby';
+ $('province').value=initialPhotoEntry.p;updateCities();$('city').value=initialPhotoEntry.c;$('q').value=initialPhotoBrowse?'':initialPhotoEntry.n;
 }
 function showInitialPhotoPreview(){
  if(globalThis.CareRegionEntry?.waiting()||globalThis.CareRegionEntry?.label()==='기본 위치 · 서울시청')return; // SOFTM-DEFAULT-MAP 날짜:20260914 : 기본 지도 진입 전에 전국 평가순 목록을 노출하지 않음
- showDataPreview(initialPhotoEntry?[initialPhotoEntry]:filtered,initialPhotoEntry?'사진에서 선택한 기관':'전국 데이터');
+ const rows=initialPhotoEntry?(initialPhotoBrowse?filtered:[initialPhotoEntry]):filtered;
+ showDataPreview(rows,initialPhotoEntry?(initialPhotoBrowse?'선택 기관 주변':'사진에서 선택한 기관'):'전국 데이터');
  if(initialPhotoEntry){focusCenter(initialPhotoEntry.i);initialPhotoVersion=refreshToken}
 }
 async function openInitialPhotoInstitution(){
- const row=initialPhotoEntry;initialPhotoEntry=null;
+ const row=initialPhotoEntry,browse=initialPhotoBrowse;initialPhotoEntry=null;
  if(!row)return;
  const query=beginCareQuery();clearTimeout(refreshTimer);skipIdleUntil=Infinity;
  try{
-  const outcome=await loadMarkers([row],{fit:true,regionText:'사진에서 선택한 기관',query});
+  const rows=browse?filtered:[row],label=browse?`선택 기관 주변 · ${row.p||''} ${row.c||''}`.trim():'사진에서 선택한 기관';
+  const outcome=await loadMarkers(rows,{fit:true,regionText:label,query});
   if(query.current()&&!outcome?.cancelled)focusCenter(row.i);
- }catch(error){if(query.current()){showDataPreview([row],'선택한 기관',query);focusCenter(row.i);setStatus('기관 정보 표시',error.message)}}
- finally{if(skipIdleUntil===Infinity)skipIdleUntil=Date.now()+1500}
+ }catch(error){if(query.current()){showDataPreview(browse?filtered:[row],browse?'선택 기관 주변':'선택한 기관',query);focusCenter(row.i);setStatus('기관 정보 표시',error.message)}}
+ finally{
+  if(skipIdleUntil===Infinity)skipIdleUntil=Date.now()+1500;
+  if(browse){
+   initialPhotoBrowse=false;params.delete('institution');params.delete('browse');
+   const url=new URL(location.href);url.search=params.toString();history.replaceState(history.state,'',url);
+  }
+ }
 }
 /** SOFTM-PHOTO-SELECT END */
 /** SOFTM-INITIAL-REGION-URL START 날짜:20261128 : URL의 시도·시군구 조건은 직접 선택한 지역과 같은 행정구역 조회로 복원 */
