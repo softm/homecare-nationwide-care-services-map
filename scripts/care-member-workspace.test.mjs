@@ -39,10 +39,13 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.match(source,/globalThis\.NhisStaticData\.photos\(row\.i\)/);
  assert.match(source,/url\.searchParams\.set\('view','photos'\)/);
  assert.match(source,/const selected=view==='photos'/);
+ assert.match(source,/if\(replace\)document\.querySelector\('\.hc-detail-view-toggle'\)\?\.scrollIntoView/);
+ assert.match(source,/setFacilityView\(row,new URLSearchParams\(location\.search\)\.get\('view'\),\{replace:false\}\)/);
  assert.match(source,/const manifest=await CareData\.manifest\(\),isNhis=manifest\[type\]\.source==='nhis'/);
  assert.doesNotMatch(source,/지도와 상세 공개정보/);
  assert.match(html,/nhis-static-data\.js\?v=20261205-evaluation-history1/);
  assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-detail-entry1/);
  assert.match(html,/care-service\.css\?v=20261205-detail-map1/); // SOFTM-FACILITY-DETAIL-MAP 날짜:20261205 : 네이버 지도 스타일 캐시 버전을 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
@@ -66,7 +69,7 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
  assert.match(html,/care-service\.css\?v=20261205-detail-map1/);
- assert.match(html,/care-pages\.mjs\?v=20261205-detail-map1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-detail-entry1/);
  assert.match(source,/data-facility-common-evaluation/);
  assert.match(source,/data-facility-evaluation-score/);
  assert.match(source,/updateFacilityCommonEvaluation\(host,evaluation,row\)/);
@@ -112,7 +115,7 @@ test('전체 상세는 공단 정원과 남녀 현원이 모두 있을 때만 �
  assert.match(index,/\['대기',v\.reserved/);
  assert.match(index,/\['예상 빈자리'/);
  assert.doesNotMatch(index,/\['예약',v\.reserved/);
- assert.match(html,/care-pages\.mjs\?v=20261205-detail-map1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-detail-entry1/);
  assert.match(css,/\.hc-facility-common-vacancy\[data-known=true\] dd/);
  assert.match(css,/SOFTM-EXPECTED-VACANCY START 날짜:20261205/);
 });
