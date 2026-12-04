@@ -335,6 +335,7 @@ ZIP을 다시 만들 때 파일명 앞에 `YYYYMMDD_`를 붙인다.
 - `내 조건에 맞는 기관 찾기`의 `조건 지우기`는 `careMatch:v1`의 맞춤 조건만 해제한다. 현재 기관 목록·지역·검색어·기본·상세 검색조건은 그대로 유지하고 맞춤 요약과 기관별 조건 표식을 즉시 제거한다. <!-- SOFTM-MATCH-CLEAR 날짜:20260911 : 서로 다른 검색 상태까지 함께 초기화해 현재 탐색 맥락을 잃는 일을 방지 -->
 
 - 사진 탐색은 `care-photos.html`과 `data/care-photos`의 유형별 요약 인덱스를 사용한다. `scripts/build_care_photos.py`로 공단 사진 JSON에서 빌드하고, 사진 보기·비교 시에만 기관별 원문 JSON을 읽는다. 두 지도와 탐색은 기존 `careCompare:v1:{type}` 담기 순서를 공유하며 사진 분류는 제목 기준임을 표시한다. 기관명 대신 `institution` 기관기호로 지도 상세에 연결하고 사진으로 품질·현재 상태를 평가하지 않는다. <!-- SOFTM-PHOTO-EXPLORE 날짜:20260910 : 사진 탐색과 비교함의 기관 연결·출처·재생성 기준을 유지 -->
+- 공단 등록사진은 기관당 개수 상한을 두지 않고 공개 사진 페이지의 마지막 페이지까지 URL·제목·날짜를 수집한다. 이미지 바이너리는 저장하지 않으며 `collectionComplete`, 원본·수집 페이지 수와 사진 키 중복을 검증한다. 과거 10장 파일은 `photos-full` 또는 `collect_missing_nhis_photos.py --max-photos 0 --refresh-capped`로 재개 가능하게 이관한다. <!-- SOFTM-NHIS-ALL-PHOTOS 날짜:20261205 : 사용자 요청에 따라 10장 제한 제거와 전체 페이지 수집 기준 고정 -->
 
 - `data/care-photos/*.json.gz`는 `scripts/build_care_photos.py`의 운영체제 중립 gzip 헤더로 생성한다. 같은 JSON이 macOS·Linux에서 압축 헤더 차이만으로 반복 변경되지 않아야 하며 `npm run check`에서 생성 결과와 저장 파일을 바이트 단위로 확인한다. <!-- SOFTM-PHOTO-GZIP 날짜:20260911 : 실행 환경에 따른 사진 인덱스 재생성 오류와 불필요한 배포를 방지 -->
 

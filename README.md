@@ -87,7 +87,7 @@ npm run check
 
 로컬 키는 `.env.local`의 `DATA_GO_KR_SERVICE_KEY`에만 저장합니다. 저장소에는 빈 예제만 있고, GitHub Actions에는 같은 이름의 Repository Secret을 등록합니다.
 
-로컬에서 아직 없는 사진정보만 전체 수집하려면 `.venv/bin/python -u scripts/collect_missing_nhis_photos.py --workers 3 --max-photos 10`을 실행합니다. 기존 사진과 상세 완료 기록을 보존하고 사진 전용 진행 기록으로 재개합니다. <!-- SOFTM-NHIS-MISSING-PHOTOS 날짜:20260904 : 완료된 상세 샤드 때문에 사진 수집이 생략되지 않도록 전용 명령 안내 -->
+로컬에서 미수집 사진과 과거 10장 상한 기관을 마지막 페이지까지 수집하려면 `.venv/bin/python -u scripts/collect_missing_nhis_photos.py --workers 3 --max-photos 0 --refresh-capped`를 실행합니다. `0`은 전체 페이지를 뜻하며 기존 완료 결과와 상세 체크포인트를 보존합니다. <!-- SOFTM-NHIS-ALL-PHOTOS 날짜:20261205 : 사진 10장 제한을 제거하고 재개 가능한 전체 수집 경로 안내 -->
 
 ```bash
 # 특정 기관 전체 강제 갱신
@@ -160,7 +160,7 @@ npm run check
 npm run check
 ```
 
-검사는 로컬 참조·구문, 수집 목록과 검색 인덱스의 기관 집합, 유형별 개수·중복·평가, 두 지도의 동일 입력, gzip 로딩·실패 처리, 공단 정적 스키마·필수 표본·사진 상한을 확인합니다. <!-- SOFTM-DATA-UNIFIED 날짜:20260904 : 과거 JS 대신 실제 수집 자료로 검증 -->
+검사는 로컬 참조·구문, 수집 목록과 검색 인덱스의 기관 집합, 유형별 개수·중복·평가, 두 지도의 동일 입력, gzip 로딩·실패 처리, 공단 정적 스키마·필수 표본·사진 키 중복과 전체 페이지 완주 상태를 확인합니다. <!-- SOFTM-NHIS-ALL-PHOTOS 날짜:20261205 : 고정 사진 상한 대신 전체 수집 무결성을 검증 -->
 
 <!-- SOFTM-ADVANCED-SEARCH START 날짜:20260904 : 상세조건의 데이터 출처와 두 지도의 공통 사용 방법을 안내 -->
 ## 상세검색
