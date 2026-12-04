@@ -141,7 +141,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <script src="care-decision-summary.js?v=20261204-feature-badges1"></script> <!-- SOFTM-DETAIL-SPECIALTIES 날짜:20261204 : 제공 서비스 펼침을 확인 배지로 축소 -->
 <script src="care-popup-geometry.js?v=20260924-1"></script>
 <!-- SOFTM-POPUP-CONTEXT END -->
-<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-detail-layout.css?v=20261204-toolbar-actions1"><script src="care-detail-layout.js?v=20261204-toolbar-actions1"></script><!-- SOFTM-DETAIL-TOOLBAR-ACTIONS 날짜:20261204 : 확장·닫기 조작을 우측의 얇은 상단 바로 압축하고 중복 지역 문구 제거 -->
+<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-detail-layout.css?v=20261204-toolbar-actions1"><script src="care-detail-layout.js?v=20261204-swipe-continuous1"></script><!-- SOFTM-DETAIL-SWIPE-CONTINUOUS 날짜:20261204 : 좌우 스와이프 전환 중 팝업을 닫지 않고 내부 기관 내용만 교체 -->
 <!-- SOFTM-DETAIL-LAYOUT END -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="mobile-map-clean.css?v=20260914-sheet-focus1"> <!-- SOFTM-MOBILE-SHEET-FOCUS 날짜:20260914 : 검색창과 작업 탭을 접는 지도 집중 화면을 이전 캐시 없이 적용 -->
 <!-- SOFTM-BRAND-ICON START 날짜:20260913 : 모든 진입 페이지의 탭과 홈 화면 아이콘을 같은 브랜드로 연결 -->
@@ -872,6 +872,15 @@ function focusMapCenter(marker){
 }
 /** SOFTM-POPUP-CONTEXT END */
 /** SOFTM-MAP-EXPERIENCE START 날짜:20260904 : 모바일 상세를 닫을 때 이전 목록과 스크롤로 복귀 */
+/** SOFTM-DETAIL-SWIPE-CONTINUOUS START 날짜:20261204 : 스와이프는 지도 이동·마커 강조를 기다리지 않고 열린 팝업 안에서 다음 기관으로 즉시 전환 */
+function openDetailFromSwipe(id){
+ const c=DATA.find(row=>row.i===id);if(!c)return;
+ clearTimeout(detailMoveTimer);detailMoveTimer=null;clearTimeout(markerBlinkTimer);markerBlinkTimer=null;restoreBlinkedMarker();
+ preserveCareSelectionResults();CareMapExperience.beginDetail(mapReady&&markers.has(id),id);openDetail(c);focusMobileRow(id,false,true);
+ if(window.innerWidth>1000)ensureMarkerSelectionInList(id);
+ setStatus('선택 기관 상세',c.n);
+}
+/** SOFTM-DETAIL-SWIPE-CONTINUOUS END */
 function focusCenter(id){if(CareListMode.isList()){const row=DATA.find(item=>item.i===id);if(row){clearTimeout(detailMoveTimer);clearTimeout(markerBlinkTimer);CareMapExperience.beginDetail(false,id);openDetail(row);CareDetailLayout.focus($('detailSheet'));}return;}/* SOFTM-LIST-MODE 날짜:20260930 : 순수 목록 상세는 지도와 좌표 확인 없이 즉시 표시 */preserveCareSelectionResults();/* SOFTM-SELECTION-VIEWPORT 날짜:20260915 : 기관 확인 이동은 현재 결과와 순번 유지 */if(CareMapExperience.isBasketMap()&&!CareMapExperience.contains(id))CareMapExperience.exitBasketMap();/* SOFTM-BASKET-MAP 날짜:20260904 : 검색 목록의 다른 기관을 열면 원래 검색 지도로 복귀 */const c=DATA.find(x=>x.i===id);if(!c)return;CareMapExperience.beginDetail(mapReady&&markers.has(id),id);/* SOFTM-MARKER-PERSIST 날짜:20260915 : 상세 복귀에도 클릭한 기관 선택을 유지 */clearTimeout(detailMoveTimer);clearTimeout(markerBlinkTimer);restoreBlinkedMarker();$('detailSheet').hidden=true;$('detailSheet').style.visibility='';activeDetail=null;syncDetailOverlayChrome(false);/* SOFTM-DETAIL-CHROME 날짜:20261009 : 다른 기관으로 전환하기 전 이전 상세 오버레이 상태를 정리 *//* SOFTM-SELECTED-MARKER 날짜:20260914 : 목록과 마커 클릭에 동일한 선택 확대 적용 */focusMobileRow(id,false,true);if(!mapReady){openDetail(c);CareDetailLayout.focus($('detailSheet'));return}const marker=markers.get(id);if(!marker){toast('현재 지도영역에 표시된 마커가 없어 상세정보만 표시했습니다.');openDetail(c);CareDetailLayout.focus($('detailSheet'));return}if(!CareMapExperience.isBasketMap()&&!selected.has(id)){selected.add(id);marker.setMap(map);renderList()}clearTimeout(refreshTimer);skipIdleUntil=Date.now()+7000;if(window.innerWidth<=1000)document.querySelector('.map-card')?.scrollIntoView({behavior:'instant',block:'start'});openDetail(c,false);setStatus('선택 기관으로 이동 중',`${c.n} · 팝업에 가리지 않는 위치로 이동합니다.`);detailMoveTimer=setTimeout(()=>{if(markers.get(id)!==marker)return;map.panTo(focusMapCenter(marker));detailMoveTimer=setTimeout(()=>{detailMoveTimer=null;if(markers.get(id)!==marker)return;setStatus('선택 기관 확인 중',`${c.n} · 마커 강조 후 상세정보를 엽니다.`);blinkMarker(c,marker,()=>{if(markers.get(id)!==marker)return;$('detailSheet').style.visibility='';CareDetailLayout.focus($('detailSheet'));setStatus('선택 기관 상세',`${c.n} · 팝업을 닫아도 현재 지도 위치를 유지합니다.`)})},160)},0)} // SOFTM-POPUP-CONTEXT 날짜:20260924 : 기존 강조 대기 뒤 상세 조작으로 포커스를 옮기고 측면 패널의 가림을 피함
 /** SOFTM-MAP-EXPERIENCE END */
 /** SOFTM-MARKER-DIRECT START 날짜:20261129 : 모든 지도 마커에서 첫 클릭으로 상세를 표시하고 선택한 목록·지도 맥락을 보존 */
@@ -1298,7 +1307,7 @@ function mountInstitutionContent(c){
 /** SOFTM-INSTITUTION-CONTENT END */
 function openDetail(c,reveal=true){
  CareDetailLayout.beginInstitution($('detailSheet')); // SOFTM-POPUP-CONTEXT 날짜:20260924 : 다음 기관은 기존 창 크기에서 핵심 정보부터 확인
- CareDetailLayout.navigation(c,CareMapExperience.isBasketMap()?CareMapExperience.rows():areaRows,focusCenter); // SOFTM-DETAIL-NAV 날짜:20261007 : 하단 버튼 없이 기존 스와이프 기관 순서를 유지
+ CareDetailLayout.navigation(c,CareMapExperience.isBasketMap()?CareMapExperience.rows():areaRows,openDetailFromSwipe); // SOFTM-DETAIL-SWIPE-CONTINUOUS 날짜:20261204 : 스와이프는 팝업을 숨기는 마커 이동 경로와 분리
  activeDetail=c;officialDetailToken++;basicInfoToken++;officialActiveTab=11;
  syncDetailOverlayChrome(true); // SOFTM-DETAIL-EXPANDED 날짜:20261010 : 팝업 호출 즉시 모바일 상세를 확장 지도 조작 상태로 동기화
  $('detailName').textContent=c.n;$('detailName').title=c.n; // SOFTM-DETAIL-TOOLBAR-ACTIONS 날짜:20261204 : 상단의 중복 지역·시설유형 문구 제거
