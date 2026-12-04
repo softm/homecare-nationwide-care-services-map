@@ -67,7 +67,7 @@
 | 1 | 공공데이터 시설별 현황·평가 원문 | 최신 파일 확인 및 원본 보존 | `source-data/nhis-longtermcare-*.xlsx`, `source-data/nhis_longtermcare_evaluations_*.csv` | 원본을 덮어쓰거나 수동 가공하지 않음 |
 | 2 | 시설별 현황 XLSX + 기관 검색 API | 기관·급여 조합 병합과 변경 감지 | `data/nhis/catalog.json`, `data/nhis/changes.json` | 기관 기본 목록의 수집 기준 |
 | 3 | 시설별 상세조회 API 최대 9개 operation + 공단 상세 11·14·19 탭 | 기관기호·급여코드별 상세와 화면 고유 기본·근속·CCTV 정규화·gzip 압축 | `data/nhis/details/NN/{id}.json.gz` | 성공한 기존 섹션은 병합 보존 | <!-- SOFTM-NHIS-GZIP 날짜:20260903 : 수집기가 상세를 압축 파일로 직접 저장하는 단계 명시 -->
-| 4 | 평가 CSV | 기관기호·급여별 전체 평가회차 정규화 | `data/nhis/evaluations.json` | 최신 평가는 파생해서 사용하고 과거 이력은 보존 | <!-- SOFTM-EVALUATION-HISTORY 날짜:20261205 : 최신 평가 덮어쓰기 대신 공식 원본 전체 행 보존 -->
+| 4 | 정기·수시평가 CSV와 주기성 과거 파일 | 기관기호·급여별 전체 평가회차 정규화 | `data/nhis/evaluations.json`, `evaluation-history/*.json.gz` | 최신 평가는 파생하고 2019년 이후 과거 이력과 수시평가 출처를 보존 | <!-- SOFTM-EVALUATION-SOURCES 날짜:20261205 : 최신 정기평가 파일에서 빠진 주기성 과거 자료와 별도 수시평가 결합 -->
 | 5 | 공단 공개 사진 페이지 | 기관별 전체 페이지의 사진 키·URL·메타데이터 정규화 | `data/nhis/photos/NN/{id}.json` | 이미지 파일은 저장하지 않음 |
 | 6 | 수집 결과 | 성공 ID, 실패, 샤드 진행상태 기록 | `manifest.json`, `failures/*.json`, `checkpoints/*.json` | 중단된 순환 수집을 이어서 실행 |
 | 7 | 전체 생성물 | `npm run check` | 검증 성공 후 Actions bot 커밋·푸시 | `data/nhis`, `source-data` 변경만 자동 반영 |
