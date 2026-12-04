@@ -52,75 +52,25 @@
 #detailDecision .care-decision-evaluation + .care-decision-grid dd { margin: 0; font-size: 14px; }
 #detailDecision .care-decision-evaluation + .care-decision-grid .care-decision-context { margin: 0; font-size: 11px; }
 /** SOFTM-DETAIL-EVALUATION END */
-/** SOFTM-DETAIL-SPECIALTIES START 날짜:20261129 : 핵심 수치 아래 한 줄에 서비스를 표시하고 전체 이름과 출처는 펼쳤을 때 읽도록 구성 */
+/** SOFTM-DETAIL-SPECIALTIES START 날짜:20261204 : 제공기관 등록 정보는 넓은 펼침 영역 대신 확인된 서비스 배지만 표시 */
 #detailDecision .care-detail-features {
-    margin: 0 0 8px;
-    border-bottom: 1px solid #dce7e2;
-    color: #203c35;
-}
-#detailDecision .care-detail-features > summary {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
-    min-height: 44px;
-    padding: 0 2px;
-    list-style: none;
-    cursor: pointer;
-    font-size: 13px;
-    line-height: 1.5;
+    margin: 6px 0 10px;
 }
-#detailDecision .care-detail-features > summary::-webkit-details-marker { display: none; }
-#detailDecision .care-feature-label,
-#detailDecision .care-feature-count {
-    flex: none;
-    color: #52665c;
+#detailDecision .care-feature-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 4px 9px;
+    border: 1px solid #9dcfc0;
+    border-radius: 999px;
+    background: #e9f8f2;
+    color: #155c4a;
     font-size: 12px;
-}
-#detailDecision .care-feature-preview {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 650;
-}
-#detailDecision .care-detail-features > summary::after {
-    content: '';
-    flex: none;
-    width: 7px;
-    height: 7px;
-    margin: 0 3px 4px;
-    border: solid #42665a;
-    border-width: 0 1.5px 1.5px 0;
-    transform: rotate(45deg);
-}
-#detailDecision .care-detail-features[open] > summary::after {
-    transform: rotate(225deg);
-    margin-bottom: -3px;
-}
-#detailDecision .care-detail-features > summary:focus-visible {
-    outline: 2px solid #087f6b;
-    outline-offset: -2px;
-    border-radius: 4px;
-}
-#detailDecision .care-feature-content {
-    padding: 0 2px 10px;
-    font-size: 13px;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
-}
-#detailDecision .care-feature-content ul {
-    display: grid;
-    gap: 5px;
-    margin: 0 0 8px;
-    padding: 0;
-    list-style: none;
-}
-#detailDecision .care-feature-content li span { display: block; }
-#detailDecision .care-feature-content p {
-    margin: 2px 0 0;
-    color: #53675f;
-    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.35;
 }
 /** SOFTM-DETAIL-SPECIALTIES END */
 /** SOFTM-DETAIL-ESSENTIALS START 날짜:20261121 : 반복 상태 카드 대신 필요한 추가 정보와 접힌 상담 질문으로 본문 공간 확보 */

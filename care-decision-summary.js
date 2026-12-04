@@ -97,38 +97,25 @@
                     : '등록 정원은 빈자리, 등록 인력은 실제 근무조를 뜻하지 않습니다.';
         return { confirmed, verify, unknown, note };
     }
-    /** SOFTM-DETAIL-SPECIALTIES START 날짜:20261129 : 첫 서비스와 급여 방식을 한 줄에서 읽고 전체 등재 내용은 펼쳐 확인 */
-    function featurePreview(item) {
-        const types = item.services.map(service => service.label).join(' · ');
-        const namesWithType = {
-            cognitive: '인지활동형 프로그램',
-            respite: '가족휴가제',
-            integrated: '통합재가서비스'
+    /** SOFTM-DETAIL-SPECIALTIES START 날짜:20261204 : 공단 등록 여부만 의미하는 서비스를 실제 운영 상세처럼 넓게 펼치지 않고 확인된 항목만 배지로 표시 */
+    function featureBadgeLabel(item) {
+        const labels = {
+            cognitive: '인지활동형 프로그램 제공',
+            dementia: '치매전담형',
+            respite: '가족휴가제 제공',
+            integrated: '통합재가서비스 제공'
         };
-        if (Object.hasOwn(namesWithType, item.id)) return `${namesWithType[item.id]}(${types})`;
-        return types || item.label;
+        return labels[item.id] || String(item.label || '').replace(/\s*제공기관$/, ' 제공').replace(/\s*장기요양기관$/, '');
     }
-
     function renderFeatures(report) {
         if (!report?.items?.length) return '';
         const sourceDate = String(report.sourceDate || '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
-        const additional = report.items.length - 1;
-        const services = report.items.map(item => {
+        const badges = report.items.map(item => {
             const types = item.services.map(service => service.label).join(' · ');
-            const detail = types && types !== item.label ? `<span>${escape(types)}</span>` : '';
-            return `<li><b>${escape(item.label)}</b>${detail}</li>`;
+            const guide = `${item.label}${types && types !== item.label ? ` · ${types}` : ''} · 공단 특화자료 기준 ${sourceDate || '미확인'} · 현재 운영은 기관 확인`;
+            return `<span class="care-feature-badge" data-feature-id="${escape(item.id || '')}" title="${escape(guide)}" aria-label="${escape(guide)}">${escape(featureBadgeLabel(item))}</span>`;
         }).join('');
-        return `<details class="care-detail-features">
-            <summary><span class="care-feature-label">제공 서비스</span>
-                <span class="care-feature-preview">${escape(featurePreview(report.items[0]))}</span>
-                ${additional ? `<span class="care-feature-count">외 ${additional}개</span>` : ''}
-            </summary>
-            <div class="care-feature-content">
-                <ul>${services}</ul>
-                <p class="care-feature-source">공단 기관검색 · 특화자료 기준 ${escape(sourceDate || '미확인')}</p>
-                <p>현재 이용 대상·운영 일정은 기관에 확인해 주세요.</p>
-            </div>
-        </details>`;
+        return `<div class="care-detail-features" aria-label="공단 등록 제공 서비스">${badges}</div>`;
     }
     /** SOFTM-DETAIL-SPECIALTIES END */
     /** SOFTM-DETAIL-ESSENTIALS START 날짜:20261121 : 반복 평가·빈 상태 상자를 없애고 실제 누락과 펼쳐볼 상담 질문만 표시 */
