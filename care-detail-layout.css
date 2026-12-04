@@ -313,34 +313,35 @@ body.care-map-page .care-detail-contact .basic-live-item dd a {
 }
 /** SOFTM-CONTACT-INFO END */
 
-/** SOFTM-DETAIL-TITLE-ACTIONS START 날짜:20261204 : 기관명과 비교 담기·담은 기관 보기를 줄바꿈 없는 제목 행으로 통합 */
-body.care-map-page #detailSheet .care-detail-title-row {
+/** SOFTM-DETAIL-NAME-ROW START 날짜:20261204 : 상단 행동 아래 독립 행에 기관명을 전체 폭으로 표시 */
+body.care-map-page #detailSheet .care-detail-action-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: flex-start;
     min-width: 0;
-    margin: 6px 0 10px;
+    min-height: 40px;
+    margin: 6px 0 4px;
 }
-body.care-map-page #detailSheet .care-detail-title-row #detailName {
-    flex: 1 1 auto;
-    min-width: 56px;
-    margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    word-break: normal;
+body.care-map-page #detailSheet .care-detail-name-row {
+    width: 100%;
+    margin: 0 0 10px;
+    color: #173f36;
+    font-size: 1.25rem;
+    line-height: 1.35;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
 }
-body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action {
+body.care-map-page #detailSheet .care-detail-action-row .care-popup-basket-action {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 6px;
     width: auto;
     margin: 0;
 }
-body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action .care-basket-button,
-body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved {
+body.care-map-page #detailSheet .care-detail-action-row .care-popup-basket-action .care-basket-button,
+body.care-map-page #detailSheet .care-detail-action-row .care-popup-saved {
     flex: 0 0 auto;
     width: auto;
     min-height: 36px;
@@ -350,16 +351,14 @@ body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved {
     line-height: 1;
     white-space: nowrap;
 }
-body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { padding-right: 0; }
+body.care-map-page #detailSheet .care-detail-action-row .care-popup-saved { padding-right: 0; }
 @media (max-width: 420px) {
-    body.care-map-page #detailSheet .care-detail-title-row { gap: 4px; }
-    body.care-map-page #detailSheet .care-detail-title-row #detailName { min-width: 44px; font-size: 17px; }
-    body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action { gap: 4px; }
-    body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action .care-basket-button,
-    body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { padding: 5px 6px; font-size: 12px; }
-    body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { padding-right: 0; }
+    body.care-map-page #detailSheet .care-detail-action-row .care-popup-basket-action { gap: 4px; }
+    body.care-map-page #detailSheet .care-detail-action-row .care-popup-basket-action .care-basket-button,
+    body.care-map-page #detailSheet .care-detail-action-row .care-popup-saved { padding: 5px 6px; font-size: 12px; }
+    body.care-map-page #detailSheet .care-detail-action-row .care-popup-saved { padding-right: 0; }
 }
-/** SOFTM-DETAIL-TITLE-ACTIONS END */
+/** SOFTM-DETAIL-NAME-ROW END */
 
 /** SOFTM-MOBILE-DETAIL-READING START 날짜:20261129 : 휴대폰의 고정 영역을 기관명·닫기에 집중하고 본문에는 읽을 폭과 줄 간격을 확보 */
 .care-detail-size-icon { display: none; }
@@ -378,14 +377,6 @@ body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { paddi
         background: transparent;
     }
     #detailSheet .care-detail-context { display: none; }
-    #detailSheet .care-compact-head #detailName {
-        margin: 0;
-        color: #173f36;
-        font-size: 1.25rem;
-        line-height: 1.32;
-        word-break: keep-all;
-        overflow-wrap: anywhere;
-    }
     body.care-map-page #detailSheet .care-detail-resize {
         position: relative;
         width: 40px;
@@ -419,8 +410,8 @@ body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { paddi
     body[data-care-mode=list] #detailSheet .care-detail-toolbar .care-detail-resize { display: none; }
     body.care-map-page #detailSheet .care-detail-scroll { scrollbar-gutter: auto; }
     body.care-map-page #detailSheet .care-compact-head { padding: 6px 14px 0; }
-    body.care-map-page #detailSheet .care-detail-title-row { min-height:40px; padding-right:84px; }
-    body.care-map-page[data-care-mode=list] #detailSheet .care-detail-title-row { padding-right:42px; }
+    body.care-map-page #detailSheet .care-detail-action-row { padding-right:84px; }
+    body.care-map-page[data-care-mode=list] #detailSheet .care-detail-action-row { padding-right:42px; }
 
     #detailSheet #detailDecision { container: care-summary-reading / inline-size; }
     #detailSheet #detailDecision .care-decision-evaluation {
@@ -511,9 +502,9 @@ body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { paddi
     }
 }
 @media (max-width: 350px) {
-    body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action .care-basket-button { padding-inline:7px; font-size:0; }
-    body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action .care-basket-button::after { content:'담기'; font-size:12px; }
-    body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action .care-basket-button[aria-pressed=true]::after { content:'담음'; }
+    body.care-map-page #detailSheet .care-detail-action-row .care-popup-basket-action .care-basket-button { padding-inline:7px; font-size:0; }
+    body.care-map-page #detailSheet .care-detail-action-row .care-popup-basket-action .care-basket-button::after { content:'담기'; font-size:12px; }
+    body.care-map-page #detailSheet .care-detail-action-row .care-popup-basket-action .care-basket-button[aria-pressed=true]::after { content:'담음'; }
 }
 /** SOFTM-MOBILE-DETAIL-READING END */
 
