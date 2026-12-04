@@ -163,7 +163,7 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(partial, /준비 중/);
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-detail-name-row2/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-evaluation-meta1/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-swipe-continuous1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
@@ -195,7 +195,7 @@ test('상세 상단은 행동 아래 기관명과 핵심 정보를 순서대로 
  assert.match(detailLayoutCss,/\.care-detail-action-row \{[\s\S]*?display: flex;[\s\S]*?min-height: 40px;/);
  assert.match(detailLayoutCss,/\.care-detail-name-row \{[\s\S]*?width: 100%;[\s\S]*?word-break: keep-all;[\s\S]*?overflow-wrap: anywhere;/);
  assert.doesNotMatch(detailLayoutCss,/\.care-detail-name-row \{[^}]*text-overflow: ellipsis;/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-detail-name-row2/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-evaluation-meta1/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-swipe-continuous1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
@@ -204,6 +204,16 @@ test('상세 상단은 행동 아래 기관명과 핵심 정보를 순서대로 
  assert.match(mapHtml,/care-decision-summary\.js\?v=20261204-feature-badges1/);
 });
 /** SOFTM-DETAIL-ESSENTIALS END */
+
+/** SOFTM-DETAIL-EVALUATION-META START 날짜:20261204 : 평가 출처성 정보는 핵심 수치 뒤의 작은 보조정보로 표시 */
+test('평가 대상·연도·확인일은 핵심 수치 뒤에 간결하게 배치한다',()=>{
+ const evidence=mapHtml.slice(mapHtml.indexOf('let basic=`<section class="care-detail-group care-detail-evidence"'),mapHtml.indexOf('<section class="care-detail-group care-detail-contact"'));
+ assert.ok(evidence.indexOf('${metrics}')>=0&&evidence.indexOf('${metrics}')<evidence.indexOf('${evaluationMeta}'));
+ assert.match(mapHtml,/const evaluationMeta=hospital\?'':`<p class="care-detail-evaluation-meta"><strong>평가자료<\/strong><span>\$\{evaluation\}<\/span><small>\$\{esc\(confidenceText\(c\)\)\}<\/small><\/p>`/);
+ assert.doesNotMatch(mapHtml,/<strong>평가정보<\/strong>/);
+ assert.match(detailLayoutCss,/\.care-detail-evaluation-meta\{[^}]*display:flex;[^}]*margin:4px 0 0;[^}]*padding-top:9px;[^}]*font-size:11px;/);
+});
+/** SOFTM-DETAIL-EVALUATION-META END */
 
 /** SOFTM-DETAIL-TOOLBAR-ACTIONS START 날짜:20261204 : 팝업 조작은 우측의 얇은 바로 모으고 중복 지역 문구를 제거 */
 test('팝업 확장·닫기 조작은 오른쪽 끝에 압축하고 중복 지역 문구를 만들지 않는다',()=>{
