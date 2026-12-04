@@ -2,11 +2,12 @@ name: Refresh NHIS static data
 
 # SOFTM-NHIS-RUN-NAME 날짜:20260903 : 동일 워크플로의 실행 목적과 범위를 Actions 목록에서 즉시 구분
 run-name: >-
-  ${{ github.event_name == 'workflow_dispatch' && format('NHIS 수동 · mode={0} · scope={1} · 기관={2} · shard={3}', inputs.mode, inputs.scope, inputs.institution_id || '전체', inputs.shard_count) || github.event.schedule == '23 18 * * *' && 'NHIS 자동 · 매일 증분 · scope=all' || github.event.schedule == '41 19 * * *' && 'NHIS 자동 · 매일 순환 · scope=details,photos' || 'NHIS 자동 · 월간 원본 · scope=catalog,evaluations' }}
+  ${{ github.event_name == 'workflow_dispatch' && format('NHIS 수동 · mode={0} · scope={1} · 기관={2} · shard={3}', inputs.mode, inputs.scope, inputs.institution_id || '전체', inputs.shard_count) || github.event.schedule == '13 16 * * *' && 'NHIS 자동 · 전체사진 이관 · 최대 1,200곳' || github.event.schedule == '23 18 * * *' && 'NHIS 자동 · 매일 증분 · scope=all' || github.event.schedule == '41 19 * * *' && 'NHIS 자동 · 매일 순환 · scope=details,photos' || 'NHIS 자동 · 월간 원본 · scope=catalog,evaluations' }}
 
 # SOFTM-NHIS-ACTIONS START 날짜:20260903 : 공단 API 키를 브라우저에 노출하지 않고 일일 호출 상한 안에서 정적 스냅샷을 단계적으로 갱신
 on:
   schedule:
+    - cron: "13 16 * * *" # 매일 01:13 Asia/Seoul, 과거 10장 상한 기관 최대 1,200곳 재개
     - cron: "23 18 * * *" # 매일 03:23 Asia/Seoul
     - cron: "41 19 * * *" # 매일 04:41 Asia/Seoul, 14일 순환
     - cron: "17 20 * * *" # 매일 후보를 만들고 Asia/Seoul 1일 05:17인 실행만 아래에서 월간 점검
@@ -88,7 +89,10 @@ jobs:
           scope = os.environ.get("INPUT_SCOPE") or "all"
           run = True
           max_calls = 8000
-          if event == "schedule" and schedule == "23 18 * * *": mode, scope, max_calls = "incremental", "all", 900
+          photo_limit = 0
+          if event == "schedule" and schedule == "13 16 * * *":
+              mode, scope, max_calls, photo_limit = "photos-full", "photos", 0, 1200
+          elif event == "schedule" and schedule == "23 18 * * *": mode, scope, max_calls = "incremental", "all", 900
           elif event == "schedule" and schedule == "41 19 * * *": mode, scope, max_calls = "rotation", "details,photos", 6800
           elif event == "schedule":
               now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
@@ -98,7 +102,7 @@ jobs:
           if mode == "photos-full": scope, max_calls = "photos", 0
           shard = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).timetuple().tm_yday % shard_count
           output = Path(os.environ["GITHUB_OUTPUT"])
-          output.write_text(f"run={str(run).lower()}\nmode={mode}\nscope={scope}\nshard={shard}\nshard_count={shard_count}\nmax_calls={max_calls}\nforce={str(os.environ.get('INPUT_FORCE','').lower() == 'true').lower()}\ninstitution={os.environ.get('INPUT_INSTITUTION','')}\nservice_type={os.environ.get('INPUT_TYPE','')}\n")
+          output.write_text(f"run={str(run).lower()}\nmode={mode}\nscope={scope}\nshard={shard}\nshard_count={shard_count}\nmax_calls={max_calls}\nphoto_limit={photo_limit}\nforce={str(os.environ.get('INPUT_FORCE','').lower() == 'true').lower()}\ninstitution={os.environ.get('INPUT_INSTITUTION','')}\nservice_type={os.environ.get('INPUT_TYPE','')}\n")
           PY
       - name: 키와 정적 스키마 사전 검사
         if: steps.plan.outputs.run == 'true'
@@ -145,9 +149,11 @@ jobs:
           done
       - name: 과거 10장 상한 기관의 전체 사진 이관
         if: steps.plan.outputs.run == 'true' && steps.plan.outputs.mode == 'photos-full'
+        env:
+          PHOTO_LIMIT: ${{ steps.plan.outputs.photo_limit }}
         run: |
           collection_status=0
-          python -u scripts/collect_missing_nhis_photos.py --workers 3 --max-photos 0 --refresh-capped || collection_status=$?
+          python -u scripts/collect_missing_nhis_photos.py --workers 3 --max-photos 0 --refresh-capped --limit "$PHOTO_LIMIT" || collection_status=$?
           if [ "$collection_status" -ne 0 ] && [ "$collection_status" -ne 2 ]; then exit "$collection_status"; fi
           # SOFTM-NHIS-ALL-PHOTOS 날짜:20261205 : 제한 응답이면 완료분을 검증·커밋하고 다음 실행에서 남은 기관을 재개
       # SOFTM-DATA-UNIFIED START 날짜:20260904 : 공단 수집 직후 검색 자료와 안내 수치를 함께 갱신해 지도에 새 데이터 반영
