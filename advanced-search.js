@@ -29,10 +29,61 @@
         { id: 'green', label: '청구그린기관', note: '급여비용 청구 모범기관 여부이며, 돌봄 품질 등급과 다릅니다.', options: [['green', '청구그린기관']] },
         { id: 'panel', label: '장기요양기관 패널', note: '공단 경영실태조사 참여기관 중 명단 공개에 동의한 기관입니다.', options: [['panel', '장기요양기관 패널']] }
     ];
+    const FACILITY_GROUPS = [
+        { id: 'facility-quality', label: '공단 평가영역', logic: 'all', selectAll: false, note: '가장 최근 공개 평가의 해당 영역이 80점 이상인 기관입니다. 2025년 개편 전 평가는 대응하는 종전 영역을 사용합니다.', options: [
+            ['facility-quality-operation', '기관운영 80점 이상', ['facility'], 'row'],
+            ['facility-quality-respect', '수급자존중 80점 이상', ['facility'], 'row'],
+            ['facility-quality-service', '서비스제공 80점 이상', ['facility'], 'row'],
+            ['facility-quality-result', '서비스결과 80점 이상', ['facility'], 'row']
+        ] },
+        { id: 'facility-staff', label: '인력현황', logic: 'all', selectAll: false, note: '공단 공개 인력이 일부 미확인인 기관은 포함하지 않습니다.', options: [
+            ['facility-staff-nursing', '간호사·간호조무사 배치', ['facility'], 'row'],
+            ['facility-staff-rehab', '물리·작업치료사 배치', ['facility'], 'row']
+        ] },
+        { id: 'facility-programs', label: '프로그램 운영', selectAll: false, note: '공단 공개 프로그램명에 선택한 활동이 명시된 기관입니다. 여러 활동은 하나 이상 확인되면 포함합니다.', options: [
+            ['program-cognitive-function', '인지기능 향상', ['facility'], 'facility'],
+            ['program-cognitive-stimulation', '인지자극 활동', ['facility'], 'facility'],
+            ['program-reality-orientation', '현실인식 훈련', ['facility'], 'facility'],
+            ['program-exercise-assistance', '운동보조', ['facility'], 'facility'],
+            ['program-exercise-therapy', '운동요법·치료', ['facility'], 'facility'],
+            ['program-music', '음악 활동', ['facility'], 'facility'],
+            ['program-family', '가족·보호자 참여', ['facility'], 'facility']
+        ] },
+        { id: 'facility-size', label: '공개 정원', selectAll: false, note: '여러 규모를 선택하면 선택한 범위 중 하나에 해당하는 기관을 찾습니다.', options: [
+            ['facility-size-small', '소규모 · 30명 이하', ['facility'], 'row'],
+            ['facility-size-medium', '중규모 · 31~99명', ['facility'], 'row'],
+            ['facility-size-large', '대규모 · 100명 이상', ['facility'], 'row']
+        ] },
+        { id: 'facility-waiting', label: '입소 대기현황', logic: 'all', selectAll: false, note: '공단 상세에 남성·여성 대기 인원이 모두 공개되고 합계가 1명 이상인 기관입니다.', options: [
+            ['facility-waitlist', '공개 대기자 있음', ['facility'], 'facility']
+        ] },
+        { id: 'facility-gender', label: '현원 구성', selectAll: false, note: '공단 공개 남녀 현원을 단순 비교합니다. 성별 수가 같거나 한쪽이 누락되면 포함하지 않습니다.', options: [
+            ['facility-male-majority', '남성 현원이 여성보다 많음', ['facility'], 'facility'],
+            ['facility-female-majority', '여성 현원이 남성보다 많음', ['facility'], 'facility']
+        ] },
+        { id: 'facility-living', label: '생활시설 공개현황', logic: 'all', selectAll: false, note: '1인실·의료간호실·재활훈련실은 현재 수집자료에 전국적으로 값이 없어 검색조건에서 제외했습니다.', options: [
+            ['facility-dining-wash', '식당과 세면공간 모두 공개', ['facility'], 'facility']
+        ] }
+    ];
+    const evaluationValue = (row, revised, legacy) => {
+        const value = row?.ev?.[revised] ?? row?.ev?.[legacy];
+        return Number.isFinite(Number(value)) ? Number(value) : null;
+    };
+    const ROW_FEATURE_MATCHERS = Object.freeze({
+        'facility-quality-operation': row => (evaluationValue(row, 'operation2025', 'operation') ?? -1) >= 80,
+        'facility-quality-respect': row => (evaluationValue(row, 'respect2025', 'rights') ?? -1) >= 80,
+        'facility-quality-service': row => (evaluationValue(row, 'service2025', 'process') ?? -1) >= 80,
+        'facility-quality-result': row => (evaluationValue(row, 'result2025', 'result') ?? -1) >= 80,
+        'facility-staff-nursing': row => !row.staffMissing && Number(row.rn || 0) + Number(row.na || 0) > 0,
+        'facility-staff-rehab': row => !row.staffMissing && Number(row.pt || 0) + Number(row.ot || 0) > 0,
+        'facility-size-small': row => Number(row.z) > 0 && Number(row.z) <= 30,
+        'facility-size-medium': row => Number(row.z) >= 31 && Number(row.z) <= 99,
+        'facility-size-large': row => Number(row.z) >= 100
+    });
     const normalize = value => String(value ?? '').trim().replace(/[\s·ㆍ]/g, '').toLowerCase();
     const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
     const emptyState = () => ({ owner: '', facility: '', addressMode: 'dong', address: '', features: [] });
-    const groupsFor = type => type === 'nursing-hospital' ? [] : GROUPS.map(group => ({ ...group, options: group.options.filter(option => !option[2] || option[2].includes(type) || type === 'dementia' && option[2].includes('daycare')) })).filter(group => group.options.length);
+    const groupsFor = type => type === 'nursing-hospital' ? [] : [...(type === 'facility' ? FACILITY_GROUPS : []), ...GROUPS].map(group => ({ ...group, options: group.options.filter(option => !option[2] || option[2].includes(type) || type === 'dementia' && option[2].includes('daycare')) })).filter(group => group.options.length);
 
     function addressParts(row, mode) {
         const tokens = String(row.a || '').match(/[가-힣a-zA-Z0-9·]+/g) || [];
@@ -79,10 +130,16 @@
     }
     /** SOFTM-FILTER-RELOAD END */
 
-    function createMatcher(index, type) {
+    function createMatcher(index, type, facilityIndex = null) {
         const bits = Object.fromEntries((index?.features || []).map((key, position) => [key, 1 << position]));
+        const facilityBits = Object.fromEntries((facilityIndex?.features || []).map((key, position) => [key, 1 << position]));
         const groups = groupsFor(type);
-        const hasFeature = (row, key) => Boolean((index?.records?.[row.i]?.[1] || 0) & bits[key]);
+        const optionSources = Object.fromEntries(groups.flatMap(group => group.options.map(option => [option[0], option[3] || 'search'])));
+        const hasFeature = (row, key) => optionSources[key] === 'row'
+            ? Boolean(ROW_FEATURE_MATCHERS[key]?.(row))
+            : optionSources[key] === 'facility'
+                ? Boolean((facilityIndex?.records?.[row.i] || 0) & facilityBits[key])
+                : Boolean((index?.records?.[row.i]?.[1] || 0) & bits[key]);
         function matches(row, state) {
             if (state.owner !== '' && String(index?.records?.[row.i]?.[0] || 0) !== state.owner) return false;
             const codes = String(row.t || '').split(',');
@@ -91,7 +148,9 @@
             if (state.address && !addressParts(row, state.addressMode).some(value => normalize(value).includes(normalize(state.address)))) return false;
             return groups.every(group => {
                 const selected = group.options.filter(option => state.features.includes(option[0]));
-                return !selected.length || selected.some(option => hasFeature(row, option[0]));
+                return !selected.length || (group.logic === 'all'
+                    ? selected.every(option => hasFeature(row, option[0]))
+                    : selected.some(option => hasFeature(row, option[0])));
             });
         }
         return { matches, hasFeature };
@@ -109,46 +168,65 @@
     }
     /** SOFTM-DETAIL-SPECIALTIES END */
 
+    async function fetchCompressedJson(path, label) {
+        const response = await fetch(new URL(path, document.baseURI), { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`${label} 자료를 불러오지 못했습니다.`);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const text = bytes[0] === 31 && bytes[1] === 139
+            ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+            : new TextDecoder().decode(bytes);
+        return JSON.parse(text);
+    }
+
     let indexTask;
     function loadIndex() {
         if (indexTask) return indexTask;
-        indexTask = fetch(new URL('data/nhis/search-index.json.gz', document.baseURI), { cache: 'no-cache' }).then(async response => {
-            if (!response.ok) throw new Error('상세검색 자료를 불러오지 못했습니다.');
-            const bytes = new Uint8Array(await response.arrayBuffer());
-            const text = bytes[0] === 31 && bytes[1] === 139
-                ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
-                : new TextDecoder().decode(bytes);
-            const index = JSON.parse(text);
+        indexTask = fetchCompressedJson('data/nhis/search-index.json.gz', '상세검색').then(index => {
             if (index.schemaVersion !== 1 || !index.records || GROUPS.flatMap(group => group.options).some(option => !index.features?.includes(option[0]))) throw new Error('상세검색 자료 형식을 확인해 주세요.');
             return index;
         }).catch(error => { indexTask = null; throw error; });
         return indexTask;
     }
 
+    let facilityIndexTask;
+    function loadFacilityIndex() {
+        if (facilityIndexTask) return facilityIndexTask;
+        facilityIndexTask = fetchCompressedJson('data/nhis/facility-filter-index.json.gz', '요양시설 상세검색').then(index => {
+            const required = FACILITY_GROUPS.flatMap(group => group.options).filter(option => option[3] === 'facility').map(option => option[0]);
+            if (index.schemaVersion !== 1 || !index.records || required.some(key => !index.features?.includes(key))) throw new Error('요양시설 상세검색 자료 형식을 확인해 주세요.');
+            return index;
+        }).catch(error => { facilityIndexTask = null; throw error; });
+        return facilityIndexTask;
+    }
+
     async function mount({ host, type, rows, onChange, region, resultTarget }) { // SOFTM-SEARCH-FEEDBACK 날짜:20260904 : 실제 조회 결과를 알리고 같은 결과 영역으로 이동하도록 연결
         let state = readState(new URLSearchParams(location.search), type);
         let index = null;
+        let facilityIndex = null;
         let loadError = false;
         const groups = groupsFor(type);
         host.innerHTML = '<p class="advanced-loading" role="status">상세검색 조건을 준비하고 있습니다.</p>';
         if (type !== 'nursing-hospital') {
-            try { index = await loadIndex(); } catch (error) { loadError = true; }
+            try {
+                [index, facilityIndex] = await Promise.all([loadIndex(), type === 'facility' ? loadFacilityIndex() : Promise.resolve(null)]);
+            } catch (error) { loadError = true; }
         }
-        const model = createMatcher(index, type);
+        const model = createMatcher(index, type, facilityIndex);
         const hasDataFilter = () => state.owner !== '' || state.features.length > 0;
         const countActive = () => state.features.length + Number(state.owner !== '') + Number(Boolean(state.facility)) + Number(Boolean(state.address));
         const optionHtml = option => `<label class="advanced-option"><input type="checkbox" data-feature="${option[0]}" ${loadError ? 'disabled' : ''}><span>${escape(option[1])}</span><small>${loadError ? '—' : rows.filter(row => model.hasFeature(row, option[0])).length.toLocaleString()}곳</small></label>`;
-        const groupHtml = group => `<fieldset class="advanced-group"><legend>${escape(group.label)}</legend>${group.options.length > 1 ? `<label class="advanced-parent"><input type="checkbox" data-group="${group.id}" ${loadError ? 'disabled' : ''}> 유형 전체</label>` : ''}<div class="advanced-options">${group.options.map(optionHtml).join('')}</div>${group.note ? `<p class="advanced-help">${escape(group.note)}</p>` : ''}</fieldset>`;
+        const groupHtml = group => `<fieldset class="advanced-group"><legend>${escape(group.label)}</legend><span class="advanced-group-logic">${group.logic === 'all' ? '선택 조건 모두 충족' : '선택 조건 중 하나 이상'}</span>${group.selectAll !== false && group.options.length > 1 ? `<label class="advanced-parent"><input type="checkbox" data-group="${group.id}" ${loadError ? 'disabled' : ''}> 유형 전체</label>` : ''}<div class="advanced-options">${group.options.map(optionHtml).join('')}</div>${group.note ? `<p class="advanced-help">${escape(group.note)}</p>` : ''}</fieldset>`;
         const date = index?.sourceDate?.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') || '';
+        const facilityDate = facilityIndex?.sourceDate || '';
         host.innerHTML = `<details class="advanced-search"><summary>상세검색 <span class="advanced-count"></span><span class="advanced-summary-help">${type === 'nursing-hospital' ? '읍·면·동 · 도로명' : '설립주체 · 상세 주소 · 제공 서비스'}</span></summary><div class="advanced-body">
             <div class="advanced-toolbar"><p>현재 기관 유형에 해당하는 조건입니다. 변경하면 목록과 지도에 바로 적용됩니다.</p><button type="button" class="advanced-reset">상세조건 초기화</button></div>
-            ${loadError ? '<p class="advanced-error" role="alert">공단 상세검색 자료를 불러오지 못했습니다. 설립주체·서비스 조건을 확인하려면 <button type="button" class="advanced-retry">다시 불러오기</button>를 눌러 주세요.</p>' : ''}
+            ${loadError ? '<p class="advanced-error" role="alert">공단 상세검색 자료를 불러오지 못했습니다. 조건을 확인하려면 <button type="button" class="advanced-retry">다시 불러오기</button>를 눌러 주세요.</p>' : ''}
             <div class="advanced-basic">${type !== 'nursing-hospital' ? `<label>설립주체<select data-state="owner" ${loadError ? 'disabled' : ''}><option value="">전체</option>${OWNER_LABELS.slice(1).map((label, i) => `<option value="${i + 1}">${label}</option>`).join('')}<option value="0">미확인</option></select></label>` : ''}
             ${type === 'facility' ? '<label>시설급여 세부유형<select data-state="facility"><option value="">전체</option><option value="facility">노인요양시설</option><option value="home">노인요양공동생활가정</option></select></label>' : ''}
             <label>주소 구분<select data-state="addressMode"><option value="dong">읍·면·동</option><option value="road">도로명</option></select></label>
             <label class="advanced-address">상세 주소<input data-state="address" list="advanced-address-options" placeholder="읍·면·동 입력 또는 선택" autocomplete="off"><datalist id="advanced-address-options"></datalist></label></div>
             <p class="advanced-help">상세 주소는 선택 지역의 주소에 기록된 명칭으로 찾습니다.${type !== 'nursing-hospital' ? ' 설립주체 ‘미확인’은 공단 검색 자료에서 확인되지 않은 기관입니다.' : ''}</p>
-            ${groups.length ? `<p class="advanced-logic">같은 묶음에서는 하나 이상, 서로 다른 묶음은 모두 충족하는 기관을 찾습니다. 각 조건 옆 기관 수는 현재 급여종류의 전국 기준입니다.</p><div class="advanced-groups">${groups.map(groupHtml).join('')}</div><p class="advanced-source">공단 검색 확인 ${date || '미완료'} · <a href="https://www.longtermcare.or.kr/npbs/r/a/201/selectLtcoSrch.web" target="_blank" rel="noopener">공단 조건 안내</a></p>` : ''}
+            ${groups.length ? `<p class="advanced-logic">묶음별 ‘하나 이상/모두 충족’ 안내에 따라 판정하고, 서로 다른 묶음은 모두 충족하는 기관을 찾습니다. 각 조건 옆 기관 수는 현재 급여종류의 전국 기준입니다.</p><div class="advanced-groups">${groups.map(groupHtml).join('')}</div><p class="advanced-source">공단 검색 확인 ${date || '미완료'}${type === 'facility' ? ` · 시설 상세 ${facilityDate || '미완료'}` : ''} · <a href="https://www.longtermcare.or.kr/npbs/r/a/201/selectLtcoSrch.web" target="_blank" rel="noopener">공단 조건 안내</a></p>` : ''}
             <p class="advanced-status">현재 조회 결과를 준비하고 있습니다.</p></div></details><div class="advanced-selected" aria-label="선택한 상세조건"></div>`; // SOFTM-SEARCH-FEEDBACK 날짜:20260904 : 전국 예상 수와 실제 조회 결과를 혼동하거나 안내를 중복해서 읽지 않도록 분리
         const control = key => host.querySelector(`[data-state="${key}"]`);
         /** SOFTM-SEARCH-FEEDBACK START 날짜:20260904 : 조건 조작부터 실제 반영 완료까지 두 지도에서 동일한 피드백을 제공 */
@@ -400,7 +478,7 @@
         const newInstitution = row.d && row.d >= '2023-06-10';
         return capacityMatch && (!staff || staff === 'rehab' && row.pt + row.ot > 0 || staff === 'nurse' && row.rn > 0 || staff === 'nursing' && row.rn + row.na > 0 || staff === 'new' && newInstitution);
     }
-    const api = { updateFilterUrl, mount, createMatcher, confirmedFeatures, readState, writeState, sanitize, addressParts, groupsFor, emptyState, loadIndex, describeState, matchesLegacy }; // SOFTM-DETAIL-SPECIALTIES 날짜:20261121 : 목록과 상세에서 같은 기관기호·유형별 특화 판정 공유
+    const api = { updateFilterUrl, mount, createMatcher, confirmedFeatures, readState, writeState, sanitize, addressParts, groupsFor, emptyState, loadIndex, loadFacilityIndex, describeState, matchesLegacy }; // SOFTM-DETAIL-SPECIALTIES 날짜:20261121 : 목록과 상세에서 같은 기관기호·유형별 특화 판정 공유
     /** SOFTM-CARE-MATCH END */
     root.CareAdvancedSearch = Object.freeze(api);
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

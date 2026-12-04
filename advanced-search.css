@@ -13,6 +13,7 @@
 .advanced-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
 .advanced-group{min-width:0;margin:0;padding:10px 12px 12px;border:1px solid #d5e1eb;border-radius:10px;background:#fff}
 .advanced-group legend{padding:0 5px;font-size:13px;font-weight:850;color:#203e59}
+.advanced-group-logic{display:block;margin:0 0 5px;color:#667d91;font-size:10px;font-weight:700}
 .advanced-option,.advanced-parent{display:flex;align-items:center;gap:9px;min-height:44px;font-size:13px;cursor:pointer;line-height:1.45}
 .advanced-option input,.advanced-parent input{width:19px;height:19px;flex:0 0 19px;margin:0;accent-color:#166abd}
 .advanced-option span{flex:1;overflow-wrap:anywhere}
