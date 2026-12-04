@@ -38,8 +38,11 @@ test('map and list cards show only confirmed positive vacancy values', () => {
   assert.match(html, /Number\(vacancyIndex\?\.vacant\?\.\[vacancyKey\(row\)\]\)/);
   assert.match(html, /!Number\.isFinite\(value\)\|\|value<=0/);
   assert.match(html, /\$\{careListVacancyHtml\(c\)\}/);
-  assert.match(html, /공개 정원·현원 기준 · 기관 확인/);
+  assert.match(html, /title="공단 공개 정원·현원 기준이며 실제 이용 가능 여부는 기관 확인이 필요합니다\."/);
   assert.match(html, /await prepareVacancyCards\(\)/);
   assert.match(mapExperience, /\.care-result-vacancy/);
-  assert.match(mapExperience, /font-size:19px/);
+  assert.match(mapExperience, /display:inline-flex/);
+  assert.match(mapExperience, /border-radius:999px/);
+  assert.doesNotMatch(mapExperience, /\.care-result-vacancy[^\n]*grid-template-columns/);
+  assert.doesNotMatch(html, /<small>공개 정원·현원 기준 · 기관 확인<\/small>/);
 });
