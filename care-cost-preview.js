@@ -11,12 +11,27 @@
     daycare: '3등급 · 일반 15% · 22일 · 하루 8~10시간',
     'home-care': '3등급 · 일반 15% · 월 22회 · 회당 180분'
   };
-  const floorManwon = value => Math.max(0, Math.floor(Number(value || 0) / 10000));
+  const roundedThousand = value => Math.max(0, Math.round(Number(value || 0) / 1000) * 1000);
+  const compactWon = value => {
+    const rounded = roundedThousand(value), manwon = Math.floor(rounded / 10000), cheonwon = (rounded % 10000) / 1000;
+    if (!manwon) return `${rounded.toLocaleString('ko-KR')}원`;
+    return `${manwon}만${cheonwon ? `${cheonwon}천` : ''}원`;
+  };
+  const exactWon = value => `${Math.round(Number(value || 0)).toLocaleString('ko-KR')}원`;
   function amountLabel(calculated) {
-    const low = floorManwon(calculated.low.total), high = floorManwon(calculated.high.total);
-    return calculated.isRange && low !== high ? `${low}만~${high}만원` : `${high}만원`;
+    const low = compactWon(calculated.low.total), high = compactWon(calculated.high.total);
+    return calculated.isRange && low !== high ? `${low}~${high}` : high;
   }
-  function build(service, row = {}) {
+  function exactAmountLabel(calculated) {
+    const low = exactWon(calculated.low.total), high = exactWon(calculated.high.total);
+    return calculated.isRange && low !== high ? `${low}~${high}` : high;
+  }
+  /**
+   * @param {string} service
+   * @param {{t?: string}} [row]
+   */
+  function build(service, row) {
+    row = row || {};
     const input = assumptions[service];
     if (!input || !root.CareCostEngine || !root.CareCostRates) return null;
     let facilityKind = 'nursing';
@@ -28,9 +43,11 @@
     if (!calculated.low || !calculated.high) return null;
     return {
       amount: amountLabel(calculated),
+      exactAmount: exactAmountLabel(calculated),
       conditions: conditions[service],
       year: calculated.year,
-      note: '급여 본인부담만 · 식비 등 비급여 별도',
+      title: '월 이용비용 예시',
+      note: '식비·간식 등 비급여 별도 · 총액은 기관 확인',
       low: calculated.low.total,
       high: calculated.high.total,
       isRange: calculated.isRange
@@ -39,7 +56,7 @@
   function render(service, row) {
     const preview = build(service, row);
     if (!preview) return '';
-    return `<section class="care-list-cost" aria-label="월 예상 본인부담 ${preview.amount}. ${preview.conditions}. ${preview.note}"><div class="care-list-cost-copy"><span>월 예상 본인부담</span><small>${preview.conditions}</small></div><strong>약 <b>${preview.amount}</b></strong><p>${preview.note}</p></section>`;
+    return `<section class="care-list-cost" aria-label="${preview.title}. 급여 본인부담 약 ${preview.amount}. ${preview.conditions}. ${preview.note}"><div class="care-list-cost-copy"><span>${preview.title}</span><small>${preview.conditions}</small></div><strong><small>급여</small> 약 <b>${preview.amount}</b></strong><p><b>급여 본인부담 ${preview.exactAmount}</b><span>${preview.note}</span></p></section>`;
   }
   root.CareCostPreview = Object.freeze({ build, render });
 })(typeof window !== 'undefined' ? window : globalThis);

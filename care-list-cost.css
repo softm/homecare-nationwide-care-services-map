@@ -30,6 +30,12 @@
   font-weight: 700;
   white-space: nowrap;
 }
+.care-list-cost > strong small {
+  margin-right: 2px;
+  color: #536c66;
+  font-size: 10px;
+  font-weight: 800;
+}
 .care-list-cost > strong b {
   font-size: 18px;
   letter-spacing: -.035em;
@@ -41,8 +47,17 @@
   font-size: 10px !important;
   line-height: 1.35 !important;
 }
+.care-list-cost > p b {
+  margin-right: 6px;
+  color: #31564e;
+  font-weight: 800;
+}
+.care-list-cost > p span::before { content: "· "; }
 @media (max-width: 640px) {
   .care-list-cost { padding: 8px 9px; }
   .care-list-cost > strong b { font-size: 16px; }
+  .care-list-cost > p b,
+  .care-list-cost > p span { display: block; }
+  .care-list-cost > p span::before { content: ""; }
 }
 /** SOFTM-LIST-COST END */

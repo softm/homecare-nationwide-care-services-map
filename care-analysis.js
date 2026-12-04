@@ -412,7 +412,7 @@ function candidateFacts(row, type, distance) {
 function candidateCost(row, type) {
     const cost = CareCostPreview.build(type, row);
     if (!cost) return '<section class="analysis-candidate-cost is-unavailable" aria-label="비용 안내"><div><strong>이용 비용</strong><p>이용 내용·기간에 따라 달라요. 기관 상담에서 확인해 주세요.</p></div><b>기관 확인 필요</b></section>';
-    return `<section class="analysis-candidate-cost" aria-label="월 예상 본인부담"><div><strong>월 예상 본인부담 <span>공통 조건 예시</span></strong><p>${esc(cost.conditions)}</p></div><b>약 <span>${esc(cost.amount)}</span></b><p class="analysis-cost-note">${esc(cost.year)}년 수가 · ${esc(cost.note)} · 기관별 견적이 아닙니다.</p></section>`;
+    return `<section class="analysis-candidate-cost" aria-label="월 이용비용 예시"><div><strong>월 이용비용 <span>공통 조건 예시</span></strong><p>${esc(cost.conditions)}</p></div><b>급여 약 <span>${esc(cost.amount)}</span></b><p class="analysis-cost-note">급여 본인부담 ${esc(cost.exactAmount)} · ${esc(cost.year)}년 수가 · ${esc(cost.note)} · 기관별 견적이 아닙니다.</p></section>`;
 }
 function renderCards({ append = false } = {}) {
     const { report, chosen, input, summaries } = current;
