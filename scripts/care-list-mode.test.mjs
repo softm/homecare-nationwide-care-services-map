@@ -14,11 +14,18 @@ test('목록·지도 전환은 오른쪽 로그인 버튼의 전용 공간을 �
     assert.match(styles, /@media \(min-width:1001px\)[\s\S]*?\.care-mode-toggle \{ right:66px; \}/);
     assert.match(styles, /data-care-mode="list"\] \.care-mode-toggle \{ top:2px; right:60px;/);
     const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    assert.match(index, /care-list-mode\.css\?v=20261128-workspace-tabs-remove1/);
+    assert.match(index, /care-list-mode\.css\?v=20261204-inactive-visible1/);
     assert.match(index, /stitch-desktop\.css\?v=20261128-result-card-density1/); // SOFTM-RESULT-CARD-DENSITY 날짜:20261128 : PC 분할 목록 카드 최적화 자산 버전을 고정
     assert.match(index, /care-service\.css\?v=20261127-list-mode-top1/);
     assert.match(serviceStyles, /hc-integrated\[data-care-mode=list\] \.care-mode-toggle\{top:2px!important;right:60px!important;bottom:auto!important/);
 });
+
+/** SOFTM-MODE-INACTIVE-VISIBLE START 날짜:20261204 : 미선택 탭도 선택 가능한 버튼으로 보이는지 검증 */
+test('미선택 목록·지도 버튼은 투명하게 사라지지 않고 배경과 테두리를 유지한다', () => {
+    assert.match(styles, /\[data-care-mode-choice\]:not\(\[aria-pressed="true"\]\) \{[\s\S]*?border-color:#bfd8d0;[\s\S]*?background:#edf6f3;[\s\S]*?color:#245c52;/);
+    assert.match(styles, /\[data-care-mode-choice\]\[aria-pressed="true"\] \{[\s\S]*?border-color:#004541;[\s\S]*?background:#004541;[\s\S]*?color:#fff;/);
+});
+/** SOFTM-MODE-INACTIVE-VISIBLE END */
 
 /** SOFTM-DESKTOP-WORKSPACE-TABS-REMOVE START 날짜:20261128 : PC 중복 작업 탭 제거와 모바일 하단 전환 유지 검증 */
 test('PC는 중복 작업 탭을 숨기고 검색 영역을 상단 주 메뉴 바로 아래에 배치한다', () => {
