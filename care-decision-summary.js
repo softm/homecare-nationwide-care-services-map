@@ -149,7 +149,7 @@
     }
     /** SOFTM-LIST-SCORE END */
     /** SOFTM-DETAIL-EVALUATION START 날짜:20261129 : 상세에서는 공단 등급과 실제 평가총점을 먼저 읽고 정원·인력을 이어서 확인 */
-    function render(c, type, { showNote = true, showEvaluation = false, showListScore = false } = {}) {
+    function render(c, type, { showNote = true, showEvaluation = false, showListScore = false, vacancy = null } = {}) {
         const { cells, note } = summary(c, type);
         let evaluation = '';
         if (showEvaluation && type !== 'nursing-hospital') {
@@ -167,7 +167,9 @@
         const html = cells.map(({ label, value, detail }) => {
             const score = showListScore && label === '공단 평가'
                 ? `<span class="care-list-evaluation-score"> · ${evaluationScore(c) ?? '총점 미공개'}</span>` : '';
-            return `<div class="care-decision-cell"><dt>${escape(label)}</dt><dd>${escape(value)}${score}</dd>${detail ? `<span class="care-decision-context">${escape(detail)}</span>` : ''}</div>`;
+            const vacancyValue = label === '등록 정원' && Number.isFinite(Number(vacancy)) && Number(vacancy) > 0 ? Math.trunc(Number(vacancy)) : null;
+            const vacancyHtml = vacancyValue === null ? '' : `<span class="care-decision-vacancy" title="공단 공개 정원·현원 기준이며 실제 이용 가능 여부는 기관 확인이 필요합니다." aria-label="공단 공개자료 기준 예상 빈자리 ${vacancyValue.toLocaleString()}명. 실제 이용 가능 여부는 기관 확인 필요"><span>예상 빈자리</span><b>${vacancyValue.toLocaleString()}명</b></span>`;
+            return `<div class="care-decision-cell"><dt>${escape(label)}</dt><dd${vacancyHtml?' class="care-decision-capacity"':''}>${escape(value)}${score}${vacancyHtml}</dd>${detail ? `<span class="care-decision-context">${escape(detail)}</span>` : ''}</div>`;
         }).join('');
         /** SOFTM-LIST-SCORE END */
         const facts = cells.length ? `<dl class="care-decision-grid" style="--care-decision-columns:${cells.length}">${html}</dl>` : '';

@@ -5,7 +5,7 @@ import { resolveCoordinates } from './care-analysis-data.js?v=20260911-1';
 import { readOrigin, createOriginBinding } from './care-analysis-origin.js?v=20260911-binding1'; // SOFTM-ANALYSIS-ORIGIN 날짜:20260911 : 지도 위치와 현재 위치를 같은 취소 가능한 기본값으로 연결
 import { escapeHtml as esc, readJson, mapUrl, thumbnail, openComparison } from './care-photos-common.js?v=20260910-1';
 /** SOFTM-CANDIDATE-FACTS START 날짜:20261121 : 지도 목록과 맞춤 후보의 지표·비용 계산을 공유해 같은 기관의 값이 달라지지 않도록 연결 */
-import './care-decision-summary.js?v=20261121-candidates1';
+import './care-decision-summary.js?v=20261205-vacancy-capacity1'; // SOFTM-VACANCY-CAPACITY 날짜:20261205 : 공통 판단 요약 최신 자산을 후보 분석에도 사용
 import './care-cost-rates.js?v=20261121-personal-cost1';
 import './care-cost-engine.js?v=20260904-1';
 import './care-cost-preview.js?v=20261118-1';

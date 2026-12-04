@@ -112,7 +112,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="result-sort.css?v=20260910-1"> <!-- SOFTM-SORT-ORIGIN 날짜:20260910 : 거리 기준 위치의 적용 여부와 차이를 이전 캐시 없이 표시 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="voice-search.css?v=20260911-clear1"> <!-- SOFTM-SEARCH-CLEAR 날짜:20260911 : 검색어 지우기 버튼을 이전 캐시 없이 적용 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-match.css?v=20260911-match-clear1"> <!-- SOFTM-CARE-MATCH 날짜:20260910 : 질문과 기관별 선택 근거의 공용 화면을 연결 --> <!-- SOFTM-MATCH-PANEL-ACTION 날짜:20260911 : 조건 패널의 축약 배치와 명확한 설정 버튼을 이전 캐시 없이 적용 --> <!-- SOFTM-MATCH-CLEAR 날짜:20260911 : 맞춤 조건 지우기 화면을 이전 캐시 없이 적용 -->
-<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="map-experience.css?v=20261205-vacancy-badge1"> <!-- SOFTM-VACANCY-BADGE 날짜:20261205 : 지도·목록의 예상 빈자리를 내용 크기 배지로 축소 -->
+<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="map-experience.css?v=20261205-vacancy-capacity1"> <!-- SOFTM-VACANCY-CAPACITY 날짜:20261205 : 독립 빈자리 배지를 제거하고 등록 정원 지표에 통합 -->
 <!-- SOFTM-MOBILE-PULL-REFRESH START 날짜:20260910 : 내부 목록 스크롤에서도 당겨서 최신 화면을 다시 불러오도록 공용 화면을 연결 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="mobile-pull-refresh.css?v=20260910-1">
 <!-- SOFTM-MOBILE-PULL-REFRESH END -->
@@ -133,12 +133,12 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <!-- SOFTM-LIST-ACTIONS 날짜:20260913 : 목록 동작의 균일한 크기와 선택 상태를 이전 캐시 없이 적용 -->
 <!-- SOFTM-INSTITUTION-SHARE 날짜:20260914 : 기관 공유와 지도 공유의 구분을 캐시 없이 적용 -->
 <!-- SOFTM-POPUP-CONTEXT START 날짜:20260924 : 유형별 판단 요약과 팝업 방향에 맞는 마커 위치를 두 지도에 공용 적용 -->
-<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-decision-summary.css?v=20261204-feature-badges1"> <!-- SOFTM-DETAIL-SPECIALTIES 날짜:20261204 : 제공 서비스 등록은 작은 배지로 표시 -->
+<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-decision-summary.css?v=20261205-vacancy-capacity1"> <!-- SOFTM-VACANCY-CAPACITY 날짜:20261205 : 예상 빈자리를 등록 정원 지표 안의 보조 수치로 표시 -->
 <!-- SOFTM-INSTITUTION-CONTENT START 날짜:20261118 : 기관 직접 제공 운영정보·사진을 공단 자료와 구분해 상세에 표시 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="institution-content.css?v=20261118-1">
 <!-- SOFTM-INSTITUTION-CONTENT END -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-comparison-workspace.css?v=20261121-personal-cost1"><script src="care-compare-evidence.js?v=20261118-policy1"></script><script src="care-comparison-workspace.js?v=20261205-capacity-note1"></script><!-- SOFTM-INDEPENDENT-DETAIL 날짜:20261122 : 비교표 상세 행동의 독립 화면 연결을 캐시 갱신 -->
-<script src="care-decision-summary.js?v=20261204-feature-badges1"></script> <!-- SOFTM-DETAIL-SPECIALTIES 날짜:20261204 : 제공 서비스 펼침을 확인 배지로 축소 -->
+<script src="care-decision-summary.js?v=20261205-vacancy-capacity1"></script> <!-- SOFTM-VACANCY-CAPACITY 날짜:20261205 : 목록 판단 요약에 공개 예상 빈자리 값 연결 -->
 <script src="care-popup-geometry.js?v=20260924-1"></script>
 <!-- SOFTM-POPUP-CONTEXT END -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-detail-layout.css?v=20261204-name-full-link1"><script src="care-detail-layout.js?v=20261204-swipe-continuous1"></script><!-- SOFTM-DETAIL-NAME-FULL-LINK 날짜:20261204 : 전체 상세 보기 버튼을 기관명 오른쪽에 배치한 구성을 캐시 없이 적용 -->
@@ -781,14 +781,13 @@ function careListEvidenceHtml(c){
  const source=CONFIG.source==='hira'?'심평원 의료기관 개설현황':'공단 장기요양 공개자료';
  const sourceDate=CONFIG.sourceDate?String(CONFIG.sourceDate).replaceAll('-','.'):'미확인';
  const verification=TYPE==='nursing-hospital'?'입원 가능 여부와 실제 비용은 병원에 확인':TYPE==='welfare-equipment'?'대여·구입 가능 품목과 재고는 기관에 확인':['facility','daycare','short-stay','dementia'].includes(TYPE)?'등록 정원은 빈자리 수가 아닙니다 · 현재 이용 가능 여부는 기관에 확인':'실제 서비스 가능 여부와 현재 근무인원은 기관에 확인';
- return `<div class="care-list-evidence care-list-evidence-${esc(CONFIG.source)}">${CareDecisionSummary.render(c,TYPE,{showListScore:CareListMode.isList()})}<div class="care-list-evidence-meta"><span class="care-list-service">${esc(c.tn||CONFIG.label)}</span><span class="care-list-source"><b>공개 근거</b> ${esc(source)} · 기준 ${esc(sourceDate)}</span></div><p class="care-list-verification"><b>기관 확인 필요</b> ${esc(verification)}</p></div>`; // SOFTM-LIST-SCORE 날짜:20261129 : 독립 목록형의 공단 평가 셀에만 총점을 함께 제공
+ return `<div class="care-list-evidence care-list-evidence-${esc(CONFIG.source)}">${CareDecisionSummary.render(c,TYPE,{showListScore:CareListMode.isList(),vacancy:careListVacancyValue(c)})}<div class="care-list-evidence-meta"><span class="care-list-service">${esc(c.tn||CONFIG.label)}</span><span class="care-list-source"><b>공개 근거</b> ${esc(source)} · 기준 ${esc(sourceDate)}</span></div><p class="care-list-verification"><b>기관 확인 필요</b> ${esc(verification)}</p></div>`; // SOFTM-VACANCY-CAPACITY 날짜:20261205 : 목록·지도에서 예상 빈자리를 등록 정원 지표에 함께 제공
 }
-function careListVacancyHtml(row){
- if(CONFIG.source!=='nhis'||!VACANCY_TYPES.has(TYPE))return '';
+function careListVacancyValue(row){
+ if(CONFIG.source!=='nhis'||!VACANCY_TYPES.has(TYPE))return null;
  const value=Number(vacancyIndex?.vacant?.[vacancyKey(row)]);
- if(!Number.isFinite(value)||value<=0)return '';
- return `<div class="care-result-vacancy" title="공단 공개 정원·현원 기준이며 실제 이용 가능 여부는 기관 확인이 필요합니다." aria-label="공단 공개자료 기준 예상 빈자리 ${value.toLocaleString()}명. 실제 이용 가능 여부는 기관 확인 필요"><span>예상 빈자리</span><strong>${value.toLocaleString()}명</strong></div>`;
-} // SOFTM-VACANCY-BADGE 날짜:20261205 : 확인된 양수 계산값만 지도·목록의 내용 크기 배지로 공통 표시
+ return Number.isFinite(value)&&value>0?value:null;
+} // SOFTM-VACANCY-CAPACITY 날짜:20261205 : 확인된 양수만 등록 정원 지표에 전달하고 0·누락은 표시하지 않음
 function careListDetailLabel(){if(CareListMode.isList())return '전체 상세';return ['facility','daycare','home-care'].includes(TYPE)?'상세·비용':'상세정보'}
 /** SOFTM-COMPETITIVE-EVIDENCE END */
 async function renderList(query=null,visibleLimit=PAGE_LIMIT){
@@ -808,7 +807,6 @@ async function renderList(query=null,visibleLimit=PAGE_LIMIT){
   <p class="care-result-evaluation"><b class="row-score">${CareListMode.isList()&&CONFIG.source==='hira'?'심평원 의료기관':esc(gradeText(c))+' · '+(globalThis.CareDecisionSummary?.evaluationScore?.(c) ?? '총점 미공개')}</b></p>
   <p class="stitch-card-address">${esc(c.a||'주소 확인 필요')}${!CareListMode.isList()&&Number.isFinite(c._distance)?` · ${c._distance.toFixed(1)}km`:''}</p>
   <div class="care-result-summary"><span>${c.z&&(!CareListMode.isList()||!['nursing-hospital','welfare-equipment'].includes(TYPE))?`정원 <b>${c.z}명</b> · `:''}${esc(c.tn||CONFIG.label)}</span><span>${CONFIG.source==='nhis'?`공단 평가: ${c.ey?`${esc(c.ey)}년 · ${esc(gradeText(c))}`:'평가연도 미확인'}`:'심평원 의료기관 개설현황'}</span></div>
-  ${careListVacancyHtml(c)}
   ${globalThis.CareCostPreview?.render(TYPE,c)||''}<!-- SOFTM-LIST-COST 날짜:20261118 : 기관 품질 정보와 섞지 않고 공식 수가 예상비용을 별도 행으로 표시 -->
   ${careListEvidenceHtml(c)}
   ${TYPE==='daycare'?`<div data-service-facts-id="${esc(c.i)}" data-service-facts-compact="true"></div>`:''}
