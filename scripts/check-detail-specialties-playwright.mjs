@@ -7,9 +7,30 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
  const evidence = sheet.locator('.detail-view:visible .care-detail-evidence');
  const contact = sheet.locator('.detail-view:visible .care-detail-contact');
  await contact.waitFor({state:'visible'});
+ /** SOFTM-DETAIL-TITLE-ACTIONS START 날짜:20261204 : 기관명과 담기·보기 버튼이 한 행 안에서 넘치지 않는지 검증 */
+ const titleRow = sheet.locator('.care-detail-title-row');
+ const titleMetrics = await titleRow.evaluate(element => {
+  const title = element.querySelector('#detailName');
+  const actions = element.querySelector('#detailBasketAction');
+  const titleBox = title.getBoundingClientRect();
+  const actionBox = actions.getBoundingClientRect();
+  return {
+   fits: element.scrollWidth <= element.clientWidth + 1,
+   sameLine: Math.abs((titleBox.top + titleBox.height / 2) - (actionBox.top + actionBox.height / 2)) < 3,
+   actionsAfterTitle: actionBox.left >= titleBox.left + titleBox.width - 1,
+   titleWhiteSpace: getComputedStyle(title).whiteSpace,
+   actionButtons: actions.querySelectorAll('button').length
+  };
+ });
+ assert.equal(titleMetrics.actionButtons, 2, '제목 행에 담기와 담은 기관 보기 버튼 표시');
+ assert.equal(titleMetrics.sameLine, true, '기관명과 두 버튼을 같은 줄에 정렬');
+ assert.equal(titleMetrics.actionsAfterTitle, true, '두 버튼을 기관명 오른쪽에 배치');
+ assert.equal(titleMetrics.fits, true, '좁은 화면에서도 제목 행이 가로로 넘치지 않음');
+ assert.equal(titleMetrics.titleWhiteSpace, 'nowrap', '긴 기관명은 버튼을 밀지 않고 한 줄 말줄임');
+ /** SOFTM-DETAIL-TITLE-ACTIONS END */
  /** SOFTM-MOBILE-DETAIL-READING START 날짜:20261129 : 기관 변경 후 고정 제목과 실제 표시 데이터가 같고 닫기와 수치가 작은 화면에서 읽히는지 확인 */
  if (width <= 1000) {
-  assert.equal(await sheet.locator('.care-detail-toolbar #detailName').count(), 1, '제목 원본을 고정 헤더에서 사용');
+  assert.equal(await sheet.locator('.care-detail-title-row #detailName').count(), 1, '제목 원본을 행동과 같은 헤더 행에서 사용');
   assert.equal(await sheet.locator('[id=detailName]').count(), 1);
   const close = await sheet.locator('#detailClose').boundingBox();
   assert.ok(close && close.width >= 44 && close.height >= 44);

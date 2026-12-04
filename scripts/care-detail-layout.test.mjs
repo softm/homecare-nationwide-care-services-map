@@ -152,8 +152,8 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(partial, /준비 중/);
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261202-detail-page-entry1/);
- assert.match(mapHtml,/care-detail-layout\.js\?v=20261129-mobile-popup1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-title-actions1/);
+ assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-title-actions1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
 /** SOFTM-CONTACT-INFO END */
@@ -176,6 +176,11 @@ test('지도 팝업은 전체 상세 페이지의 정보형과 사진형 주소�
 test('상세 상단은 담기 행동 다음에 핵심 정보와 필요한 확인 내용을 렌더링한다',()=>{
  const action=mapHtml.indexOf('id="detailBasketAction"'),decision=mapHtml.indexOf('id="detailDecision"'),body=mapHtml.indexOf('id="detailBody"');
  assert.ok(action>=0&&action<decision&&decision<body);
+ assert.match(mapHtml,/care-detail-title-row"><h3 id="detailName"><\/h3><div class="care-popup-basket-action" id="detailBasketAction"><\/div><\/div>/);
+ assert.match(detailLayoutCss,/\.care-detail-title-row \{[\s\S]*?display: flex;[\s\S]*?align-items: center;/);
+ assert.match(detailLayoutCss,/\.care-detail-title-row #detailName \{[\s\S]*?text-overflow: ellipsis;[\s\S]*?white-space: nowrap;/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-title-actions1/);
+ assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-title-actions1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
  // SOFTM-SERVICE-ROW 날짜:20261129 : 지도 상세의 새 요약·스타일을 함께 요청하는지 확인
