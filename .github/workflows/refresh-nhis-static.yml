@@ -17,7 +17,7 @@ on:
         required: true
         default: incremental
         type: choice
-        options: [incremental, institution, rotation, full, retry]
+        options: [incremental, institution, rotation, full, retry, photos-full]
       scope:
         description: 수집 범위
         required: true
@@ -56,7 +56,7 @@ jobs:
     timeout-minutes: 350
     env:
       DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
-      NHIS_MAX_PHOTOS_PER_INSTITUTION: "10"
+      NHIS_MAX_PHOTOS_PER_INSTITUTION: "all" # SOFTM-NHIS-ALL-PHOTOS 날짜:20261205 : 공단 사진 마지막 페이지까지 수집
       NHIS_PHOTO_MODE: remote
     steps:
       - uses: actions/checkout@v4
@@ -95,17 +95,21 @@ jobs:
               run, mode, scope, max_calls = now.day == 1, "incremental", "catalog,evaluations", 300
           shard_count = int(os.environ.get("INPUT_SHARD_COUNT") or 14)
           if mode == "full": shard_count = max(14, shard_count)
+          if mode == "photos-full": scope, max_calls = "photos", 0
           shard = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).timetuple().tm_yday % shard_count
           output = Path(os.environ["GITHUB_OUTPUT"])
           output.write_text(f"run={str(run).lower()}\nmode={mode}\nscope={scope}\nshard={shard}\nshard_count={shard_count}\nmax_calls={max_calls}\nforce={str(os.environ.get('INPUT_FORCE','').lower() == 'true').lower()}\ninstitution={os.environ.get('INPUT_INSTITUTION','')}\nservice_type={os.environ.get('INPUT_TYPE','')}\n")
           PY
       - name: 키와 정적 스키마 사전 검사
         if: steps.plan.outputs.run == 'true'
+        env:
+          MODE: ${{ steps.plan.outputs.mode }}
         run: |
-          test -n "$DATA_GO_KR_SERVICE_KEY"
+          if [ "$MODE" != photos-full ]; then test -n "$DATA_GO_KR_SERVICE_KEY"; fi
           python -m py_compile scripts/sync_nhis_static.py scripts/validate_nhis_static.py
+          python scripts/photo_titles.test.py
       - name: 증분·기관·순환·재시도 수집
-        if: steps.plan.outputs.run == 'true' && steps.plan.outputs.mode != 'full'
+        if: steps.plan.outputs.run == 'true' && steps.plan.outputs.mode != 'full' && steps.plan.outputs.mode != 'photos-full'
         env:
           MODE: ${{ steps.plan.outputs.mode }}
           SCOPE: ${{ steps.plan.outputs.scope }}
@@ -139,6 +143,13 @@ jobs:
             if [ "$FORCE" = true ]; then args+=(--force); fi
             python scripts/sync_nhis_static.py "${args[@]}"
           done
+      - name: 과거 10장 상한 기관의 전체 사진 이관
+        if: steps.plan.outputs.run == 'true' && steps.plan.outputs.mode == 'photos-full'
+        run: |
+          collection_status=0
+          python -u scripts/collect_missing_nhis_photos.py --workers 3 --max-photos 0 --refresh-capped || collection_status=$?
+          if [ "$collection_status" -ne 0 ] && [ "$collection_status" -ne 2 ]; then exit "$collection_status"; fi
+          # SOFTM-NHIS-ALL-PHOTOS 날짜:20261205 : 제한 응답이면 완료분을 검증·커밋하고 다음 실행에서 남은 기관을 재개
       # SOFTM-DATA-UNIFIED START 날짜:20260904 : 공단 수집 직후 검색 자료와 안내 수치를 함께 갱신해 지도에 새 데이터 반영
       - name: 수집 JSON에서 지도 검색 자료 생성
         if: steps.plan.outputs.run == 'true'
