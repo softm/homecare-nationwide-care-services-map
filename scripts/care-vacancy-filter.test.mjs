@@ -32,3 +32,14 @@ test('vacancy index is loaded lazily and preserved in filter URLs', () => {
   assert.match(html, /url\.searchParams\.set\('vacancy','1'\)/);
   assert.match(html, /params\.get\('vacancy'\)==='1'/);
 });
+
+test('map and list cards show only confirmed positive vacancy values', () => {
+  assert.match(html, /function careListVacancyHtml\(row\)/);
+  assert.match(html, /Number\(vacancyIndex\?\.vacant\?\.\[vacancyKey\(row\)\]\)/);
+  assert.match(html, /!Number\.isFinite\(value\)\|\|value<=0/);
+  assert.match(html, /\$\{careListVacancyHtml\(c\)\}/);
+  assert.match(html, /공개 정원·현원 기준 · 기관 확인/);
+  assert.match(html, /await prepareVacancyCards\(\)/);
+  assert.match(mapExperience, /\.care-result-vacancy/);
+  assert.match(mapExperience, /font-size:19px/);
+});
