@@ -422,7 +422,7 @@
  .care-map-page[data-care-workspace="search"] .list-head { padding:8px 12px; flex-wrap:nowrap; }
  .care-map-page[data-care-workspace="search"] .list-head h2 { font-size:16px; margin:0; }
  .care-map-page[data-care-workspace="search"] #sort { min-height:36px; height:36px; font-size:13px; width:145px; }
- .care-map-page[data-care-workspace="search"] .results > .select-tools,.care-map-page[data-care-workspace="search"] .results > .route-note { display:none; }
+ .care-map-page[data-care-workspace="search"] .results > .route-note { display:none; } /* SOFTM-VACANCY-FILTER 날짜:20261205 : 모바일 분할 목록에서도 빈자리 검색 스위치 유지 */
  .care-map-page[data-care-workspace="search"] #list { flex:1; height:auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; scroll-snap-type:y proximity; }
  .care-map-page[data-care-workspace="search"] .row { position:relative; padding:14px 12px; border-radius:0; scroll-snap-align:start; }
  .care-map-page[data-care-workspace="search"] .row.care-scroll-active { background:#edf5ff; box-shadow:inset 4px 0 #175cb5; }

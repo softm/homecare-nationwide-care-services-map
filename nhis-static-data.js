@@ -41,6 +41,7 @@
   baseUrl:BASE.href,
   detail(id,serviceCode=''){const key=institutionId(id);return collected('detail',key,'공단 상세정보').then(()=>fetchGzipJson(`details/${key.slice(0,2)}/${key}.json.gz`,'공단 상세정보')).then(document=>({document,detail:serviceDetail(document,serviceCode)}))}, // SOFTM-NHIS-GZIP 날짜:20260903 : 상세 팝업이 기관별 압축 파일만 요청하도록 경로 전환
   evaluations(id){const key=institutionId(id);return fetchGzipJson(`evaluation-history/${key.slice(0,2)}.json.gz`,'공단 평가이력').then(document=>document?.institutions?.[key]||[])}, // SOFTM-EVALUATION-HISTORY 날짜:20261205 : 전체 평가 파일 대신 선택 기관이 속한 압축 묶음에서 연도별 평가를 제공
+  vacancies(){return fetchGzipJson('vacancy-index.json.gz','공단 빈자리 검색자료')}, // SOFTM-VACANCY-FILTER 날짜:20261205 : 정원·남녀 현원이 모두 확인된 서비스의 계산상 빈자리만 검색조건으로 제공
   photos(id){const key=institutionId(id);return fetchJson(`photos/${key.slice(0,2)}/${key}.json`,'공단 등록사진')}, // SOFTM-PHOTO-COLLECTED 날짜:20260904 : 전체 수집된 사진은 기관별 JSON을 바로 읽어 이전 수집목록 캐시가 표시를 막지 않도록 처리
   manifest(){return fetchJson('manifest.json','공단 데이터 수집 현황')},
   clear(){memory.clear();tasks.clear()}
