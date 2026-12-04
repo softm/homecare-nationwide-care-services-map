@@ -141,20 +141,49 @@ body.care-map-page .care-detail-scroll .popup-static-tabs { margin:0 0 14px; }
 body.care-map-page .care-detail-scroll :is(.popup-basic-panel,.popup-static-panel) { padding:0 14px 16px; }
 body.care-map-page .care-detail-scroll .detail-view { padding:14px; }
 body.care-map-page .care-detail-scroll :is(.detail-main-tabs,.popup-static-tabs) { position:sticky; top:0; z-index:10; background:#fff; }
-/** SOFTM-DETAIL-PAGE-ENTRY START 날짜:20261202 : 지도 팝업의 빠른 확인에서 사진형·정보형 전체 상세 페이지로 명확히 이동 */
-body.care-map-page .care-detail-page-entry{display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;align-items:stretch}
-body.care-map-page .care-detail-page-entry:empty{display:block;min-height:82px;background:linear-gradient(90deg,#edf3f0 30%,#f6f9f7 50%,#edf3f0 70%);background-size:200% 100%;border-radius:12px}
-.care-detail-page-photo{position:relative;display:block;min-height:92px;overflow:hidden;border-radius:12px;background:#e8efec;color:#fff;text-decoration:none}
-.care-detail-page-photo img{display:block;width:100%;height:100%;min-height:92px;object-fit:cover}
-.care-detail-page-photo span{position:absolute;right:7px;bottom:7px;padding:3px 7px;border-radius:999px;background:#142820d9;color:#fff;font-size:11px;font-weight:750}
-.care-detail-page-copy{min-width:0;align-self:center}
-.care-detail-page-copy>strong{display:block;color:#24493d;font-size:14px;line-height:1.45}
-.care-detail-page-copy>p{margin:4px 0 10px;color:#64776f;font-size:12px;line-height:1.45}
-.care-detail-page-actions{display:flex;gap:7px;flex-wrap:wrap}
-body.care-map-page .care-detail-page-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:7px 11px;border:1px solid #4c8b76;border-radius:9px;background:#fff;color:#245c4e;font-size:12px;font-weight:750;text-decoration:none}
+/** SOFTM-DETAIL-TOP-SUMMARY START 날짜:20261204 : 전체 상세 진입을 상단 왼쪽에 두고 등급·점수와 하나의 판단 카드로 구성 */
+body.care-map-page #detailSheet .care-detail-top-summary{
+    display:grid;
+    grid-template-columns:116px minmax(0,1fr);
+    gap:12px;
+    min-width:0;
+    margin:8px 0 10px;
+    padding:12px;
+    border:1px solid #d9e7df;
+    border-radius:12px;
+    background:#f5f9f7;
+}
+body.care-map-page #detailSheet .care-detail-page-entry{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    min-width:0;
+    padding-right:12px;
+    border-right:1px solid #d9e7df;
+}
+body.care-map-page #detailSheet .care-detail-page-entry:empty{min-height:112px;border-radius:9px;background:linear-gradient(90deg,#e8f0ec 30%,#f6f9f7 50%,#e8f0ec 70%);background-size:200% 100%}
+.care-detail-page-photo{position:relative;display:block;height:92px;min-height:92px;overflow:hidden;border-radius:9px;background:#e8efec;color:#fff;text-decoration:none}
+.care-detail-page-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.care-detail-page-photo span{position:absolute;right:6px;bottom:6px;padding:3px 7px;border-radius:999px;background:#142820d9;color:#fff;font-size:11px;font-weight:750}
+.care-detail-page-copy{display:flex;flex:1;flex-direction:column;min-width:0}
+.care-detail-page-copy>strong{display:block;color:#24493d;font-size:12px;line-height:1.45;word-break:keep-all}
+.care-detail-page-copy>p{display:none}
+.care-detail-page-actions{display:grid;gap:6px;margin-top:auto;padding-top:4px}
+body.care-map-page .care-detail-page-actions a{display:flex;align-items:center;justify-content:center;min-height:36px;padding:6px 7px;border:1px solid #4c8b76;border-radius:8px;background:#fff;color:#245c4e;font-size:12px;font-weight:750;line-height:1.35;text-align:center;text-decoration:none;word-break:keep-all}
 body.care-map-page .care-detail-page-actions a:first-child{background:#245c4e;color:#fff}
-@media(max-width:420px){body.care-map-page .care-detail-page-entry{grid-template-columns:92px minmax(0,1fr);gap:10px}.care-detail-page-copy>p{display:none}.care-detail-page-actions{margin-top:7px}.care-detail-page-actions a{flex:1;padding-inline:7px}}
-/** SOFTM-DETAIL-PAGE-ENTRY END */
+body.care-map-page #detailSheet .care-detail-top-summary .care-detail-page-actions a:not(:first-child){display:none}
+body.care-map-page #detailSheet .care-detail-top-summary #detailDecision{min-width:0;container:care-summary-reading / inline-size}
+body.care-map-page #detailSheet .care-detail-top-summary #detailDecision .care-decision-summary{margin:0}
+body.care-map-page #detailSheet .care-detail-top-summary #detailDecision .care-decision-evaluation{padding:0;border:0;border-radius:0;background:transparent}
+@media(max-width:420px){
+    body.care-map-page #detailSheet .care-detail-top-summary{grid-template-columns:minmax(0,1fr);gap:10px;padding:10px}
+    body.care-map-page #detailSheet .care-detail-page-entry{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;padding:0 0 10px;border-right:0;border-bottom:1px solid #d9e7df}
+    body.care-map-page #detailSheet .care-detail-page-entry:not(:has(.care-detail-page-photo)){grid-template-columns:minmax(0,1fr)}
+    body.care-map-page #detailSheet .care-detail-page-photo{height:76px;min-height:76px}
+    body.care-map-page #detailSheet .care-detail-page-copy>strong{font-size:12px}
+    body.care-map-page #detailSheet .care-detail-page-actions{padding-top:5px}
+}
+/** SOFTM-DETAIL-TOP-SUMMARY END */
 body.care-map-page .mobile-popup-content:has(.care-detail-scroll) { display:flex; flex:1; min-height:0; overflow:hidden; }
 body.care-map-page .mobile-popup-content .popup:has(.care-detail-scroll) { display:flex; flex-direction:column; flex:1; height:100%; min-height:0; max-height:100%; width:100%; border:0; }
 body.care-map-page .mobile-popup-handle { display:none; }
