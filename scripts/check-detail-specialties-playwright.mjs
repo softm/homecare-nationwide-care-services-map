@@ -7,6 +7,26 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
  const evidence = sheet.locator('.detail-view:visible .care-detail-evidence');
  const contact = sheet.locator('.detail-view:visible .care-detail-contact');
  await contact.waitFor({state:'visible'});
+ /** SOFTM-DETAIL-TOP-SUMMARY START 날짜:20261204 : 전체 상세 진입이 상단 왼쪽에서 등급·점수와 같은 카드에 놓이는지 검증 */
+ const topSummary = sheet.locator('.care-detail-top-summary');
+ const topMetrics = await topSummary.evaluate(element => {
+  const entry = element.querySelector('[data-detail-page-entry]');
+  const decision = element.querySelector('#detailDecision');
+  const entryBox = entry.getBoundingClientRect();
+  const decisionBox = decision.getBoundingClientRect();
+  return {
+   fits: element.scrollWidth <= element.clientWidth + 1,
+   entryFirst: entry.compareDocumentPosition(decision) & Node.DOCUMENT_POSITION_FOLLOWING,
+   entryAtLeftOrTop: entryBox.left < decisionBox.left || entryBox.top < decisionBox.top,
+   sharedBackground: getComputedStyle(element).backgroundColor,
+   detailLinks: entry.querySelectorAll('.care-detail-page-actions a').length
+  };
+ });
+ assert.ok(topMetrics.entryFirst, '전체 상세 진입을 등급·점수보다 먼저 배치');
+ assert.equal(topMetrics.entryAtLeftOrTop, true, '전체 상세 진입은 넓은 화면에서 왼쪽, 좁은 화면에서 위쪽에 배치');
+ assert.equal(topMetrics.fits, true, '상단 통합 카드가 가로로 넘치지 않음');
+ assert.ok(topMetrics.detailLinks >= 1, '전체 상세 보기 링크 유지');
+ /** SOFTM-DETAIL-TOP-SUMMARY END */
  /** SOFTM-DETAIL-TITLE-ACTIONS START 날짜:20261204 : 기관명과 담기·보기 버튼이 한 행 안에서 넘치지 않는지 검증 */
  const titleRow = sheet.locator('.care-detail-title-row');
  const titleMetrics = await titleRow.evaluate(element => {
