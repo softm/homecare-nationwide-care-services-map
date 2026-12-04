@@ -46,7 +46,7 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.match(html,/nhis-static-data\.js\?v=20261205-evaluation-history1/);
  assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
  assert.match(html,/care-pages\.mjs\?v=20261205-detail-entry1/);
- assert.match(html,/care-service\.css\?v=20261205-detail-map1/); // SOFTM-FACILITY-DETAIL-MAP 날짜:20261205 : 네이버 지도 스타일 캐시 버전을 검증
+ assert.match(html,/care-service\.css\?v=20261205-detail-map-marker1/); // SOFTM-DETAIL-MAP-MARKER 날짜:20261205 : 검색 지도 기준 마커 스타일 캐시 버전을 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
 });
@@ -68,7 +68,7 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.match(comparison,/const omittedMetrics = new Set/);
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
- assert.match(html,/care-service\.css\?v=20261205-detail-map1/);
+ assert.match(html,/care-service\.css\?v=20261205-detail-map-marker1/);
  assert.match(html,/care-pages\.mjs\?v=20261205-detail-entry1/);
  assert.match(source,/data-facility-common-evaluation/);
  assert.match(source,/data-facility-evaluation-score/);
@@ -130,13 +130,18 @@ test('전체 상세의 위치 영역은 네이버 지도와 기관 마커를 직
  assert.match(source,/data-facility-map/);
  assert.match(source,/CareFacilityMap\?\.mount\(\{host:document\.querySelector\('\[data-facility-map\]'\),row,type\}\)/);
  assert.match(source,/전체 지도에서 이 기관 보기/);
- assert.match(html,/care-facility-map\.js\?v=20261205-detail-map1/);
+ assert.match(html,/care-decision-summary\.js\?v=20261204-feature-badges1/);
+ assert.match(html,/care-facility-map\.js\?v=20261205-detail-map-marker1/);
  assert.match(mapSource,/ncpKeyId=etfcybk8vf&submodules=geocoder/);
  assert.match(mapSource,/new root\.naver\.maps\.Map/);
  assert.match(mapSource,/new root\.naver\.maps\.Marker/);
- assert.match(mapSource,/기관 위치/);
+ assert.match(mapSource,/CareDecisionSummary\?\.markerLines/);
+ assert.match(mapSource,/care-named-marker/);
+ assert.match(mapSource,/map-marker grade-\$\{grade\}/);
  assert.match(css,/\.hc-facility-map-canvas\{[^}]*height:360px/);
- assert.match(css,/\.hc-facility-map-marker/);
+ assert.match(css,/\.hc-facility-map-standard-marker/);
+ assert.match(css,/\.map-marker\.grade-A\{background:#2577da\}/);
+ assert.match(css,/\.map-marker\.grade-B\{background:#11a46c\}/);
 });
 /** SOFTM-FACILITY-DETAIL-MAP END */
 

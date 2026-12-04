@@ -30,22 +30,40 @@ function environment({ cachedPoint = null, geocodedPoint = null } = {}) {
     document: { querySelector: () => null, createElement: () => ({}), head: { append() {} } },
     localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) },
     naver: { maps: { Map: MapView, Marker, Service: service, LatLng, Point, MapTypeId: { NORMAL: 'normal' }, Position: { RIGHT_BOTTOM: 'right-bottom' } } },
+    CareDecisionSummary: { markerLines: row => [`공단 ${row.g || '평가 미확인'}등급 · 평가총점 ${Number.isFinite(row.es) ? row.es.toFixed(2) + '점' : '미공개'}`, '등록 정원 40명 · 요양보호사 5명'] },
     setTimeout: callback => callback(), console
   });
   vm.runInContext(source, context);
   return { api: context.CareFacilityMap, host, canvas, status, maps, markers, values };
 }
 
-test('저장된 기관 좌표로 네이버 지도와 기관 위치 마커를 표시한다', async () => {
+test('저장된 기관 좌표에 검색 지도와 같은 등급색·평가점수·기관명 마커를 표시한다', async () => {
   const env = environment({ cachedPoint: { lat: 37.5, lng: 127.03 } });
-  const result = await env.api.mount({ host: env.host, row: { i: '1', n: '한눈센터', a: '서울시' }, type: 'facility' });
+  const result = await env.api.mount({ host: env.host, row: { i: '1', n: '한눈센터', a: '서울시', g: 'B', es: 86.35 }, type: 'facility' });
   assert.equal(env.maps.length, 1);
   assert.equal(env.markers.length, 1);
   assert.equal(env.markers[0].title, '한눈센터');
-  assert.match(env.markers[0].icon.content, /기관 위치/);
+  assert.match(env.markers[0].icon.content, /care-named-marker/);
+  assert.match(env.markers[0].icon.content, /marker-name care-label-visible care-label-context/);
+  assert.match(env.markers[0].icon.content, /map-marker grade-B/);
+  assert.match(env.markers[0].icon.content, /한눈센터/);
+  assert.match(env.markers[0].icon.content, /공단 B등급/);
+  assert.match(env.markers[0].icon.content, />86\.3</);
+  assert.deepEqual({ x: env.markers[0].icon.anchor.x, y: env.markers[0].icon.anchor.y }, { x: 16, y: 29 });
   assert.deepEqual({ lat: result.point.lat, lng: result.point.lng }, { lat: 37.5, lng: 127.03 });
   assert.equal(env.host.dataset.mapReady, 'true');
   assert.match(env.status.textContent, /네이버 지도에 표시/);
+});
+
+test('평가 미확인 마커는 낮은 등급으로 만들지 않고 지도 화면과 같은 신설·미확인 기준을 쓴다', () => {
+  const env = environment();
+  const recent = env.api.markerIcon({ i: '2', n: '<신설센터>', d: '2024-01-01' }, 'daycare');
+  const unknown = env.api.markerIcon({ i: '3', n: '미평가센터', d: '2020-01-01' }, 'daycare');
+  assert.match(recent.content, /map-marker grade-U/);
+  assert.match(recent.content, />신설</);
+  assert.match(recent.content, /&lt;신설센터&gt;/);
+  assert.match(unknown.content, />—</);
+  assert.doesNotMatch(unknown.content, /grade-[A-E]/);
 });
 
 test('저장 좌표가 없으면 주소를 좌표로 변환하고 실패 시 외부 지도 안내를 유지한다', async () => {
