@@ -225,7 +225,7 @@
         }
         /** SOFTM-MOBILE-DETAIL-READING START 날짜:20261129 : 좁은 화면에서는 기관명만 고정하고 긴 지역·급여 유형은 본문 전체 폭에서 읽게 하며 넓어지면 원래 읽기 순서로 복귀 */
         const region = head.querySelector('#detailRegion');
-        if (host.id === 'detailSheet' && title && region) {
+        if (host.id === 'detailSheet' && title && region && !title.closest('.care-detail-title-row')) {
             const identity = document.createElement('div');
             identity.className = 'care-detail-identity';
             state.label.before(identity);

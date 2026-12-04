@@ -284,6 +284,54 @@ body.care-map-page .care-detail-contact .basic-live-item dd a {
 }
 /** SOFTM-CONTACT-INFO END */
 
+/** SOFTM-DETAIL-TITLE-ACTIONS START 날짜:20261204 : 기관명과 비교 담기·담은 기관 보기를 줄바꿈 없는 제목 행으로 통합 */
+body.care-map-page #detailSheet .care-detail-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 6px 0 10px;
+}
+body.care-map-page #detailSheet .care-detail-title-row #detailName {
+    flex: 1 1 auto;
+    min-width: 56px;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    word-break: normal;
+}
+body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    width: auto;
+    margin: 0;
+}
+body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action .care-basket-button,
+body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 36px;
+    height: 36px;
+    padding: 5px 9px;
+    font-size: 13px;
+    line-height: 1;
+    white-space: nowrap;
+}
+body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { padding-right: 0; }
+@media (max-width: 420px) {
+    body.care-map-page #detailSheet .care-detail-title-row { gap: 4px; }
+    body.care-map-page #detailSheet .care-detail-title-row #detailName { min-width: 44px; font-size: 17px; }
+    body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action { gap: 4px; }
+    body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action .care-basket-button,
+    body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { padding: 5px 6px; font-size: 12px; }
+    body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { padding-right: 0; }
+}
+/** SOFTM-DETAIL-TITLE-ACTIONS END */
+
 /** SOFTM-MOBILE-DETAIL-READING START 날짜:20261129 : 휴대폰의 고정 영역을 기관명·닫기에 집중하고 본문에는 읽을 폭과 줄 간격을 확보 */
 .care-detail-identity:empty, .care-detail-size-icon { display: none; }
 
