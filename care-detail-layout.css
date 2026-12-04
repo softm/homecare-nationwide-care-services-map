@@ -516,3 +516,202 @@ body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { paddi
     body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action .care-basket-button[aria-pressed=true]::after { content:'담음'; }
 }
 /** SOFTM-MOBILE-DETAIL-READING END */
+
+/** SOFTM-DETAIL-INFO-TABS START 날짜:20261204 : 상위 보기와 공단 세부 항목의 시각적 위계를 분리하고 정보 묶음을 읽기 쉽게 배치 */
+body.care-map-page #detailSheet .detail-main-tabs {
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid #dce7e2;
+    background: #f3f8f6;
+}
+body.care-map-page #detailSheet .detail-main-tab {
+    min-height: 44px;
+    height: auto;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: #53675f;
+    font-size: 1rem;
+    font-weight: 700;
+}
+body.care-map-page #detailSheet .detail-main-tab.active {
+    border-color: #00594f;
+    background: #00594f;
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(0,69,65,.16);
+}
+body.care-map-page #detailSheet .detail-main-tab:focus-visible,
+body.care-map-page #detailSheet .official-tab:focus-visible {
+    outline: 3px solid rgba(0,103,92,.28);
+    outline-offset: -3px;
+}
+body.care-map-page #detailSheet .detail-view-official,
+body.care-map-page #detailSheet .official-card { background: #fff; }
+body.care-map-page #detailSheet .official-tab-shell {
+    position: sticky;
+    top: 61px;
+    z-index: 8;
+    border-bottom: 1px solid #dfe8e3;
+    background: rgba(255,255,255,.98);
+    box-shadow: 0 4px 10px rgba(34,69,57,.04);
+    backdrop-filter: blur(8px);
+}
+body.care-map-page #detailSheet .official-tabs {
+    gap: 20px;
+    padding: 0 16px;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+}
+body.care-map-page #detailSheet .official-tabs::-webkit-scrollbar { display: none; }
+body.care-map-page #detailSheet .official-tab {
+    position: relative;
+    min-height: 46px;
+    padding: 0 1px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #5b6e65;
+    font-size: .9375rem;
+    font-weight: 650;
+    line-height: 1.4;
+    box-shadow: none;
+}
+body.care-map-page #detailSheet .official-tab::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: transparent;
+}
+body.stitch-desktop.care-map-page #detailSheet .official-tab.active,
+body.care-map-page #detailSheet .official-tab.active {
+    border: 0;
+    background: transparent;
+    color: #00675c;
+    box-shadow: none;
+}
+body.care-map-page #detailSheet .official-tab.active::after { background: #00675c; }
+body.care-map-page #detailSheet .official-panel {
+    min-height: 240px;
+    padding: 16px;
+    border-top: 0;
+    background: #f5f8f7;
+}
+body.care-map-page #detailSheet .official-info-groups {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 12px;
+    align-items: start;
+}
+body.care-map-page #detailSheet .official-info-group {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #dce7e2;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(30,70,55,.04);
+}
+body.care-map-page #detailSheet .official-info-group > h4 {
+    margin: 0;
+    padding: 12px 14px;
+    border-bottom: 1px solid #e5ece8;
+    background: #eef6f2;
+    color: #244e42;
+    font-size: .9375rem;
+    font-weight: 750;
+    line-height: 1.4;
+}
+body.care-map-page #detailSheet .official-field-grid {
+    display: block;
+    margin: 0;
+}
+body.care-map-page #detailSheet .official-field {
+    display: grid;
+    grid-template-columns: minmax(92px,.42fr) minmax(0,1fr);
+    gap: 12px;
+    align-items: start;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 0;
+    border-top: 1px solid #edf2ef;
+    border-radius: 0;
+    background: transparent;
+}
+body.care-map-page #detailSheet .official-field:first-child { border-top: 0; }
+body.care-map-page #detailSheet .official-field dt {
+    margin: 0;
+    color: #65766e;
+    font-size: .8125rem;
+    font-weight: 600;
+    line-height: 1.55;
+}
+body.care-map-page #detailSheet .official-field dd {
+    min-width: 0;
+    margin: 0;
+    color: #213d34;
+    font-size: .9375rem;
+    font-weight: 550;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+body.care-map-page #detailSheet .official-field :is(b,a) {
+    color: inherit;
+    font: inherit;
+}
+body.care-map-page #detailSheet .official-value-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 44px;
+    margin: -8px -8px -8px 0;
+    padding: 4px 8px;
+    border-radius: 8px;
+    color: #056b5f;
+    text-decoration: none;
+}
+body.care-map-page #detailSheet .official-value-action:hover { background: #eef7f4; }
+body.care-map-page #detailSheet .official-value-action > span:last-child {
+    flex: none;
+    padding: 3px 7px;
+    border: 1px solid #bad8cd;
+    border-radius: 999px;
+    color: #075e54;
+    font-size: .75rem;
+    font-weight: 700;
+}
+body.care-map-page #detailSheet .official-value-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+body.care-map-page #detailSheet .official-status {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: .8125rem;
+    font-weight: 750;
+}
+body.care-map-page #detailSheet .official-status.is-positive { background: #e3f4ec; color: #17684f; }
+body.care-map-page #detailSheet .official-status.is-negative { background: #f1f3f2; color: #63716b; }
+@media (max-width: 640px) {
+    body.care-map-page #detailSheet .detail-main-tabs { gap: 6px; padding: 7px 10px; }
+    body.care-map-page #detailSheet .detail-main-tab { min-height: 44px; font-size: .9375rem; }
+    body.care-map-page #detailSheet .official-tab-shell { top: 59px; }
+    body.care-map-page #detailSheet .official-tabs { gap: 18px; padding: 0 12px; scroll-padding-inline: 12px; }
+    body.care-map-page #detailSheet .official-panel { padding: 12px; }
+    body.care-map-page #detailSheet .official-info-groups { grid-template-columns: minmax(0,1fr); gap: 10px; }
+    body.care-map-page #detailSheet .official-field { grid-template-columns: minmax(88px,.38fr) minmax(0,1fr); padding: 11px 12px; }
+}
+@media (max-width: 360px) {
+    body.care-map-page #detailSheet .official-field { grid-template-columns: minmax(0,1fr); gap: 4px; }
+    body.care-map-page #detailSheet .official-value-action { margin-left: -8px; }
+}
+/** SOFTM-DETAIL-INFO-TABS END */
