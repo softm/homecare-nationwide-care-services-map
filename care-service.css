@@ -85,6 +85,50 @@ body.stitch-desktop.hc-integrated.care-mobile-filters-open :is(.hc-nav,.hc-map-a
 .hc-facility-common-source{margin:12px 2px 0;color:var(--hc-muted);font-size:12px}
 @media(max-width:760px){.hc-facility-common{padding:16px 14px 13px}.hc-facility-common-head{align-items:start;flex-direction:column;gap:4px;margin-bottom:12px}.hc-facility-common-head h2{font-size:20px}.hc-facility-common-grid{display:flex;flex-wrap:wrap;gap:8px;border:0;background:transparent;overflow:visible}.hc-facility-common-grid>div,.hc-facility-common-grid>div+div{flex:1 1 calc(50% - 4px);padding:10px 11px;border:1px solid var(--hc-line);border-radius:10px;background:#fff}.hc-facility-common-grid>div:last-child:nth-child(odd){flex-basis:100%}.hc-facility-common-grid dd{margin:3px 0 0;font-size:17px}.hc-facility-common-grid span{display:none}.hc-facility-common-source{margin-top:10px}}
 /** SOFTM-DETAIL-COMMON-SUMMARY END */
+/** SOFTM-FULL-DETAIL-INFO START 날짜:20261205 : 전체 상세의 주 콘텐츠를 공단 상세정보로 구성하고 상담 확인·비용·위치는 뒤에서 분리 */
+.hc-facility-info-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;align-items:start}
+.hc-facility-info-layout>*{min-width:0}
+.hc-facility-detail-card,.hc-facility-detail-body,.hc-facility-detail-section{min-width:0}
+.hc-facility-detail-card{padding:28px}
+.hc-facility-detail-title h2,.hc-facility-section-intro h2{margin:12px 0 4px;font-size:26px}
+.hc-facility-detail-title p,.hc-facility-section-intro p{margin:0;color:var(--hc-muted)}
+.hc-facility-detail-nav{position:sticky;top:142px;z-index:15;display:flex;gap:4px;margin:22px -8px 0;padding:8px;border:1px solid #dbe8e3;border-radius:13px;background:#fffffff2;overflow-x:auto;scrollbar-width:thin;backdrop-filter:blur(12px)}
+.hc-facility-detail-nav a{flex:0 0 auto;padding:8px 11px;border-radius:8px;color:#345d52;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
+.hc-facility-detail-nav a:hover,.hc-facility-detail-nav a:focus-visible{background:#e7f4ef;color:#075c49}
+.hc-facility-detail-body{display:grid;grid-template-columns:minmax(0,1fr);gap:0;width:100%;max-width:100%;margin-top:8px;overflow:hidden}
+.hc-facility-detail-source{margin:14px 0 0;color:var(--hc-muted);font-size:12px;text-align:right}
+.hc-facility-detail-section{width:100%;max-width:100%;padding:30px 0;scroll-margin-top:210px;border-top:1px solid var(--hc-line);overflow:hidden}
+.hc-facility-detail-section:first-of-type{border-top:0}
+.hc-facility-detail-heading{display:flex;align-items:start;justify-content:space-between;gap:24px;margin-bottom:16px}
+.hc-facility-detail-heading h3{margin:0;font-size:21px;line-height:1.35}
+.hc-facility-detail-heading p{max-width:520px;margin:1px 0 0;color:var(--hc-muted);font-size:13px;text-align:right}
+.hc-facility-detail-list,.hc-facility-detail-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:0;border:1px solid var(--hc-line);border-radius:14px;background:#fbfcfc;overflow:hidden}
+.hc-facility-detail-list>div,.hc-facility-detail-metrics>div{display:grid;grid-template-columns:122px minmax(0,1fr);gap:12px;min-width:0;padding:14px 16px;border-bottom:1px solid var(--hc-line)}
+.hc-facility-detail-list>div:nth-child(odd):not(:last-child),.hc-facility-detail-metrics>div:nth-child(odd):not(:last-child){border-right:1px solid var(--hc-line)}
+.hc-facility-detail-list>div:nth-last-child(-n+2),.hc-facility-detail-metrics>div:nth-last-child(-n+2){border-bottom:0}
+.hc-facility-detail-list dt,.hc-facility-detail-metrics dt{color:var(--hc-muted);font-size:13px;font-weight:700}
+.hc-facility-detail-list dd,.hc-facility-detail-metrics dd{min-width:0;margin:0;color:#173e33;font-weight:700;overflow-wrap:anywhere}
+.hc-facility-detail-list dd a{color:#096d57}
+.hc-facility-detail-list dd small,.hc-facility-detail-metrics dd small{display:block;margin-top:3px;color:var(--hc-muted);font-size:11px;font-weight:500}
+.hc-facility-detail-table-wrap{width:100%;min-width:0;max-width:100%;overflow-x:auto;border:1px solid var(--hc-line);border-radius:14px}
+.hc-facility-detail-table{width:100%;min-width:620px;border-collapse:collapse;background:#fff;font-size:13px}
+.hc-facility-detail-table :is(th,td){padding:13px 14px;border-bottom:1px solid var(--hc-line);text-align:left;vertical-align:top}
+.hc-facility-detail-table thead th{background:#edf6f3;color:#315e52}
+.hc-facility-detail-table tbody tr:last-child :is(th,td){border-bottom:0}
+.hc-facility-programs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.hc-facility-programs article{min-width:0;padding:15px;border:1px solid var(--hc-line);border-radius:12px;background:#fbfcfc}
+.hc-facility-programs span{color:#0b735c;font-size:11px;font-weight:800}
+.hc-facility-programs h4{margin:5px 0 4px;font-size:15px}
+.hc-facility-programs p,.hc-facility-detail-empty{margin:0;color:var(--hc-muted);font-size:13px}
+.hc-facility-detail-loading,.hc-facility-detail-error{padding:64px 20px;text-align:center;color:var(--hc-muted)}
+.hc-facility-live-card>div:first-child h2{margin:12px 0 4px}.hc-facility-live-card>div:first-child p{margin:0 0 18px;color:var(--hc-muted)}
+.hc-facility-verify-head{display:flex;justify-content:space-between;gap:20px}.hc-facility-verify-head h2{margin:12px 0 4px}.hc-facility-verify-head p{margin:0;color:var(--hc-muted)}.hc-facility-verify-head>strong{align-self:start;padding:9px 12px;border-radius:999px;background:#edf6f3;color:#176a57;font-size:13px;white-space:nowrap}
+.hc-facility-verify-card ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:20px 0;padding:0;list-style:none}.hc-facility-verify-card li{padding:12px 14px;border-radius:10px;background:#f5f8f7;color:#31564c;font-size:14px}.hc-facility-verify-card li::before{content:'확인';margin-right:8px;color:#a45814;font-size:11px;font-weight:800}
+.hc-facility-cost-workspace{display:flex;flex-direction:column}.hc-facility-cost-workspace [data-cost-controls]{order:1}.hc-facility-cost-workspace>.care-compare-layout{order:2}.hc-facility-cost-workspace .care-compare-main{overflow:visible}.hc-facility-cost-result{display:grid;gap:5px;margin-top:12px;padding:18px;border-radius:13px;background:#fff;border:1px solid #cfe1db}.hc-facility-cost-result>span:first-child{color:var(--hc-muted);font-size:12px}.hc-facility-cost-result strong{color:#155b4a;font-size:22px}.hc-facility-cost-result>span:last-child{font-size:13px;color:var(--hc-muted)}
+.hc-facility-side{position:sticky;top:88px}.hc-facility-side .hc-card{display:grid;gap:9px}.hc-facility-side h2{margin:0 0 8px;font-size:18px}.hc-facility-side a{color:#176a57;font-weight:700;text-decoration:none}.hc-facility-side a:hover{text-decoration:underline}
+@media(max-width:960px){.hc-facility-info-layout{grid-template-columns:1fr}.hc-facility-side{position:static;grid-row:1}.hc-facility-side .hc-card:first-child{display:flex;gap:8px;overflow-x:auto}.hc-facility-side .hc-card:first-child h2{display:none}.hc-facility-side .hc-card:first-child a{flex:0 0 auto;padding:8px 11px;border-radius:9px;background:#edf6f3;font-size:13px}.hc-facility-detail-nav{top:132px}}
+@media(max-width:640px){.hc-facility-detail-card{padding:18px 15px}.hc-facility-detail-title h2,.hc-facility-section-intro h2{font-size:22px}.hc-facility-detail-nav{top:126px;margin-inline:-4px}.hc-facility-detail-section{padding:24px 0;scroll-margin-top:200px}.hc-facility-detail-heading{display:block}.hc-facility-detail-heading p{margin-top:5px;text-align:left}.hc-facility-detail-list,.hc-facility-detail-metrics{grid-template-columns:1fr}.hc-facility-detail-list>div,.hc-facility-detail-metrics>div{grid-template-columns:104px minmax(0,1fr);padding:12px}.hc-facility-detail-list>div:nth-child(odd):not(:last-child),.hc-facility-detail-metrics>div:nth-child(odd):not(:last-child){border-right:0}.hc-facility-detail-list>div:nth-last-child(-n+2),.hc-facility-detail-metrics>div:nth-last-child(-n+2){border-bottom:1px solid var(--hc-line)}.hc-facility-detail-list>div:last-child,.hc-facility-detail-metrics>div:last-child{border-bottom:0}.hc-facility-programs,.hc-facility-verify-card ul{grid-template-columns:1fr}.hc-facility-verify-head{display:block}.hc-facility-verify-head>strong{display:inline-block;margin-top:12px}.hc-facility-detail-source{text-align:left}.hc-facility-cost-result strong{font-size:19px}}
+/** SOFTM-FULL-DETAIL-INFO END */
 .hc-detail-view-toggle{position:sticky;top:76px;z-index:20;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:min(440px,100%);margin:0 0 24px;padding:6px;border:1px solid #cfe1db;border-radius:16px;background:#f3f8f6eF;box-shadow:0 8px 24px #153e3412;backdrop-filter:blur(14px)}
 .hc-page .hc-detail-view-toggle button{min-height:46px;padding:8px 18px;border:0;border-radius:11px;background:transparent;color:#50665d;box-shadow:none}
 .hc-page .hc-detail-view-toggle button:hover{background:#e5f4ef}
