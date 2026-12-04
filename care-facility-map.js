@@ -74,6 +74,28 @@
     });
   }
 
+  /** SOFTM-DETAIL-MAP-MARKER START 날짜:20261205 : 독립 상세도 검색 지도와 같은 등급색·평가점수·기관명 기준으로 위치를 표시 */
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]);
+  }
+
+  function isNew(row) {
+    return Boolean(row?.d && row.d >= '2023-06-10');
+  }
+
+  function markerIcon(row, type) {
+    const grade = /^[A-E]$/.test(String(row?.g || '')) ? row.g : 'U';
+    const main = Number.isFinite(row?.es) ? row.es.toFixed(1) : (isNew(row) ? '신설' : '—');
+    const lines = root.CareDecisionSummary?.markerLines?.(row, type) || [];
+    const overview = lines[0] || (type === 'nursing-hospital' ? '요양병원 · 의료기관' : (grade === 'U' ? '공단 평가 미확인' : `공단 ${grade}등급`));
+    const detail = lines[1] || '';
+    return {
+      content: `<div class="hc-facility-map-standard-marker care-named-marker" data-marker-id="${escapeHtml(row?.i)}"><div class="marker-name care-label-visible care-label-context"><span class="care-marker-title">${escapeHtml(row?.n)}</span><span class="care-marker-fact care-marker-overview">${escapeHtml(overview)}</span><span class="care-marker-fact care-marker-detail">${escapeHtml(detail)}</span></div><div class="map-marker grade-${grade}"><span>${escapeHtml(main)}</span></div></div>`,
+      anchor: new root.naver.maps.Point(16, 29)
+    };
+  }
+  /** SOFTM-DETAIL-MAP-MARKER END */
+
   async function mount({ host, row, type }) {
     if (!host || !row) return null;
     host.innerHTML = '<div class="hc-facility-map-canvas" data-facility-map-canvas role="img"></div><p class="hc-facility-map-status" data-facility-map-status role="status">네이버 지도에서 기관 위치를 확인하고 있습니다.</p>';
@@ -102,10 +124,7 @@
         position,
         title: row.n,
         zIndex: 1000,
-        icon: {
-          content: '<div class="hc-facility-map-marker"><span>기관 위치</span></div>',
-          anchor: new root.naver.maps.Point(38, 43)
-        }
+        icon: markerIcon(row, type) // SOFTM-DETAIL-MAP-MARKER 날짜:20261205 : 상세 지도도 검색 지도와 동일한 기관 마커 판정 사용
       });
       host.dataset.mapReady = 'true';
       status.textContent = `${row.n} 위치를 네이버 지도에 표시했습니다.`;
@@ -118,6 +137,6 @@
     }
   }
 
-  root.CareFacilityMap = Object.freeze({ mount, validPoint, readCachedPoint });
+  root.CareFacilityMap = Object.freeze({ mount, validPoint, readCachedPoint, markerIcon }); // SOFTM-DETAIL-MAP-MARKER 날짜:20261205 : 회귀검사에서 공통 마커 판정을 직접 확인
 })(typeof window !== 'undefined' ? window : globalThis);
 /** SOFTM-FACILITY-DETAIL-MAP END */
