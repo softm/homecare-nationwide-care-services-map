@@ -109,6 +109,28 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
   assert.ok(await field.locator('dt .care-contact-icon[aria-hidden=true]').isVisible(), '제공된 연락정보는 아이콘과 텍스트로 표시');
   assert.ok((await field.locator('dt').innerText()).trim() && (await field.locator('dd').innerText()).trim());
  }
+ /** SOFTM-DETAIL-TAB-STICKY START 날짜:20261204 : 두 주 탭 모두 같은 위치에서 상단에 붙고 세부 탭 가로 이동이 세로 위치를 바꾸지 않는지 검증 */
+ if (!hospital) {
+  const scroll = sheet.locator('.care-detail-scroll');
+  await scroll.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await sheet.locator('#detailTabOfficial').click();
+  await page.waitForTimeout(50);
+  const officialPosition = await sheet.evaluate(element => {
+   const scrollElement=element.querySelector('.care-detail-scroll'),tabs=element.querySelector('.detail-main-tabs');
+   return {scrollTop:scrollElement.scrollTop,expected:element.querySelector('#detailBody').offsetTop,delta:tabs.getBoundingClientRect().top-scrollElement.getBoundingClientRect().top};
+  });
+  assert.ok(Math.abs(officialPosition.scrollTop-officialPosition.expected)<2, '공단 상세도 주 탭 시작 위치로 이동');
+  assert.ok(Math.abs(officialPosition.delta)<2, '공단 상세 주 탭이 상단에 붙음');
+  await scroll.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await sheet.locator('#detailTabBasic').click();
+  const basicPosition = await sheet.evaluate(element => {
+   const scrollElement=element.querySelector('.care-detail-scroll'),tabs=element.querySelector('.detail-main-tabs');
+   return {scrollTop:scrollElement.scrollTop,expected:element.querySelector('#detailBody').offsetTop,delta:tabs.getBoundingClientRect().top-scrollElement.getBoundingClientRect().top};
+  });
+  assert.ok(Math.abs(basicPosition.scrollTop-basicPosition.expected)<2, '한눈 요약도 주 탭 시작 위치로 이동');
+  assert.ok(Math.abs(basicPosition.delta)<2, '한눈 요약 주 탭이 상단에 붙음');
+ }
+ /** SOFTM-DETAIL-TAB-STICKY END */
  if (scored && [390,1440].includes(width)) {
   await summary.screenshot({path:`${out}/${name}-${width}-evaluation.png`, animations:'disabled'});
   await contact.screenshot({path:`${out}/${name}-${width}-contact.png`, animations:'disabled'});

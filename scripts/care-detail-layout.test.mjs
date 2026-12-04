@@ -268,7 +268,14 @@ test('상·하위 상세 탭은 패널 연결과 방향키·Home·End 이동을 
  assert.match(mapHtml,/function bindTabKeyboard\(tablist,selector\)/);
  for(const key of ['ArrowRight','ArrowLeft','Home','End'])assert.match(mapHtml,new RegExp(`key==='${key}'`));
  assert.match(mapHtml,/button\.tabIndex=active\?0:-1/);
- assert.match(mapHtml,/activeButton\?\.scrollIntoView\(\{block:'nearest',inline:'nearest'\}\)/);
+ assert.match(mapHtml,/function revealOfficialTab\(button\)/);
+ assert.match(mapHtml,/tabs\.scrollTo\(\{left:/);
+ assert.match(mapHtml,/revealOfficialTab\(activeButton\)/);
+ assert.doesNotMatch(mapHtml,/activeButton\?\.scrollIntoView/);
+ assert.match(mapHtml,/function alignDetailMainTabs\(\)/);
+ assert.match(mapHtml,/body\.style\.minHeight=`\$\{scroll\.clientHeight\}px`/);
+ assert.match(mapHtml,/scroll\.scrollTo\(\{top:body\.offsetTop,behavior:'instant'\}\)/);
+ assert.match(mapHtml,/alignDetailMainTabs\(\)/);
  assert.match(detailLayoutCss,/SOFTM-DETAIL-INFO-TABS START 날짜:20261204/);
  assert.match(detailLayoutCss,/\.detail-main-tab\.active \{[\s\S]*?background: #00594f;/);
  assert.match(detailLayoutCss,/\.official-tab\.active::after \{ background: #00675c; \}/);
