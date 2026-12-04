@@ -43,7 +43,7 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.doesNotMatch(source,/지도와 상세 공개정보/);
  assert.match(html,/nhis-static-data\.js\?v=20260904-2/);
  assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
- assert.match(html,/care-service\.css\?v=20261204-common-summary1/); // SOFTM-DETAIL-COMMON-SUMMARY 날짜:20261204 : 공통 요약 스타일 캐시 버전을 검증
+ assert.match(html,/care-service\.css\?v=20261205-full-detail1/); // SOFTM-FULL-DETAIL-INFO 날짜:20261205 : 전체 상세정보 스타일 캐시 버전을 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
 });
@@ -62,14 +62,28 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  const photoPanelIndex=source.indexOf('data-facility-panel="photos"');
  assert.ok(renderStart>=0&&summaryIndex<toggleIndex&&toggleIndex<infoPanelIndex&&toggleIndex<photoPanelIndex);
  assert.match(source,/facilityCommonMetricKeys=new Set\(\['evaluation','capacity','nursing','caregiver','designated'\]\)/);
- assert.match(source,/omitMetrics:\[\.\.\.facilityCommonMetricKeys\]/);
  assert.match(comparison,/const omittedMetrics = new Set/);
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
- assert.match(html,/care-service\.css\?v=20261204-common-summary1/);
- assert.match(html,/care-pages\.mjs\?v=20261204-common-summary2/);
+ assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
+ assert.match(html,/care-service\.css\?v=20261205-full-detail1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-full-detail1/);
  assert.match(css,/SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204/);
 });
 /** SOFTM-DETAIL-COMMON-SUMMARY END */
+
+/** SOFTM-FULL-DETAIL-INFO START 날짜:20261205 : 독립 상세가 비교표보다 기관 상세정보를 먼저 표시하고 미확인 질문을 압축 */
+test('전체 상세는 공단 상세정보를 항목별로 표시하고 방문 확인을 별도 영역으로 분리한다',()=>{
+ const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../care-service.css',import.meta.url),'utf8');
+ assert.match(source,/globalThis\.NhisStaticData\.detail\(row\.i/);
+ for(const text of ['기관 상세정보','연락·운영·방문','정원·현원','평가','인력','시설','비급여','프로그램','방문·상담 전 확인','공개자료만으로 확정할 수 없는 내용'])assert.match(source,new RegExp(text));
+ for(const id of ['contact','capacity','evaluation','staff','facility','fees','programs'])assert.match(source,new RegExp(`href="#facility-detail-${id}"`));
+ assert.match(source,/data-cost-index="0"/);
+ assert.doesNotMatch(source,/선택하기 전에 확인할 근거/);
+ assert.match(css,/SOFTM-FULL-DETAIL-INFO START 날짜:20261205/);
+ assert.match(css,/\.hc-facility-info-layout/);
+});
+/** SOFTM-FULL-DETAIL-INFO END */
 
 /** SOFTM-RECIPIENT-RETURN START 날짜:20261121 : 대상자 입력 복귀를 허용해도 외부 주소·임의 해시를 허용하지 않는지 확인 */
 test('대상자 입력 복귀 위치만 보존하고 외부 로그인 복귀 주소를 차단한다',async t=>{
