@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { gunzipSync } from 'node:zlib';
-import { classify, filterRows, mapUrl, photoUrl, readJson } from '../care-photos-common.js';
+import { classify, filterRows, mapBrowseUrl, mapUrl, photoUrl, readJson } from '../care-photos-common.js';
 import { captureScope, visibleMarkerIds, saveScope, readScope, scopedRows } from '../care-photo-scope.js'; // SOFTM-PHOTO-SEARCH-SCOPE-TEST 날짜:20260930 : 지도 없이 확정된 전체 검색 결과를 사진으로 전달하는 공개 동작을 검사
 
 test('제목 분류는 명시한 공간만 분류하고 미상·행사 사진을 기타로 유지', () => {
@@ -20,6 +20,11 @@ test('사진이 있는 기관에 지역·기관명 조건을 함께 적용하며
 test('동일 명칭 기관도 기관기호와 유형으로 정확하게 지도에 연결', () => {
     const query = new URL(mapUrl('daycare',{i:'21234',n:'같은 & 센터',p:'서울',c:'강남'}),'https://example.test/').searchParams;
     assert.equal(query.get('institution'),'21234'); assert.equal(query.get('q'),'같은 & 센터'); assert.equal(query.get('type'),'daycare');
+});
+test('전체 상세에서 지도 이동은 선택 기관을 표시하되 기관명 검색으로 고정하지 않음', () => {
+    const query = new URL(mapBrowseUrl('daycare',{i:'21234',n:'같은 & 센터',p:'서울',c:'강남'}),'https://example.test/').searchParams;
+    assert.equal(query.get('institution'),'21234'); assert.equal(query.get('browse'),'nearby'); assert.equal(query.get('q'),null);
+    assert.equal(query.get('p'),'서울'); assert.equal(query.get('c'),'강남');
 });
 test('사진 주소는 공단 HTTPS만 허용', () => {
     assert.equal(photoUrl({url:'javascript:alert(1)'}),'');
@@ -80,6 +85,19 @@ test('사진의 기관기호는 현재 유형에서 검증하고 이름이 같�
     assert.equal(vm.runInContext('initialPhotoEntry.i',context),'2');assert.equal(fields.city.value,'광명');
     context.params=new URLSearchParams('institution=999');vm.runInContext('preparePhotoInstitution()',context);
     assert.equal(vm.runInContext('initialPhotoEntry',context),null);assert.equal(messages.length,1);
+});
+test('전체 상세의 선택 기관은 같은 지역 기관과 함께 열리고 일회성 고정값을 제거', async () => {
+    const html=fs.readFileSync('index.html','utf8');
+    const code=html.split('/** SOFTM-PHOTO-SELECT START')[1].split('*/')[1].split('/** SOFTM-PHOTO-SELECT END')[0];
+    const fields={province:{value:''},city:{value:''},q:{value:''}}, rows=[{i:'1',n:'첫센터',p:'경기',c:'부천'},{i:'2',n:'선택센터',p:'경기',c:'부천'}];
+    let loaded=[],focused='',replaced='';
+    const params=new URLSearchParams('type=daycare&institution=2&p=경기&c=부천&browse=nearby');
+    const context=vm.createContext({params,DATA:rows,filtered:rows,$:id=>fields[id],updateCities(){},toast(){},beginCareQuery:()=>({current:()=>true}),clearTimeout(){},refreshTimer:null,skipIdleUntil:0,loadMarkers:async candidates=>{loaded=candidates;return{}},focusCenter:id=>{focused=id},showDataPreview(){},setStatus(){},Date,URL,location:{href:`https://example.test/index.html?${params}`},history:{state:null,replaceState(_state,_title,url){replaced=String(url)}}});
+    vm.runInContext(code,context);vm.runInContext('preparePhotoInstitution()',context);
+    assert.equal(fields.q.value,'');assert.equal(fields.city.value,'부천');
+    await vm.runInContext('openInitialPhotoInstitution()',context);
+    assert.deepEqual(loaded,rows);assert.equal(focused,'2');
+    const after=new URL(replaced);assert.equal(after.searchParams.has('institution'),false);assert.equal(after.searchParams.has('browse'),false);assert.equal(after.searchParams.get('q'),null);
 });
 test('지도 초기 선택은 사용자가 새 조회를 시작하면 늦은 응답으로 상세를 열지 않음', async () => {
     const html=fs.readFileSync('index.html','utf8');
