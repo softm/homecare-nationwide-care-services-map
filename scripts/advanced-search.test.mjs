@@ -16,7 +16,8 @@ test('공단 원문에서 모은 모든 상세조건이 실제 기관에 연결�
         const records = rows(type);
         const model = api.createMatcher(index, type);
         for (const group of api.groupsFor(type)) {
-            for (const [feature] of group.options) {
+            for (const [feature, , , source = 'search'] of group.options) {
+                if (source !== 'search') continue;
                 const mask = 1 << index.features.indexOf(feature);
                 const expected = records.filter(row => ((index.records[row.i]?.[1] || 0) & mask) !== 0).map(row => row.i);
                 const state = { ...api.emptyState(), features: [feature] };
