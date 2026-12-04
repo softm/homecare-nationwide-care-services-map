@@ -141,7 +141,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <script src="care-decision-summary.js?v=20261204-feature-badges1"></script> <!-- SOFTM-DETAIL-SPECIALTIES 날짜:20261204 : 제공 서비스 펼침을 확인 배지로 축소 -->
 <script src="care-popup-geometry.js?v=20260924-1"></script>
 <!-- SOFTM-POPUP-CONTEXT END -->
-<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-detail-layout.css?v=20261204-detail-name-row2"><script src="care-detail-layout.js?v=20261204-swipe-continuous1"></script><!-- SOFTM-DETAIL-NAME-ROW 날짜:20261204 : 상세 상단의 행동과 기관명을 분리한 배치를 캐시 없이 적용 -->
+<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-detail-layout.css?v=20261204-evaluation-meta1"><script src="care-detail-layout.js?v=20261204-swipe-continuous1"></script><!-- SOFTM-DETAIL-EVALUATION-META 날짜:20261204 : 평가 보조정보를 핵심 수치 뒤에 작게 배치한 구성을 캐시 없이 적용 -->
 <!-- SOFTM-DETAIL-LAYOUT END -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="mobile-map-clean.css?v=20260914-sheet-focus1"> <!-- SOFTM-MOBILE-SHEET-FOCUS 날짜:20260914 : 검색창과 작업 탭을 접는 지도 집중 화면을 이전 캐시 없이 적용 -->
 <!-- SOFTM-BRAND-ICON START 날짜:20260913 : 모든 진입 페이지의 탭과 홈 화면 아이콘을 같은 브랜드로 연결 -->
@@ -1378,9 +1378,9 @@ function openDetail(c,reveal=true){
    ${hasStaff&&capacity&&!capacityInSummary?`<div class="metric"><span>등록 정원</span><b>${capacity}명</b></div>`:''}
    ${hasStaff?`<div class="metric"><span>주요 돌봄인력</span><b>${staffTotal}</b></div><div class="metric"><span>정원 대비 인력</span><b>${staffRatio}</b></div>`:''}
  </div>`;
- const evaluationBlock=hospital?'':`<div class="detail-line"><strong>평가정보</strong><span>${evaluation}<br>${esc(confidenceText(c))}</span></div>`;
+ const evaluationMeta=hospital?'':`<p class="care-detail-evaluation-meta"><strong>평가자료</strong><span>${evaluation}</span><small>${esc(confidenceText(c))}</small></p>`;
  const staffBlock=hasStaff?`<div class="detail-line"><strong>인력구성</strong><span>${c.staffMissing?'<small>일부 급여 미확인 · 확인된 인력만 표시</small><br>':''}사회복지사 ${CareDecisionSummary.staffText(c,'s')} · 간호사 ${CareDecisionSummary.staffText(c,'rn')} · 간호조무사 ${CareDecisionSummary.staffText(c,'na')}<br>물리치료사 ${CareDecisionSummary.staffText(c,'pt')} · 작업치료사 ${CareDecisionSummary.staffText(c,'ot')} · 요양보호사 ${CareDecisionSummary.staffText(c,'cw')}</span></div>`:'';
- let basic=`<section class="care-detail-group care-detail-evidence"><h3>${hospital?'기관 현황':'공단 평가·기관 현황'}</h3>${evaluationBlock}${metrics}</section>
+ let basic=`<section class="care-detail-group care-detail-evidence"><h3>${hospital?'기관 현황':'공단 평가·기관 현황'}</h3>${metrics}${evaluationMeta}</section>
  <section class="care-detail-group care-detail-contact"><h3>위치·연락처</h3>${CareDetailLayout.address(c,cachedCoord(c),TYPE)}${live}</section>
  <section class="care-detail-group"><h3>이용·기관 정보</h3>
    <div class="detail-line"><strong>이용정보</strong><span>${esc(c.tn||CONFIG.label)}<br>${hospital?'개설일':'지정일'} ${registeredDate}</span></div>

@@ -5,6 +5,10 @@
 .care-map-page .care-detail-group .detail-metrics{margin:0 0 12px;gap:8px}
 .care-map-page .care-detail-group .detail-line{padding:10px 0;border-color:#e1e9f0}
 .care-map-page .care-detail-group .detail-line:last-child{border-bottom:0;padding-bottom:0}
+.care-detail-evaluation-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:4px 0 0;padding-top:9px;border-top:1px solid #e1e9f0;color:#64776f;font-size:11px;line-height:1.45}
+.care-detail-evaluation-meta strong{color:#52685e;font-size:inherit;font-weight:750}
+.care-detail-evaluation-meta span,.care-detail-evaluation-meta small{font-size:inherit;font-weight:500}
+.care-detail-evaluation-meta small::before{content:'·';margin-right:8px}
 .care-detail-address{min-width:0;color:#203c54}
 .care-detail-label{display:block;font-size:12px;font-weight:750;color:#63778d;margin-bottom:4px}
 .care-detail-address-content{display:flex;align-items:center;gap:10px;font-size:15px;line-height:1.6}
