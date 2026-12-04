@@ -164,6 +164,48 @@
 .progress-cell progress::-webkit-progress-bar { border-radius: 999px; background: #e6ebef; }
 .progress-cell progress::-webkit-progress-value { border-radius: 999px; background: #2174c6; }
 .progress-cell progress::-moz-progress-bar { border-radius: 999px; background: #2174c6; }
+.photo-migration-card {
+  padding: 24px;
+  border: 1px solid #b9d5ca;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #f2faf7, #fff 70%);
+  box-shadow: 0 8px 28px rgba(24, 91, 69, .06);
+}
+.photo-migration-main { display: flex; align-items: center; gap: 24px; }
+.photo-migration-rate {
+  min-width: 112px;
+  color: #145f4c;
+  font-size: 2.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.photo-migration-bar { flex: 1; min-width: 0; }
+.photo-migration-bar progress {
+  display: block;
+  width: 100%;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #dfe9e5;
+}
+.photo-migration-bar progress::-webkit-progress-bar { background: #dfe9e5; }
+.photo-migration-bar progress::-webkit-progress-value { background: #19765f; }
+.photo-migration-bar progress::-moz-progress-bar { background: #19765f; }
+.photo-migration-bar p { margin: 10px 0 0; color: var(--muted); font-size: .875rem; }
+.photo-migration-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: 22px 0 0;
+  overflow: hidden;
+  border: 1px solid #d9e5e0;
+  border-radius: 12px;
+  background: #d9e5e0;
+}
+.photo-migration-stats > div { padding: 14px 16px; background: #fff; }
+.photo-migration-stats dt { color: var(--muted); font-size: .8125rem; }
+.photo-migration-stats dd { margin: 5px 0 0; color: var(--ink); font-weight: 750; font-variant-numeric: tabular-nums; }
 .run-link { color: #1257a3; font-weight: 700; text-decoration: none; }
 .run-link:hover { text-decoration: underline; }
 .table-note { margin: 10px 2px 0; color: var(--muted); font-size: .8125rem; }
@@ -199,5 +241,9 @@
   .status-table td { padding: 12px; }
   .compact-table { min-width: 620px; }
   .status-explanation { margin-top: 30px; padding: 20px; }
+  .photo-migration-card { padding: 20px; }
+  .photo-migration-main { display: block; }
+  .photo-migration-rate { margin-bottom: 12px; font-size: 2rem; }
+  .photo-migration-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /** SOFTM-DATA-STATUS-STYLE END */

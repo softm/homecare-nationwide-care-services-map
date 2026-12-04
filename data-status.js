@@ -113,6 +113,39 @@ export function buildCollectionRows(manifest, careManifest, photoTitles) {
   ];
 }
 
+export function buildPhotoMigrationProgress(manifest) {
+  const photo = manifest?.photoCollection || {};
+  const total = Math.max(0, Number(photo.migrationTotal || (photo.mode === 'capped-refresh' ? photo.candidateCount : 0)) || 0);
+  const rawRemaining = Number(photo.remaining);
+  const remaining = total ? Math.min(total, Math.max(0, Number.isFinite(rawRemaining) ? rawRemaining : total)) : null;
+  const completed = total ? total - remaining : 0;
+  let status = '진행 정보 준비 중';
+  let tone = 'neutral';
+  if (total && remaining === 0) {
+    status = '전체 이관 완료';
+    tone = 'good';
+  } else if (photo.status === 'rate-limited') {
+    status = '공단 응답 대기';
+    tone = 'warn';
+  } else if (photo.status === 'partial') {
+    status = '다음 정기 실행 대기';
+    tone = 'running';
+  } else if (total) {
+    status = '전체 이관 중';
+    tone = 'running';
+  }
+  return {
+    available: total > 0,
+    total,
+    completed,
+    remaining,
+    rate: total ? percentOf(completed, total) : null,
+    status,
+    tone,
+    updatedAt: total ? photo.updatedAt : null
+  };
+}
+
 function createElement(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -232,6 +265,8 @@ function renderShards(shards) {
 
 function renderWorkflowRuns(payload) {
   const normalized = (payload?.workflow_runs || []).map(run => normalizeWorkflowRun(run));
+  activePhotoMigrationRun = normalized.find(item => item.active && (item.title.includes('photos-full') || item.title.includes('전체사진 이관'))) || null;
+  renderPhotoMigration();
   const rows = normalized.map(item => {
     const row = document.createElement('tr');
     appendCell(row, item.title, { heading: true });
@@ -251,9 +286,35 @@ function renderWorkflowRuns(payload) {
   return normalized.some(item => item.active);
 }
 
+let publishedPhotoMigration = null;
+let activePhotoMigrationRun = null;
+
+function renderPhotoMigration() {
+  const progress = publishedPhotoMigration;
+  const active = activePhotoMigrationRun;
+  const status = document.getElementById('photoMigrationStatus');
+  if (!status) return;
+  status.className = `status-badge is-${active ? 'running' : progress?.tone || 'neutral'}`;
+  status.textContent = active ? 'GitHub Actions 수집 중' : progress?.status || '진행 정보 준비 중';
+  const bar = document.getElementById('photoMigrationProgress');
+  const rate = progress?.rate ?? 0;
+  bar.value = rate;
+  bar.setAttribute('aria-valuetext', progress?.available ? `${rate.toFixed(1)}% 완료` : '첫 진행 결과 반영 전');
+  document.getElementById('photoMigrationRate').textContent = progress?.available ? `${rate.toFixed(1)}%` : '—';
+  document.getElementById('photoMigrationCompleted').textContent = progress?.available ? `${formatNumber(progress.completed)}곳` : '—';
+  document.getElementById('photoMigrationTotal').textContent = progress?.available ? `${formatNumber(progress.total)}곳` : '—';
+  document.getElementById('photoMigrationRemaining').textContent = progress?.available ? `${formatNumber(progress.remaining)}곳` : '—';
+  document.getElementById('photoMigrationUpdated').textContent = progress?.updatedAt ? formatKoreanDate(progress.updatedAt) : '첫 결과 반영 전';
+  document.getElementById('photoMigrationMessage').textContent = active
+    ? `원격 수집이 실행 중입니다${active.number ? ` (#${active.number})` : ''}. 완료된 숫자는 실행 종료 후 공개 자료에 반영됩니다.`
+    : progress?.available
+      ? '매일 01:13에 미완료 기관을 최대 1,200곳씩 이어서 확인합니다.'
+      : '첫 전체사진 이관 실행이 공개 반영되면 완료율과 남은 기관 수가 표시됩니다.';
+}
+
 async function fetchJson(url) {
   const separator = url.includes('?') ? '&' : '?';
-  const response = await fetch(`${url}${separator}status=${Date.now()}`, {
+  const response = await fetch(`${url}${separator}_=${Date.now()}`, {
     cache: 'no-store',
     headers: { Accept: 'application/json' },
     referrerPolicy: url.startsWith('https://api.github.com') ? 'no-referrer' : 'strict-origin-when-cross-origin'
@@ -272,6 +333,8 @@ async function loadPublishedStatus() {
     Promise.all(shardRequests)
   ]);
   renderCollectionRows(manifest, careManifest, photoTitles);
+  publishedPhotoMigration = buildPhotoMigrationProgress(manifest);
+  renderPhotoMigration();
   renderPublishedRunRows(manifest, changes, photoTitles);
   renderCategories(careManifest);
   renderShards(shards);

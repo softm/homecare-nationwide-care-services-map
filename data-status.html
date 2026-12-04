@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="dcterms.modified" content="2026-09-10">
+  <meta name="dcterms.modified" content="2026-12-05">
   <title>데이터 수집·갱신 현황 | 돌봄한눈</title>
   <meta name="description" content="돌봄한눈의 국민건강보험공단·건강보험심사평가원 공개자료 수집률, 최근 갱신 실행과 유형별 기관 자료 기준일을 확인합니다.">
   <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
@@ -31,7 +31,7 @@
   }
   </script>
   <link rel="stylesheet" href="seo-landing.css?v=20260904-3">
-  <link rel="stylesheet" href="data-status.css?v=20260910-1">
+  <link rel="stylesheet" href="data-status.css?v=20261205-photo-progress1">
 <!-- SOFTM-BRAND-ICON START 날짜:20260913 : 모든 진입 페이지의 탭과 홈 화면 아이콘을 같은 브랜드로 연결 -->
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 64x64">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -82,6 +82,28 @@
             <thead><tr><th scope="col">수집 자료</th><th scope="col">현재 건수</th><th scope="col">기준 건수</th><th scope="col">수집률</th><th scope="col">상태</th><th scope="col">최근 갱신</th></tr></thead>
             <tbody id="collectionRows"><tr class="loading-row"><td colspan="6">수집 현황을 불러오고 있습니다.</td></tr></tbody>
           </table>
+        </div>
+      </section>
+
+      <section class="status-section" aria-labelledby="photo-migration-title">
+        <div class="status-section-head">
+          <div><p class="section-kicker">공단 등록사진 전체화</p><h2 id="photo-migration-title">전체 사진 페이지 이관 진행률</h2></div>
+          <span class="status-badge is-neutral" id="photoMigrationStatus">진행 정보 준비 중</span>
+        </div>
+        <div class="photo-migration-card" role="status" aria-live="polite">
+          <div class="photo-migration-main">
+            <div class="photo-migration-rate" id="photoMigrationRate">—</div>
+            <div class="photo-migration-bar">
+              <progress id="photoMigrationProgress" max="100" value="0" aria-label="전체 사진 페이지 이관 진행률"></progress>
+              <p id="photoMigrationMessage">진행 정보를 불러오고 있습니다.</p>
+            </div>
+          </div>
+          <dl class="photo-migration-stats">
+            <div><dt>완료</dt><dd id="photoMigrationCompleted">—</dd></div>
+            <div><dt>전체 대상</dt><dd id="photoMigrationTotal">—</dd></div>
+            <div><dt>남음</dt><dd id="photoMigrationRemaining">—</dd></div>
+            <div><dt>최근 반영</dt><dd id="photoMigrationUpdated">—</dd></div>
+          </dl>
         </div>
       </section>
 
@@ -147,6 +169,7 @@
           <table class="status-table">
             <thead><tr><th scope="col">작업</th><th scope="col">실행 시각</th><th scope="col">수집 모드</th><th scope="col">수집 범위</th><th scope="col">API 호출 상한</th><th scope="col">갱신 목적</th></tr></thead>
             <tbody>
+              <tr><th scope="row">전체 사진 이관</th><td>매일 01:13</td><td><code>photos-full</code></td><td>미완료 사진</td><td class="number-cell">최대 1,200곳</td><td>과거 10장 제한 자료를 마지막 페이지까지 재개</td></tr>
               <tr><th scope="row">매일 증분 갱신</th><td>매일 03:23</td><td><code>incremental</code></td><td>전체</td><td class="number-cell">900회</td><td>신규·변경 기관 반영</td></tr>
               <tr><th scope="row">매일 순환 갱신</th><td>매일 04:41</td><td><code>rotation</code></td><td>상세·사진</td><td class="number-cell">6,800회</td><td>14개 샤드 순환 갱신</td></tr>
               <tr><th scope="row">월간 원본 갱신</th><td>매월 1일 05:17</td><td><code>incremental</code></td><td>목록·평가</td><td class="number-cell">300회</td><td>시설현황·평가 원본 점검</td></tr>
@@ -170,7 +193,7 @@
   <footer>
     <div class="container"><a href="index.html">돌봄한눈</a> <span>공개자료 기반 요양·돌봄기관 검색·비교</span></div>
   </footer>
-  <script type="module" src="data-status.js?v=20260910-1"></script>
+  <script type="module" src="data-status.js?v=20261205-photo-progress1"></script>
 </body>
 </html>
 <!-- SOFTM-DATA-STATUS END -->
