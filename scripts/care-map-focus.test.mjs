@@ -84,11 +84,12 @@ test('조건 없는 분할 지도는 숨은 초기화 행의 검색 결과 위 �
 });
 /** SOFTM-RESET-VISIBILITY END */
 /** SOFTM-RESULT-CARD-DENSITY START 날짜:20261128 : PC 분할 카드가 반복정보 대신 비교 핵심과 충분한 조작영역을 유지하는지 검증 */
-test('PC 분할 목록 카드는 중복 정보와 공통 행동을 접고 핵심 비교행을 짧게 표시한다',()=>{
+test('PC 분할 목록 카드는 핵심 비교행과 비용 산정 조건을 짧게 표시한다',()=>{
  assert.match(mapHtml,/care-list-evidence care-list-evidence-\$\{esc\(CONFIG\.source\)\}/);
  assert.match(stitchDesktopCss,/data-care-mode="map"[\s\S]+\.care-result-summary \{ display:none; \}/);
  assert.match(stitchDesktopCss,/care-list-evidence-nhis \.care-decision-cell:first-child \{ display:none; \}/);
- assert.match(stitchDesktopCss,/care-list-cost-copy > small,[\s\S]+\.care-list-cost > p \{ display:none; \}/);
+ assert.match(stitchDesktopCss,/\.care-list-cost-copy > small \{ font-size:9px; \}/);
+ assert.match(stitchDesktopCss,/\.care-list-cost > p \{ margin-top:1px !important; font-size:9px !important; \}/);
  assert.match(stitchDesktopCss,/care-row-save-group > \[data-popup-saved\] \{ display:none; \}/);
  assert.doesNotMatch(mapHtml,/CareDetailLayout\.listButton\(c,cachedCoord\(c\)\)/);
  assert.doesNotMatch(mapHtml,/class="care-map-display"/);
