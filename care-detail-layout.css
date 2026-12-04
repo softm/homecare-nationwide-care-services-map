@@ -366,9 +366,16 @@ body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { paddi
 
 @media (max-width: 1000px) {
     body.care-map-page #detailSheet .care-detail-toolbar {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        z-index: 30;
         gap: 2px;
-        min-height: 48px;
-        padding: 2px 6px;
+        width: auto;
+        min-height: 40px;
+        padding: 0;
+        border-bottom: 0;
+        background: transparent;
     }
     #detailSheet .care-detail-context { display: none; }
     #detailSheet .care-compact-head #detailName {
@@ -381,9 +388,20 @@ body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { paddi
     }
     body.care-map-page #detailSheet .care-detail-resize {
         position: relative;
-        width: 44px;
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        min-height: 40px;
+        margin-left: 0;
         padding: 0;
         color: #255d50;
+    }
+    body.care-map-page #detailSheet .care-detail-toolbar .detail-close {
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        min-height: 40px;
+        font-size: 24px;
     }
     #detailSheet .care-detail-resize span { display: none; }
     #detailSheet .care-detail-size-icon {
@@ -401,6 +419,8 @@ body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { paddi
     body[data-care-mode=list] #detailSheet .care-detail-toolbar .care-detail-resize { display: none; }
     body.care-map-page #detailSheet .care-detail-scroll { scrollbar-gutter: auto; }
     body.care-map-page #detailSheet .care-compact-head { padding: 6px 14px 0; }
+    body.care-map-page #detailSheet .care-detail-title-row { min-height:40px; padding-right:84px; }
+    body.care-map-page[data-care-mode=list] #detailSheet .care-detail-title-row { padding-right:42px; }
 
     #detailSheet #detailDecision { container: care-summary-reading / inline-size; }
     #detailSheet #detailDecision .care-decision-evaluation {
@@ -489,5 +509,10 @@ body.care-map-page #detailSheet .care-detail-title-row .care-popup-saved { paddi
         height: calc(100dvh - max(12px, env(safe-area-inset-top)) - max(6px, env(safe-area-inset-bottom)));
         max-height: none;
     }
+}
+@media (max-width: 350px) {
+    body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action .care-basket-button { padding-inline:7px; font-size:0; }
+    body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action .care-basket-button::after { content:'담기'; font-size:12px; }
+    body.care-map-page #detailSheet .care-detail-title-row .care-popup-basket-action .care-basket-button[aria-pressed=true]::after { content:'담음'; }
 }
 /** SOFTM-MOBILE-DETAIL-READING END */
