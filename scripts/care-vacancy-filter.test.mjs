@@ -6,6 +6,7 @@ import test from 'node:test';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const loader = fs.readFileSync(new URL('../nhis-static-data.js', import.meta.url), 'utf8');
 const mapExperience = fs.readFileSync(new URL('../map-experience.css', import.meta.url), 'utf8');
+const decisionSummary = fs.readFileSync(new URL('../care-decision-summary.css', import.meta.url), 'utf8');
 const mapFocus = fs.readFileSync(new URL('../care-map-focus.css', import.meta.url), 'utf8');
 const index = JSON.parse(gunzipSync(fs.readFileSync(new URL('../data/nhis/vacancy-index.json.gz', import.meta.url))));
 
@@ -33,16 +34,14 @@ test('vacancy index is loaded lazily and preserved in filter URLs', () => {
   assert.match(html, /params\.get\('vacancy'\)==='1'/);
 });
 
-test('map and list cards show only confirmed positive vacancy values', () => {
-  assert.match(html, /function careListVacancyHtml\(row\)/);
+test('map and list cards show confirmed vacancy inside registered capacity', () => {
+  assert.match(html, /function careListVacancyValue\(row\)/);
   assert.match(html, /Number\(vacancyIndex\?\.vacant\?\.\[vacancyKey\(row\)\]\)/);
-  assert.match(html, /!Number\.isFinite\(value\)\|\|value<=0/);
-  assert.match(html, /\$\{careListVacancyHtml\(c\)\}/);
-  assert.match(html, /title="공단 공개 정원·현원 기준이며 실제 이용 가능 여부는 기관 확인이 필요합니다\."/);
+  assert.match(html, /Number\.isFinite\(value\)&&value>0\?value:null/);
+  assert.match(html, /vacancy:careListVacancyValue\(c\)/);
+  assert.doesNotMatch(html, /\$\{careListVacancyHtml\(c\)\}/);
   assert.match(html, /await prepareVacancyCards\(\)/);
-  assert.match(mapExperience, /\.care-result-vacancy/);
-  assert.match(mapExperience, /display:inline-flex/);
-  assert.match(mapExperience, /border-radius:999px/);
-  assert.doesNotMatch(mapExperience, /\.care-result-vacancy[^\n]*grid-template-columns/);
-  assert.doesNotMatch(html, /<small>공개 정원·현원 기준 · 기관 확인<\/small>/);
+  assert.match(decisionSummary, /\.care-decision-vacancy/);
+  assert.match(decisionSummary, /\.care-decision-capacity/);
+  assert.doesNotMatch(mapExperience, /\.care-result-vacancy/);
 });

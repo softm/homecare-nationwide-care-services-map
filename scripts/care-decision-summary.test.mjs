@@ -7,6 +7,12 @@ const daycare = render(base, 'daycare');
 assert.match(daycare, /A등급/);
 assert.match(daycare, /2023년 평가/);
 assert.match(daycare, /등록 정원/);
+const daycareWithVacancy = render(base, 'daycare', { vacancy: 4 });
+assert.match(daycareWithVacancy, /등록 정원[\s\S]*49명[\s\S]*예상 빈자리[\s\S]*4명/);
+assert.match(daycareWithVacancy, /care-decision-capacity/);
+assert.match(daycareWithVacancy, /care-decision-vacancy/);
+assert.doesNotMatch(render(base, 'daycare', { vacancy: 0 }), /예상 빈자리/);
+assert.doesNotMatch(render(base, 'home-care', { vacancy: 4 }), /예상 빈자리/);
 assert.doesNotMatch(daycare, /잔여 자리가 아닙니다/); // SOFTM-DECISION-NOTE 날짜:20261012 : 상세 상단에서 정원 주의 문구를 제거한 상태를 검증
 assert.doesNotMatch(render(base, 'home-care'), /등록 정원/);
 assert.match(render({ ...base, staffMissing: true }, 'home-care'), /9명 확인/);
