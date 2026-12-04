@@ -48,12 +48,30 @@ Actions 목록의 `WORKFLOW` 열은 공통 워크플로 이름을 표시하고 `
 |---|---|---|---|
 | `catalog` | 기관명, 주소, 전화, 지역, 지정일, 급여종류, 정원 | 기관 검색 API·시설별 현황 XLSX | `data/nhis/catalog.json`, `changes.json` |
 | `details` | 일반현황, 정원, 인력, 시설, 비급여, 프로그램, 협약, 복지용구, 기타 + 화면 기본정보·근속·CCTV | 시설별 상세조회 API + 공단 공개 상세 페이지의 11·14·19 탭 | `data/nhis/details/NN/{기관기호}.json.gz` | <!-- SOFTM-NHIS-GZIP 날짜:20260903 : 전체 상세 배포 용량이 GitHub Pages 한도를 넘지 않도록 압축 저장 위치 명시 -->
-| `evaluations` | 평가등급·총점·영역별 평가 | 평가 결과 CSV | `data/nhis/evaluations.json` |
+| `evaluations` | 기관·급여별 전체 평가회차의 등급·총점·영역별 평가 | 평가 결과 CSV | `data/nhis/evaluations.json` |
 | `photos` | 사진 키, 제목, 날짜, 공단 원본 URL | 공단 공개 사진 페이지 | `data/nhis/photos/NN/{기관기호}.json` |
 | 실행상태 | 수집 ID, 실패, 샤드 체크포인트, 최근 결과 | 수집기 자체 생성 | `manifest.json`, `failures/*.json`, `checkpoints/*.json` |
 | 원본 | 시설별 현황·평가 원본 | 공공데이터포털 파일 | `source-data/` |
 
 사진 JSON은 사진 메타데이터와 공단 원본 URL을 저장하며 이미지 파일 자체는 저장하지 않는다.
+
+<!-- SOFTM-EVALUATION-HISTORY START 날짜:20261205 : 평가일의 달력연도와 공식 평가회차를 혼동하거나 최신 행만 남기는 재발을 방지 -->
+
+평가 원본은 동일 기관·급여에 여러 평가회차가 있어도 모두 보존한다. `evaluations.json`의 `count`는 평가가 있는 기관 수, `recordCount`는 전체 평가 이력 수, `years`는 `평가구분`에 적힌 공식 평가회차별 건수다. 목록·지도 검색 인덱스는 이 이력에서 선택 급여의 최신 평가를 파생해 사용하며 원본 이력을 삭제하지 않는다.
+
+2026-06-25 원본의 평가회차는 2021·2023·2024·2025년이다. 평가일이 2022년인 행은 코로나19로 2022년까지 연장 실시된 `2021년 정기평가`이므로 별도의 2022년 평가회차로 만들지 않는다. 2025년부터 평가영역이 기존 5개에서 4개로 개편됐으므로 `criteriaVersion`과 연도별 영역 필드를 구분한다.
+
+네트워크 재수집 없이 보관 중인 공식 CSV로 평가 이력만 다시 생성할 때는 다음 명령을 사용한다.
+
+```bash
+python3 scripts/nhis_evaluations.py \
+  source-data/nhis_longtermcare_evaluations_20260625.csv \
+  data/nhis/evaluations.json
+```
+
+월간 수집에서는 `sync_nhis_static.py`가 최신 원본 파일을 확인한 뒤 같은 정규화 모듈을 호출한다. 원본 파일명은 실제 기준일에 맞춰 선택하며 예시 파일명을 고정해서 자동화하지 않는다.
+
+<!-- SOFTM-EVALUATION-HISTORY END -->
 
 <!-- SOFTM-PHOTO-FULL-TITLE START 날짜:20260904 : 공단 목록에서 잘린 제목을 정적 배포 전에 보완하는 추가 호출·재개 규격을 기록 -->
 
