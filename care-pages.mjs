@@ -21,24 +21,25 @@ async function compare(){heading('시설 비교표','출처와 확인 시점을 
 /** SOFTM-DETAIL-VIEW-MODE START 날짜:20261202 : 지도 팝업은 빠른 판단에 두고 전체 페이지에서 사진과 공개정보를 전환해 깊게 확인 */
 function safePhotoUrl(value){try{const url=new URL(value,location.href);return ['http:','https:'].includes(url.protocol)?url.href:'';}catch{return'';}}
 /** SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204 : 보기 방식이 달라도 같은 기관을 판단할 핵심 공개정보와 기준일을 놓치지 않도록 토글 밖에 고정 */
-const facilityCommonMetricKeys=new Set(['evaluation','capacity','nursing','caregiver','designated']);
+const facilityCommonMetricKeys=new Set(['evaluation','capacity','nursing','caregiver','designated']),expectedVacancyTypes=new Set(['facility','daycare','short-stay','dementia']);
 function facilityEvaluationMetric(evaluation,row={}){
  const hasEvaluation=Boolean(evaluation&&typeof evaluation==='object'),current=hasEvaluation?evaluation:{},grade=hasEvaluation?(current.grade||''):(row.g||''),rawScore=hasEvaluation?current.score:row.es,score=rawScore!==null&&rawScore!==undefined&&rawScore!==''&&Number.isFinite(Number(rawScore))?Number(rawScore):null,year=hasEvaluation?current.year:row.ey;
  const gradeText=/^[A-E]$/.test(grade)?`${grade}등급`:grade==='N'?'신설·미평가':'미확인',note=current.evaluation||current.service?evaluationLabel(current):year?`${year}년 기관 평가`:'평가연도 미확인',tone=/^[A-E]$/.test(grade)?'confirmed':grade==='N'?'neutral':'unknown';
  return `<div class="hc-facility-common-evaluation" data-tone="${tone}" data-facility-common-evaluation><dt>공공 평가</dt><dd><span data-facility-evaluation-grade>${esc(gradeText)}</span>${score!==null?`<span class="hc-facility-evaluation-score" data-facility-evaluation-score>${esc(score.toFixed(1))}점</span>`:''}</dd><span data-facility-evaluation-note>${esc(note)}</span></div>`;
 }
 function updateFacilityCommonEvaluation(host,evaluation,row){const scope=host?.closest?.('#hcContent')||content,current=scope?.querySelector?.('[data-facility-common-evaluation]');if(current)current.outerHTML=facilityEvaluationMetric(evaluation,row);}
+function facilityVacancyMetric(vacancy){const known=Boolean(vacancy),value=known?`${vacancy.value.toLocaleString()}명`:'미확인',note=known?`정원 ${vacancy.total.toLocaleString()}명 − 현원 ${vacancy.current.toLocaleString()}명 · 기관 확인 필요`:'정원과 남녀 현원 공개자료 필요';return `<div class="hc-facility-common-vacancy" data-tone="${known?'confirmed':'unknown'}" data-known="${known}" data-facility-common-vacancy><dt>예상 빈자리</dt><dd>${esc(value)}</dd><span>${esc(note)}</span></div>`;}
+function updateFacilityCommonVacancy(host,vacancy){const scope=host?.closest?.('#hcContent')||content,current=scope?.querySelector?.('[data-facility-common-vacancy]');if(current)current.outerHTML=facilityVacancyMetric(vacancy);}
 function facilityCommonSummary(row,{source,sourceDate}){
  const sourceLabel=source==='hira'?'건강보험심사평가원':'국민건강보험공단';
- const metrics=CareComparisonWorkspace.metricsFor(type,source).filter(metric=>facilityCommonMetricKeys.has(metric.key));
- const items=metrics.map(metric=>{if(metric.key==='evaluation')return facilityEvaluationMetric(row.ev,row);const value=CareComparisonWorkspace.metricValue(row,metric,{type,source});return `<div data-tone="${esc(value.tone)}"><dt>${esc(metric.label)}</dt><dd>${esc(value.value)}</dd><span>${esc(value.note)}</span></div>`;}).join('');
- return `<section class="hc-facility-common" aria-labelledby="facilityCommonTitle"><div class="hc-facility-common-head"><div><p class="hc-kicker">${esc(LABELS[type])}</p><h2 id="facilityCommonTitle">기관 기본정보</h2></div><span class="hc-facility-code">기관기호 ${esc(row.i)}</span></div>${items?`<dl class="hc-facility-common-grid" style="--hc-facility-common-count:${metrics.length}">${items}</dl>`:''}<p class="hc-facility-common-source">${esc(sourceLabel)} 공개자료 · 기준 ${esc(sourceDate||'미확인')}</p></section>`;
+ const metrics=CareComparisonWorkspace.metricsFor(type,source).filter(metric=>facilityCommonMetricKeys.has(metric.key)),showVacancy=source!=='hira'&&expectedVacancyTypes.has(type),items=[];
+ for(const metric of metrics){if(metric.key==='evaluation')items.push(facilityEvaluationMetric(row.ev,row));else {const value=CareComparisonWorkspace.metricValue(row,metric,{type,source});items.push(`<div data-tone="${esc(value.tone)}"><dt>${esc(metric.label)}</dt><dd>${esc(value.value)}</dd><span>${esc(value.note)}</span></div>`);}if(metric.key==='capacity'&&showVacancy)items.push(facilityVacancyMetric(null));}
+ return `<section class="hc-facility-common" aria-labelledby="facilityCommonTitle"><div class="hc-facility-common-head"><div><p class="hc-kicker">${esc(LABELS[type])}</p><h2 id="facilityCommonTitle">기관 기본정보</h2></div><span class="hc-facility-code">기관기호 ${esc(row.i)}</span></div>${items.length?`<dl class="hc-facility-common-grid" style="--hc-facility-common-count:${metrics.length+(showVacancy?1:0)}">${items.join('')}</dl>`:''}<p class="hc-facility-common-source">${esc(sourceLabel)} 공개자료 · 기준 ${esc(sourceDate||'미확인')}</p></section>`;
 }
 /** SOFTM-DETAIL-COMMON-SUMMARY END */
 /** SOFTM-FULL-DETAIL-INFO START 날짜:20261205 : 독립 상세 페이지에서 공단 상세 스냅샷을 연락·현원·평가·인력·시설·비급여·프로그램 순으로 직접 표시 */
 const detailKnown=value=>value!==null&&value!==undefined&&String(value).trim()!=='';
 const detailNumber=value=>detailKnown(value)&&Number.isFinite(Number(value))?Number(value):null;
-const expectedVacancyTypes=new Set(['facility','daycare','short-stay','dementia']);
 function expectedVacancy(capacity){
  const values=[capacity?.capacity,capacity?.current?.male,capacity?.current?.female];
  if(values.some(value=>!detailKnown(value)))return null;
@@ -101,7 +102,7 @@ function facilityDetailHtml(row,payload,{sourceDate}={}){
 }
 async function loadFacilityDetail(row,host,{sourceDate}={}){
  if(!host)return;
- try{const [detailPayload,evaluations]=await Promise.all([globalThis.NhisStaticData.detail(row.i,String(row.t||'').split(',')[0]),globalThis.NhisStaticData.evaluations(row.i).catch(()=>[])]),payload={...detailPayload,evaluations};if(!host.isConnected)return;host.innerHTML=facilityDetailHtml(row,payload,{sourceDate});bindEvaluationHistory(host,row,payload);}
+ try{const [detailPayload,evaluations]=await Promise.all([globalThis.NhisStaticData.detail(row.i,String(row.t||'').split(',')[0]),globalThis.NhisStaticData.evaluations(row.i).catch(()=>[])]),payload={...detailPayload,evaluations};if(!host.isConnected)return;host.innerHTML=facilityDetailHtml(row,payload,{sourceDate});updateFacilityCommonVacancy(host,expectedVacancy(payload?.document?.capacity||{}));bindEvaluationHistory(host,row,payload);}
  catch(error){if(!host.isConnected)return;host.innerHTML=`<div class="hc-facility-detail-error"><strong>상세자료를 불러오지 못했습니다.</strong><p>${esc(error.message||'잠시 후 다시 확인해 주세요.')}</p><button type="button" class="secondary" data-detail-retry>다시 불러오기</button></div>`;host.querySelector('[data-detail-retry]').onclick=()=>loadFacilityDetail(row,host,{sourceDate});}
 }
 function facilityCostWorkspaceHtml(){return `<div class="care-compare-workspace hc-facility-cost-workspace"><div class="care-compare-layout"><div class="hc-facility-cost-result" data-cost-index="0" data-tone="verify"><span>입력한 조건으로 계산한 결과</span><strong>등급 입력 후 계산</strong><span>대상자의 등급과 이용 조건을 선택해 주세요.</span></div></div></div>`;}
