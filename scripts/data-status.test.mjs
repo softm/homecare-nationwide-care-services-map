@@ -37,7 +37,7 @@ test('전체 사진 이관은 회차별 처리량이 아니라 누적 대상과 
   assert.equal(progress.total, 10_931);
   assert.equal(progress.remaining, 9_731);
   assert.equal(progress.rate, 11);
-  assert.equal(progress.status, '다음 정기 실행 대기');
+  assert.equal(progress.status, '다음 배치 연결 대기');
 
   const complete = buildPhotoMigrationProgress({
     photoCollection: { mode: 'capped-refresh', candidateCount: 10_931, remaining: 0, status: 'complete' }
