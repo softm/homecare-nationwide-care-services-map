@@ -68,7 +68,7 @@
 | 2 | 시설별 현황 XLSX + 기관 검색 API | 기관·급여 조합 병합과 변경 감지 | `data/nhis/catalog.json`, `data/nhis/changes.json` | 기관 기본 목록의 수집 기준 |
 | 3 | 시설별 상세조회 API 최대 9개 operation + 공단 상세 11·14·19 탭 | 기관기호·급여코드별 상세와 화면 고유 기본·근속·CCTV 정규화·gzip 압축 | `data/nhis/details/NN/{id}.json.gz` | 성공한 기존 섹션은 병합 보존 | <!-- SOFTM-NHIS-GZIP 날짜:20260903 : 수집기가 상세를 압축 파일로 직접 저장하는 단계 명시 -->
 | 4 | 평가 CSV | 기관기호별 평가 정규화 | `data/nhis/evaluations.json` | 상세 화면의 평가 자료 |
-| 5 | 공단 공개 사진 페이지 | 기관별 사진 키·URL·메타데이터 정규화 | `data/nhis/photos/NN/{id}.json` | 기본 상한 10장 |
+| 5 | 공단 공개 사진 페이지 | 기관별 전체 페이지의 사진 키·URL·메타데이터 정규화 | `data/nhis/photos/NN/{id}.json` | 이미지 파일은 저장하지 않음 |
 | 6 | 수집 결과 | 성공 ID, 실패, 샤드 진행상태 기록 | `manifest.json`, `failures/*.json`, `checkpoints/*.json` | 중단된 순환 수집을 이어서 실행 |
 | 7 | 전체 생성물 | `npm run check` | 검증 성공 후 Actions bot 커밋·푸시 | `data/nhis`, `source-data` 변경만 자동 반영 |
 
@@ -93,7 +93,7 @@
 | `NAVER_MAPS_API_KEY_ID` | Firebase 함수 소스의 공개 식별자 | 예 | `/directions` | Maps Application 교체 시 |
 | `NAVER_MAPS_API_SECRET` | Google Secret Manager | 아니오 | `/directions` | Directions 서버 폐기 시 |
 | `ncpKeyId=etfcybk8vf` | 두 지도 HTML | 예 | Maps JavaScript SDK 및 geocoder 서브모듈 | Maps Application 교체 시 두 지도·검증기를 함께 변경 |
-| `NHIS_MAX_PHOTOS_PER_INSTITUTION` | GitHub Actions job env | 예 | 기관별 사진 수 상한 | 수집 정책 변경 시 |
+| `NHIS_MAX_PHOTOS_PER_INSTITUTION` | GitHub Actions job env | 예 | `all` 또는 `0`이면 기관별 전체 사진 페이지 수집 | 수집 정책 변경 시 |
 | `NHIS_PHOTO_MODE` | GitHub Actions job env | 예 | 공개 사진을 원격 URL 방식으로 기록 | 사진 저장 정책 변경 시 |
 | `EVENT_HASH_SECRET` | Cloudflare Worker Secret | 아니오 | 기관 이용 행동의 일별 HMAC 중복 제거 | 기관 시범운영 통계를 폐기하고 잔여 해시를 파기할 때 | <!-- SOFTM-INSTITUTION-PILOT 날짜:20261118 : 익명 난수 원문 대신 비가역 일별 해시만 저장 -->
 | `ALLOWED_ORIGINS` | `services/cloudflare-homecare/wrangler.jsonc` | 예 | 기관 Worker의 정확한 CORS Origin 목록 | 공식 공개 Origin 변경 시 공통 계정 허용 목록과 함께 변경 |
