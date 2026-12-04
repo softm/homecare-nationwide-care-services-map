@@ -22,10 +22,16 @@ async function compare(){heading('시설 비교표','출처와 확인 시점을 
 function safePhotoUrl(value){try{const url=new URL(value,location.href);return ['http:','https:'].includes(url.protocol)?url.href:'';}catch{return'';}}
 /** SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204 : 보기 방식이 달라도 같은 기관을 판단할 핵심 공개정보와 기준일을 놓치지 않도록 토글 밖에 고정 */
 const facilityCommonMetricKeys=new Set(['evaluation','capacity','nursing','caregiver','designated']);
+function facilityEvaluationMetric(evaluation,row={}){
+ const hasEvaluation=Boolean(evaluation&&typeof evaluation==='object'),current=hasEvaluation?evaluation:{},grade=hasEvaluation?(current.grade||''):(row.g||''),rawScore=hasEvaluation?current.score:row.es,score=rawScore!==null&&rawScore!==undefined&&rawScore!==''&&Number.isFinite(Number(rawScore))?Number(rawScore):null,year=hasEvaluation?current.year:row.ey;
+ const gradeText=/^[A-E]$/.test(grade)?`${grade}등급`:grade==='N'?'신설·미평가':'미확인',note=current.evaluation||current.service?evaluationLabel(current):year?`${year}년 기관 평가`:'평가연도 미확인',tone=/^[A-E]$/.test(grade)?'confirmed':grade==='N'?'neutral':'unknown';
+ return `<div class="hc-facility-common-evaluation" data-tone="${tone}" data-facility-common-evaluation><dt>공공 평가</dt><dd><span data-facility-evaluation-grade>${esc(gradeText)}</span>${score!==null?`<span class="hc-facility-evaluation-score" data-facility-evaluation-score>${esc(score.toFixed(1))}점</span>`:''}</dd><span data-facility-evaluation-note>${esc(note)}</span></div>`;
+}
+function updateFacilityCommonEvaluation(host,evaluation,row){const scope=host?.closest?.('#hcContent')||content,current=scope?.querySelector?.('[data-facility-common-evaluation]');if(current)current.outerHTML=facilityEvaluationMetric(evaluation,row);}
 function facilityCommonSummary(row,{source,sourceDate}){
  const sourceLabel=source==='hira'?'건강보험심사평가원':'국민건강보험공단';
  const metrics=CareComparisonWorkspace.metricsFor(type,source).filter(metric=>facilityCommonMetricKeys.has(metric.key));
- const items=metrics.map(metric=>{const value=CareComparisonWorkspace.metricValue(row,metric,{type,source});return `<div data-tone="${esc(value.tone)}"><dt>${esc(metric.label)}</dt><dd>${esc(value.value)}</dd><span>${esc(value.note)}</span></div>`;}).join('');
+ const items=metrics.map(metric=>{if(metric.key==='evaluation')return facilityEvaluationMetric(row.ev,row);const value=CareComparisonWorkspace.metricValue(row,metric,{type,source});return `<div data-tone="${esc(value.tone)}"><dt>${esc(metric.label)}</dt><dd>${esc(value.value)}</dd><span>${esc(value.note)}</span></div>`;}).join('');
  return `<section class="hc-facility-common" aria-labelledby="facilityCommonTitle"><div class="hc-facility-common-head"><div><p class="hc-kicker">${esc(LABELS[type])}</p><h2 id="facilityCommonTitle">기관 기본정보</h2></div><span class="hc-facility-code">기관기호 ${esc(row.i)}</span></div>${items?`<dl class="hc-facility-common-grid" style="--hc-facility-common-count:${metrics.length}">${items}</dl>`:''}<p class="hc-facility-common-source">${esc(sourceLabel)} 공개자료 · 기준 ${esc(sourceDate||'미확인')}</p></section>`;
 }
 /** SOFTM-DETAIL-COMMON-SUMMARY END */
@@ -69,7 +75,7 @@ function evaluationHistoryHtml(row,payload){
  const control=evaluations.length>1?`<label class="hc-evaluation-history-control"><span>평가회차</span><select data-evaluation-select aria-label="표시할 평가회차 선택">${evaluations.map((item,index)=>`<option value="${index}">${esc(evaluationLabel(item))}</option>`).join('')}</select></label>`:`<p class="hc-evaluation-history-single">${esc(evaluationLabel(evaluation))}</p>`;
  return `<div class="hc-evaluation-history-head">${control}<span>공단 공개 평가 ${evaluations.length}회</span></div><div data-evaluation-detail>${evaluationDetailHtml(evaluation,row)}</div>`;
 }
-function bindEvaluationHistory(host,row,payload){const evaluations=facilityEvaluations(row,payload),select=host.querySelector('[data-evaluation-select]'),detail=host.querySelector('[data-evaluation-detail]');if(!select||!detail)return;select.addEventListener('change',()=>{const evaluation=evaluations[Number(select.value)];if(evaluation)detail.innerHTML=evaluationDetailHtml(evaluation,row);});}
+function bindEvaluationHistory(host,row,payload){const evaluations=facilityEvaluations(row,payload),select=host.querySelector('[data-evaluation-select]'),detail=host.querySelector('[data-evaluation-detail]');if(!evaluations.length||!detail)return;const apply=evaluation=>{detail.innerHTML=evaluationDetailHtml(evaluation,row);updateFacilityCommonEvaluation(host,evaluation,row);};apply(evaluations[0]);if(select)select.addEventListener('change',()=>{const evaluation=evaluations[Number(select.value)];if(evaluation)apply(evaluation);});}
 /** SOFTM-EVALUATION-HISTORY END */
 function facilityDetailHtml(row,payload,{sourceDate}={}){
  const document=payload?.document||{},basic=document.basic||{},fields=document.officialPage?.tabs?.['11']?.fields||{},pick=(...keys)=>keys.map(key=>fields[key]).find(detailKnown);

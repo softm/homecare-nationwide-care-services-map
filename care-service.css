@@ -80,10 +80,15 @@ body.stitch-desktop.hc-integrated.care-mobile-filters-open :is(.hc-nav,.hc-map-a
 .hc-facility-common-grid>div+div{border-left:1px solid var(--hc-line)}
 .hc-facility-common-grid dt{font-size:12px;font-weight:700;color:var(--hc-muted)}
 .hc-facility-common-grid dd{margin:6px 0 3px;font-size:19px;font-weight:800;color:var(--hc-ink)}
+.hc-facility-common-evaluation dd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.hc-facility-evaluation-score{color:var(--hc-primary)}
+.hc-facility-evaluation-score:before{content:'·';margin-right:8px;color:#9aaca5}
 .hc-facility-common-grid span{display:block;min-width:0;font-size:11px;line-height:1.45;color:var(--hc-muted);overflow-wrap:anywhere}
+.hc-facility-common-grid dd span{font:inherit;line-height:inherit;color:inherit;overflow-wrap:normal}
+.hc-facility-common-grid dd .hc-facility-evaluation-score{color:var(--hc-primary)}
 .hc-facility-common-grid [data-tone=unknown] dd{color:#6a746f}
 .hc-facility-common-source{margin:12px 2px 0;color:var(--hc-muted);font-size:12px}
-@media(max-width:760px){.hc-facility-common{padding:16px 14px 13px}.hc-facility-common-head{align-items:start;flex-direction:column;gap:4px;margin-bottom:12px}.hc-facility-common-head h2{font-size:20px}.hc-facility-common-grid{display:flex;flex-wrap:wrap;gap:8px;border:0;background:transparent;overflow:visible}.hc-facility-common-grid>div,.hc-facility-common-grid>div+div{flex:1 1 calc(50% - 4px);padding:10px 11px;border:1px solid var(--hc-line);border-radius:10px;background:#fff}.hc-facility-common-grid>div:last-child:nth-child(odd){flex-basis:100%}.hc-facility-common-grid dd{margin:3px 0 0;font-size:17px}.hc-facility-common-grid span{display:none}.hc-facility-common-source{margin-top:10px}}
+@media(max-width:760px){.hc-facility-common{padding:16px 14px 13px}.hc-facility-common-head{align-items:start;flex-direction:column;gap:4px;margin-bottom:12px}.hc-facility-common-head h2{font-size:20px}.hc-facility-common-grid{display:flex;flex-wrap:wrap;gap:8px;border:0;background:transparent;overflow:visible}.hc-facility-common-grid>div,.hc-facility-common-grid>div+div{flex:1 1 calc(50% - 4px);padding:10px 11px;border:1px solid var(--hc-line);border-radius:10px;background:#fff}.hc-facility-common-grid>div:last-child:nth-child(odd){flex-basis:100%}.hc-facility-common-grid dd{margin:3px 0 0;font-size:17px}.hc-facility-common-grid span{display:none}.hc-facility-common-grid dd span{display:inline}.hc-facility-common-source{margin-top:10px}}
 /** SOFTM-DETAIL-COMMON-SUMMARY END */
 /** SOFTM-FULL-DETAIL-INFO START 날짜:20261205 : 전체 상세의 주 콘텐츠를 공단 상세정보로 구성하고 상담 확인·비용·위치는 뒤에서 분리 */
 .hc-facility-info-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;align-items:start}
