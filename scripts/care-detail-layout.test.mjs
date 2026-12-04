@@ -163,7 +163,7 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(partial, /준비 중/);
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-toolbar-overlay3/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-detail-info-tabs1/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-swipe-continuous1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
@@ -194,7 +194,7 @@ test('상세 상단은 담기 행동 다음에 핵심 정보와 필요한 확인
  assert.match(mapHtml,/care-detail-title-row"><h3 id="detailName"><\/h3><div class="care-popup-basket-action" id="detailBasketAction"><\/div><\/div>/);
  assert.match(detailLayoutCss,/\.care-detail-title-row \{[\s\S]*?display: flex;[\s\S]*?align-items: center;/);
  assert.match(detailLayoutCss,/\.care-detail-title-row #detailName \{[\s\S]*?text-overflow: ellipsis;[\s\S]*?white-space: nowrap;/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-toolbar-overlay3/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-detail-info-tabs1/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-swipe-continuous1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
@@ -216,3 +216,45 @@ test('팝업 확장·닫기 조작은 오른쪽 끝에 압축하고 중복 지�
  assert.doesNotMatch(detailLayoutJs,/#detailRegion|care-detail-identity/);
 });
 /** SOFTM-DETAIL-TOOLBAR-ACTIONS END */
+
+/** SOFTM-DETAIL-INFO-TABS START 날짜:20261204 : 공단 상세 탭의 접근성 연결과 기관 기본정보 묶음 배치를 회귀검사 */
+const officialFieldsContext={URL,location:new URL('https://dolbomhannun.kr/')};
+const officialFieldsSource=mapHtml.slice(mapHtml.indexOf('const OFFICIAL_FIELD_GROUPS='),mapHtml.indexOf('function officialTableHtml('));
+vm.runInNewContext([mapHtml.match(/^const \$=.*\besc=.*$/m)[0],officialFieldsSource].join('\n'),officialFieldsContext);
+
+test('공단 기관 기본정보는 연락·방문·등록·안전 묶음 순서로 배치한다',()=>{
+ const html=officialFieldsContext.officialFieldsHtml({
+  '전문인배상책임보험':'Y','지정일자':'2023.07.01','교통편':'지하철역에서 도보 5분','전화번호':'032-348-7866','운영시간':'24시간 연중무휴','주차시설':'지하주차장','제공서비스':'노인요양시설','홈페이지 주소':'https://example.org/info'
+ });
+ const positions=['연락·운영','방문 안내','등록·서비스','안전·보험'].map(label=>html.indexOf(label));
+ assert.ok(positions.every(position=>position>=0));
+ assert.deepEqual([...positions].sort((a,b)=>a-b),positions);
+ assert.equal((html.match(/class="official-info-group /g)||[]).length,4);
+ assert.match(html,/<dl class="official-field-grid">/);
+ assert.match(html,/<dt>전화번호<\/dt><dd><a class="official-value-action" href="tel:0323487866">/);
+ assert.match(html,/official-status is-positive">가입·제공/);
+});
+
+test('홈페이지는 실제 외부 주소만 연결하고 안내 문구는 원문으로 표시한다',()=>{
+ const render=officialFieldsContext.officialFieldsHtml;
+ assert.match(render({'홈페이지 주소':'care.example.org/visit'}),/href="https:\/\/care\.example\.org\/visit"/);
+ const plain=render({'홈페이지 주소':'준비중(블로그 운영 ilove230701.)'});
+ assert.doesNotMatch(plain,/href=/);
+ assert.match(plain,/준비중\(블로그 운영 ilove230701\.\)/);
+});
+
+test('상·하위 상세 탭은 패널 연결과 방향키·Home·End 이동을 제공한다',()=>{
+ assert.match(mapHtml,/id="detailTabBasic"[^>]+aria-controls="detailBasic"[^>]+tabindex="0">한눈 요약/);
+ assert.match(mapHtml,/id="detailTabOfficial"[^>]+aria-controls="detailOfficial"[^>]+tabindex="-1">공단 상세/);
+ assert.match(mapHtml,/id="officialTab\$\{x\.tab\}"[^>]+aria-controls="officialPanel"[^>]+tabindex=/);
+ assert.match(mapHtml,/function bindTabKeyboard\(tablist,selector\)/);
+ for(const key of ['ArrowRight','ArrowLeft','Home','End'])assert.match(mapHtml,new RegExp(`key==='${key}'`));
+ assert.match(mapHtml,/button\.tabIndex=active\?0:-1/);
+ assert.match(mapHtml,/activeButton\?\.scrollIntoView\(\{block:'nearest',inline:'nearest'\}\)/);
+ assert.match(detailLayoutCss,/SOFTM-DETAIL-INFO-TABS START 날짜:20261204/);
+ assert.match(detailLayoutCss,/\.detail-main-tab\.active \{[\s\S]*?background: #00594f;/);
+ assert.match(detailLayoutCss,/\.official-tab\.active::after \{ background: #00675c; \}/);
+ assert.match(detailLayoutCss,/\.official-info-groups \{[\s\S]*?grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(detailLayoutCss,/@media \(max-width: 640px\) \{[\s\S]*?\.official-info-groups \{ grid-template-columns: minmax\(0,1fr\)/);
+});
+/** SOFTM-DETAIL-INFO-TABS END */
