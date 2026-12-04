@@ -55,16 +55,18 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  const comparison=readFileSync(new URL('../care-comparison-workspace.js',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
  const css=readFileSync(new URL('../care-service.css',import.meta.url),'utf8');
- const summaryIndex=source.indexOf('facilityCommonSummary(row');
+ const renderStart=source.indexOf('content.innerHTML=`${facilityCommonSummary(row');
+ const summaryIndex=source.indexOf('facilityCommonSummary(row',renderStart);
+ const toggleIndex=source.indexOf('hc-detail-view-toggle',renderStart);
  const infoPanelIndex=source.indexOf('data-facility-panel="info"');
  const photoPanelIndex=source.indexOf('data-facility-panel="photos"');
- assert.ok(summaryIndex>=0&&summaryIndex<infoPanelIndex&&summaryIndex<photoPanelIndex);
+ assert.ok(renderStart>=0&&summaryIndex<toggleIndex&&toggleIndex<infoPanelIndex&&toggleIndex<photoPanelIndex);
  assert.match(source,/facilityCommonMetricKeys=new Set\(\['evaluation','capacity','nursing','caregiver','designated'\]\)/);
  assert.match(source,/omitMetrics:\[\.\.\.facilityCommonMetricKeys\]/);
  assert.match(comparison,/const omittedMetrics = new Set/);
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.match(html,/care-service\.css\?v=20261204-common-summary1/);
- assert.match(html,/care-pages\.mjs\?v=20261204-common-summary1/);
+ assert.match(html,/care-pages\.mjs\?v=20261204-common-summary2/);
  assert.match(css,/SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204/);
 });
 /** SOFTM-DETAIL-COMMON-SUMMARY END */
