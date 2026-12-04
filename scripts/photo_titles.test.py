@@ -1,10 +1,37 @@
 # /** SOFTM-PHOTO-FULL-TITLE START 날짜:20260904 : 게시글 제목 추출과 기존 사진 메타데이터 보존을 검증 */
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+import collect_missing_nhis_photos as photo_collection
 import sync_nhis_static as sync
 
 
 class PhotoTitleTests(unittest.TestCase):
+    def test_photo_list_zero_limit_keeps_every_item(self):
+        items = "".join(
+            f'<li><a href="/npbs/r/a/201/selectBlbdArtiDtl.web?id={index}"><img src="/npbs/attachfile/sendFileThumbnailTop.web?keyValue=ST{index:06d}"></a><a href="/npbs/r/a/201/selectBlbdArtiDtl.web?id={index}">사진 {index}</a></li>'
+            for index in range(1, 4)
+        )
+        self.assertEqual(len(sync.parse_photos(f"<ul>{items}</ul>", 0)), 3)
+        self.assertEqual(len(sync.parse_photos(f"<ul>{items}</ul>", 2)), 2)
+
+    def test_unlimited_collection_fetches_every_source_page(self):
+        first = '<ul><li><a href="/npbs/r/a/201/selectBlbdArtiDtl.web?id=1"><img src="/npbs/attachfile/sendFileThumbnailTop.web?keyValue=ST000001"></a></li></ul><script>totalPageCount: 2</script>'
+        second = '<ul><li><a href="/npbs/r/a/201/selectBlbdArtiDtl.web?id=2"><img src="/npbs/attachfile/sendFileThumbnailTop.web?keyValue=ST000002"></a></li></ul>'
+        session = Mock()
+        session.get.return_value.text = first
+        session.post.return_value.text = second
+        with patch.object(sync.requests, "Session", return_value=session):
+            result = sync.collect_photos({"id": "24119000037"}, "B03", 0, "fixture")
+        self.assertEqual(result["count"], 2)
+        self.assertTrue(result["collectionComplete"])
+        self.assertEqual((result["sourcePageCount"], result["collectedPageCount"]), (2, 2))
+
+    def test_capped_legacy_file_is_selected_until_full_collection(self):
+        legacy = {"id": "1", "count": 10, "photos": [{}] * 10, "checkedAt": "2026-01-01"}
+        complete = {**legacy, "count": 230, "photos": [{}] * 230, "collectionComplete": True}
+        self.assertTrue(photo_collection.needs_collection(legacy, "1", True))
+        self.assertFalse(photo_collection.needs_collection(complete, "1", True))
+
     def test_full_title_keeps_parentheses_and_entities(self):
         parser = sync.PhotoTitleParser()
         parser.feed('<span class="other">메뉴</span><span class="tbl_tit f_l">즐거운 <b>체조</b> &amp; 음악 (20220401)</span><p>작성자</p>')

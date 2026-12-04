@@ -649,7 +649,7 @@ class PhotoListParser(HTMLParser):
                 self.in_item, self.current = False, {}
 
 
-def parse_photos(page_html: str, max_photos: int, page_number: int = 1) -> list[dict[str, str | int]]:
+def parse_photos(page_html: str, max_photos: int = 0, page_number: int = 1) -> list[dict[str, str | int]]:
     parser = PhotoListParser()
     parser.feed(page_html)
     photos: list[dict[str, str | int]] = []
@@ -664,7 +664,7 @@ def parse_photos(page_html: str, max_photos: int, page_number: int = 1) -> list[
             "category": "", "categoryContext": "전체", "thumbnailUrl": item["thumbnailUrl"], "url": item["url"],
             "detailUrl": item.get("detailUrl", ""), "page": page_number, "alt": item.get("title") or f"기관 등록사진 {len(photos) + 1}",
         })
-        if len(photos) >= max_photos:
+        if max_photos > 0 and len(photos) >= max_photos:
             break
     return photos
 
@@ -719,18 +719,27 @@ def collect_photos(institution: dict[str, Any], service_code: str, max_photos: i
     session.headers.update({"User-Agent": "NationwideCareStaticCollector/1.0", "Accept-Language": "ko-KR,ko;q=0.9"})
     response = session.get(PHOTO_PAGE, params=params, timeout=(8, 25))
     response.raise_for_status()
-    photos = parse_photos(response.text, max_photos, 1)
+    # /** SOFTM-NHIS-ALL-PHOTOS START 날짜:20261205 : 0은 제한 없음으로 해석하고 공단 사진의 마지막 페이지까지 수집 */
+    limit = max(0, int(max_photos or 0))
+    first_page = parse_photos(response.text, 0, 1)
+    photos = first_page[:limit] if limit else first_page
+    truncated = bool(limit and len(first_page) > limit)
     total_match = re.search(r"totalPageCount:\s*(\d+)", response.text)
     total_pages = int(total_match.group(1)) if total_match else 1
     page_number = 2
-    while len(photos) < max_photos and page_number <= total_pages:
+    while not truncated and (not limit or len(photos) < limit) and page_number <= total_pages:
         page_response = session.post(PHOTO_PAGE, data={
             **params, "blbdId": "2203", "rcdCnt": "12", "artiCtgryVl": "", "pgmId": "npra201t18s",
             "pageInfo.pageSize": "10", "pageInfo.recordCountPerPage": "12", "pageInfo.currentPageNo": str(page_number),
         }, timeout=(8, 25))
         page_response.raise_for_status()
         existing_keys = {photo["key"] for photo in photos}
-        photos.extend(photo for photo in parse_photos(page_response.text, max_photos - len(photos), page_number) if photo["key"] not in existing_keys)
+        page_photos = [photo for photo in parse_photos(page_response.text, 0, page_number) if photo["key"] not in existing_keys]
+        if limit:
+            remaining = limit - len(photos)
+            truncated = len(page_photos) > remaining
+            page_photos = page_photos[:remaining]
+        photos.extend(page_photos)
         page_number += 1
         time.sleep(random.uniform(0.15, 0.45))
     # /** SOFTM-PHOTO-FULL-TITLE START 날짜:20260904 : 이후 사진 수집에서도 줄임표가 포함된 목록 제목을 그대로 저장하지 않도록 보완 */
@@ -741,7 +750,9 @@ def collect_photos(institution: dict[str, Any], service_code: str, max_photos: i
             photo["titleStatus"] = "unavailable"
     # /** SOFTM-PHOTO-FULL-TITLE END */
     checked_at = now_iso()
-    return {"schemaVersion": SCHEMA_VERSION, "institutionId": institution["id"], "id": institution["id"], "institutionTypeCode": service_code, "serviceCode": service_code, "checkedAt": checked_at, "collectedAt": checked_at, "mode": mode, "categoryContext": "전체", "photos": photos, "count": len(photos), "source": "longtermcare.or.kr public photo page"}
+    collection_complete = not truncated and page_number > total_pages
+    return {"schemaVersion": SCHEMA_VERSION, "institutionId": institution["id"], "id": institution["id"], "institutionTypeCode": service_code, "serviceCode": service_code, "checkedAt": checked_at, "collectedAt": checked_at, "mode": mode, "categoryContext": "전체", "collectionComplete": collection_complete, "collectionLimit": limit or None, "sourcePageCount": total_pages, "collectedPageCount": min(total_pages, max(0, page_number - 1)), "photos": photos, "count": len(photos), "source": "longtermcare.or.kr public photo page"}
+    # /** SOFTM-NHIS-ALL-PHOTOS END */
 
 
 def select_institutions(args: argparse.Namespace, catalog: list[dict[str, Any]], changed_ids: set[str]) -> list[dict[str, Any]]:
@@ -910,7 +921,9 @@ def main() -> int:
                 unchanged_count += 1
             else:
                 try:
-                    max_photos = min(30, max(1, int(os.getenv("NHIS_MAX_PHOTOS_PER_INSTITUTION", "10"))))
+                    # SOFTM-NHIS-ALL-PHOTOS 날짜:20261205 : all·0은 공단 등록사진 전체 페이지 수집
+                    raw_photo_limit = os.getenv("NHIS_MAX_PHOTOS_PER_INSTITUTION", "all").strip().lower()
+                    max_photos = 0 if raw_photo_limit in {"", "0", "all", "unlimited"} else max(1, int(raw_photo_limit))
                     photo_mode = os.getenv("NHIS_PHOTO_MODE", "remote").strip().lower()
                     write_json(path, collect_photos(institution, service_code, max_photos, photo_mode))
                     photo_success += 1

@@ -91,7 +91,12 @@ def main():
         payload = read(path)
         assert payload.get("id") == path.stem and ID_PATTERN.fullmatch(path.stem), f"사진 기관기호 경로 불일치: {path}"
         photos = payload.get("photos", [])
-        assert payload.get("count") == len(photos) and len(photos) <= 10, f"사진 count/기본 상한 오류: {path.stem}"
+        assert payload.get("count") == len(photos), f"사진 count 오류: {path.stem}"
+        keys = [photo.get("key") for photo in photos]
+        assert len(keys) == len(set(keys)), f"사진 키 중복: {path.stem}"
+        if payload.get("collectionComplete"):
+            assert payload.get("collectionLimit") in {None, 0}, f"전체 수집 파일에 상한이 남아 있습니다: {path.stem}"
+            assert int(payload.get("collectedPageCount", -1)) == int(payload.get("sourcePageCount", -2)), f"사진 전체 페이지 미완주: {path.stem}"
         for photo in photos:
             assert photo.get("thumbnailUrl", "").startswith("https://www.longtermcare.or.kr/npbs/attachfile/"), f"허용되지 않은 사진 URL: {path.stem}"
             assert set(("key", "title", "date", "category", "categoryContext", "thumbnailUrl", "detailUrl", "page")).issubset(photo), f"사진 메타데이터 누락: {path.stem}"

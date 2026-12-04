@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""기존 사진정보를 보존하면서 공단 사진 미수집 기관만 재개 가능한 방식으로 수집한다."""
+"""공단 사진 미수집 기관과 과거 상한에 걸린 기관을 재개 가능한 방식으로 수집한다."""
 
 # /** SOFTM-NHIS-MISSING-PHOTOS START 날짜:20260904 : 상세 완료 체크포인트와 기존 사진을 건드리지 않고 사진만 안전하게 채우기 위한 전용 실행기 */
 import argparse
@@ -16,6 +16,7 @@ import sync_nhis_static as sync
 
 DATA = sync.DATA_ROOT
 STOP = threading.Event()
+LEGACY_PHOTO_CAP = 10
 
 
 def photo_path(institution_id):
@@ -27,6 +28,13 @@ def valid_photo(document, institution_id):
             and isinstance(document.get("photos"), list)
             and document.get("count") == len(document["photos"])
             and bool(document.get("checkedAt")))
+
+
+def needs_collection(document, institution_id, refresh_capped=False):
+    if not valid_photo(document, institution_id):
+        return True
+    return bool(refresh_capped and not document.get("collectionComplete")
+                and int(document.get("count") or 0) >= LEGACY_PHOTO_CAP)
 
 
 def fetch_photo(institution, max_photos):
@@ -58,7 +66,7 @@ def fetch_photo(institution, max_photos):
 def save_progress(state, failures):
     photo_ids = sorted(path.stem for path in (DATA / "photos").glob("*/*.json"))
     state.update(updatedAt=sync.now_iso(), photoManifestCount=len(photo_ids),
-                 remaining=state["catalogCount"] - len(photo_ids))
+                 remaining=max(0, state["candidateCount"] - state["success"]))
     sync.write_json(DATA / "checkpoints" / "photos-missing.json", state)
     sync.write_json(DATA / "failures" / "photos.json", {
         "schemaVersion": 1, "generatedAt": state["updatedAt"], "items": list(failures.values())})
@@ -69,20 +77,21 @@ def save_progress(state, failures):
     print(json.dumps(state, ensure_ascii=False), flush=True)
 
 
-def run(workers=3, max_photos=10, limit=0):
+def run(workers=3, max_photos=0, limit=0, refresh_capped=False, institution_ids=None):
     catalog = sync.load_json(DATA / "catalog.json", {})["institutions"]
-    missing = [item for item in catalog
-               if not valid_photo(sync.load_json(photo_path(item["id"]), {}), item["id"])]
-    targets = missing[:limit] if limit else missing
-    target_ids = {item["id"] for item in missing}
+    requested = {str(value) for value in (institution_ids or [])}
+    candidates = [item for item in catalog if (not requested or item["id"] in requested)
+                  and needs_collection(sync.load_json(photo_path(item["id"]), {}), item["id"], refresh_capped)]
+    targets = candidates[:limit] if limit else candidates
+    target_ids = {item["id"] for item in candidates}
     failures = {item["id"]: item for item in
                 sync.load_json(DATA / "failures" / "photos.json", {}).get("items", [])
                 if item["id"] in target_ids}
-    state = {"schemaVersion": 1, "scope": ["photos"], "mode": "missing-only",
+    state = {"schemaVersion": 1, "scope": ["photos"], "mode": "capped-refresh" if refresh_capped else "missing-only",
              "startedAt": sync.now_iso(), "catalogCount": len(catalog),
-             "targets": len(targets), "preserved": len(catalog) - len(missing),
+             "candidateCount": len(candidates), "targets": len(targets), "preserved": len(catalog) - len(candidates),
              "processed": 0, "success": 0, "failed": 0, "withPhotos": 0,
-             "empty": 0, "photoUrls": 0, "workers": workers, "status": "running"}
+             "empty": 0, "photoUrls": 0, "workers": workers, "maxPhotos": max_photos or "all", "status": "running"}
     save_progress(state, failures)
     iterator = iter(targets)
     rate_limited = False
@@ -119,7 +128,7 @@ def run(workers=3, max_photos=10, limit=0):
                     save_progress(state, failures)
                 submit_next()
     state["status"] = ("rate-limited" if rate_limited else "stopped" if STOP.is_set()
-                       else "partial" if failures or len(targets) < len(missing) else "complete")
+                       else "partial" if failures or len(targets) < len(candidates) else "complete")
     save_progress(state, failures)
     return 0 if state["status"] == "complete" else 2
 
@@ -127,8 +136,13 @@ def run(workers=3, max_photos=10, limit=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, choices=range(1, 4), default=3)
-    parser.add_argument("--max-photos", type=int, choices=range(1, 31), default=10)
+    parser.add_argument("--max-photos", type=int, choices=range(0, 1001), default=0,
+                        help="기관당 상한. 0은 공단의 전체 페이지를 수집합니다.")
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--refresh-capped", action="store_true",
+                        help="과거 10장 상한에 걸렸고 전체 수집 완료 표시가 없는 기관을 다시 수집합니다.")
+    parser.add_argument("--institution", action="append", default=[],
+                        help="지정한 기관기호만 처리합니다. 여러 번 지정할 수 있습니다.")
     args = parser.parse_args()
     if args.limit < 0:
         parser.error("--limit은 0 이상이어야 합니다.")
@@ -139,7 +153,7 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             parser.error("다른 사진 전용 수집기가 이미 실행 중입니다.")
-        return run(args.workers, args.max_photos, args.limit)
+        return run(args.workers, args.max_photos, args.limit, args.refresh_capped, args.institution)
 
 
 if __name__ == "__main__":
