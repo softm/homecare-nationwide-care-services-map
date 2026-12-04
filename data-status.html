@@ -31,7 +31,7 @@
   }
   </script>
   <link rel="stylesheet" href="seo-landing.css?v=20260904-3">
-  <link rel="stylesheet" href="data-status.css?v=20261205-photo-progress1">
+  <link rel="stylesheet" href="data-status.css?v=20261205-photo-chain1">
 <!-- SOFTM-BRAND-ICON START 날짜:20260913 : 모든 진입 페이지의 탭과 홈 화면 아이콘을 같은 브랜드로 연결 -->
 <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 64x64">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -169,7 +169,7 @@
           <table class="status-table">
             <thead><tr><th scope="col">작업</th><th scope="col">실행 시각</th><th scope="col">수집 모드</th><th scope="col">수집 범위</th><th scope="col">API 호출 상한</th><th scope="col">갱신 목적</th></tr></thead>
             <tbody>
-              <tr><th scope="row">전체 사진 이관</th><td>매일 01:13</td><td><code>photos-full</code></td><td>미완료 사진</td><td class="number-cell">최대 1,200곳</td><td>과거 10장 제한 자료를 마지막 페이지까지 재개</td></tr>
+              <tr><th scope="row">전체 사진 이관</th><td>완료까지 연속 실행<br><small>복구: 매일 01:13</small></td><td><code>photos-full</code></td><td>미완료 사진</td><td class="number-cell">회당 최대 1,200곳</td><td>결과를 보존한 뒤 다음 미완료 배치를 자동 연결</td></tr>
               <tr><th scope="row">매일 증분 갱신</th><td>매일 03:23</td><td><code>incremental</code></td><td>전체</td><td class="number-cell">900회</td><td>신규·변경 기관 반영</td></tr>
               <tr><th scope="row">매일 순환 갱신</th><td>매일 04:41</td><td><code>rotation</code></td><td>상세·사진</td><td class="number-cell">6,800회</td><td>14개 샤드 순환 갱신</td></tr>
               <tr><th scope="row">월간 원본 갱신</th><td>매월 1일 05:17</td><td><code>incremental</code></td><td>목록·평가</td><td class="number-cell">300회</td><td>시설현황·평가 원본 점검</td></tr>
@@ -193,7 +193,7 @@
   <footer>
     <div class="container"><a href="index.html">돌봄한눈</a> <span>공개자료 기반 요양·돌봄기관 검색·비교</span></div>
   </footer>
-  <script type="module" src="data-status.js?v=20261205-photo-progress1"></script>
+  <script type="module" src="data-status.js?v=20261205-photo-chain1"></script>
 </body>
 </html>
 <!-- SOFTM-DATA-STATUS END -->

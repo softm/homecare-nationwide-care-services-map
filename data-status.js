@@ -128,7 +128,7 @@ export function buildPhotoMigrationProgress(manifest) {
     status = '공단 응답 대기';
     tone = 'warn';
   } else if (photo.status === 'partial') {
-    status = '다음 정기 실행 대기';
+    status = '다음 배치 연결 대기';
     tone = 'running';
   } else if (total) {
     status = '전체 이관 중';
@@ -306,9 +306,9 @@ function renderPhotoMigration() {
   document.getElementById('photoMigrationRemaining').textContent = progress?.available ? `${formatNumber(progress.remaining)}곳` : '—';
   document.getElementById('photoMigrationUpdated').textContent = progress?.updatedAt ? formatKoreanDate(progress.updatedAt) : '첫 결과 반영 전';
   document.getElementById('photoMigrationMessage').textContent = active
-    ? `원격 수집이 실행 중입니다${active.number ? ` (#${active.number})` : ''}. 완료된 숫자는 실행 종료 후 공개 자료에 반영됩니다.`
+    ? `원격 수집이 실행 중입니다${active.number ? ` (#${active.number})` : ''}. 배치 결과를 반영한 뒤 남은 기관이 있으면 다음 실행이 자동으로 이어집니다.`
     : progress?.available
-      ? '매일 01:13에 미완료 기관을 최대 1,200곳씩 이어서 확인합니다.'
+      ? '미완료 기관을 최대 1,200곳씩 연속 실행합니다. 매일 01:13 일정은 중단 시 복구용입니다.'
       : '첫 전체사진 이관 실행이 공개 반영되면 완료율과 남은 기관 수가 표시됩니다.';
 }
 
