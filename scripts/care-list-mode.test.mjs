@@ -251,7 +251,8 @@ function setupListQuery() {
     let revision = 0, listMode = true, filtersApplied = 0, renderGate;
     const context = {
         URL, TYPE: 'facility', CONFIG: { sourceDate: '2026-09-30' }, refreshTimer: 0,
-        filtered: [], areaRows: [], careMatchRows: [], resultCount: 0, careUnresolvedCount: 0,
+        filtered: [], areaRows: [], careMatchRows: [], careMatchScope: '전국', careMatchPending: false, careMatchError: false,
+        resultCount: 0, careUnresolvedCount: 0, selected: new Set(),
         location: { href: 'https://dolbomhannun.kr/?type=facility&mode=list&basket=one#saved' },
         history: { state: { retained: true }, replaceState(state, title, url) { context.location.href = String(url); } },
         $: id => elements[id],
@@ -259,6 +260,8 @@ function setupListQuery() {
         clearTimeout() {}, setTimeout(callback) { timers.push(callback); },
         careViewportResearch: { cancel() {} }, closeDetail() {},
         CareListMode: { isList: () => listMode, renderSummary(rows, meta) { summaries.push({ ids: rows.map(row => row.i), meta }); } },
+        CareMapExperience: { refreshMatch() {} },
+        CareListSticky: { reset() {} },
         applyFilters() { filtersApplied++; },
         async renderList(query) {
             const ids = context.areaRows.map(row => row.i), gate = renderGate;
@@ -299,6 +302,26 @@ test('실제 목록 조회는 지도·좌표 변환 없이 전체 135개 결과�
     assert.equal(url.searchParams.get('basket'), 'one');
     assert.equal(url.hash, '#saved');
 });
+
+/** SOFTM-MAP-LIST-SAME-RESULT START 날짜:20261204 : 지도 56곳이 목록 전환에서 전국 결과로 바뀌지 않는지 검증 */
+test('지도에서 목록으로 전환하면 현재 지도 결과와 같은 기관 수만 표시한다', async () => {
+    const s = setupListQuery();
+    s.context.filtered = Array.from({ length: 5885 }, (_, index) => ({ i: `nation-${index}` }));
+    const mapRows = Array.from({ length: 56 }, (_, index) => ({ i: `map-${index}` }));
+    await s.context.restoreMapResultsInCareList({
+        rows: mapRows.slice(0, 40), matchRows: mapRows, count: 56, unresolved: 0,
+        selected: new Set(mapRows.map(row => row.i)), scope: '지도 영역 · 경기 부천시'
+    }, { current: () => true });
+    assert.equal(s.filtersApplied(), 0, '모드 전환만으로 전국 필터를 다시 실행하면 안 됩니다.');
+    assert.equal(s.context.areaRows.length, 56);
+    assert.equal(s.context.careMatchRows.length, 56);
+    assert.equal(s.context.resultCount, 56);
+    assert.equal(s.summaries[0].ids.length, 56);
+    assert.equal(s.rendered[0].length, 56);
+    assert.equal(s.summaries[0].meta.scope, '지도 영역 · 경기 부천시');
+    assert.match(s.elements.routeNote.textContent, /현재 지도에서 조회한 기관/);
+});
+/** SOFTM-MAP-LIST-SAME-RESULT END */
 
 test('대기 중 취소한 목록 조회는 필터·목록·완료 알림을 변경하지 않는다', async () => {
     const s = setupListQuery();
