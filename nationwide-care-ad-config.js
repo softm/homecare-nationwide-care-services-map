@@ -11,6 +11,7 @@ window.CARE_AD_CONFIG = {
   mode: 'hybrid',
   fallbackToDirect: true,
   placements: {
+    welcome: false, // SOFTM-OPTIONAL-ADS 날짜:20261204 : 노출 정책이 정해질 때까지 환영 팝업은 보존만 하고 표시하지 않음
     banner: true,
     listNative: true,
     listAfter: 6,

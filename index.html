@@ -253,7 +253,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <!-- SOFTM-WELCOME-MAP END -->
 <div class="toast" id="toast" hidden></div>
 <!-- SOFTM-PARTNER-ASSETS START 날짜:20260904 : 목록 광고 복구 설정과 공통 문의 연결을 함께 갱신 -->
-<script src="nationwide-care-ad-config.js?v=20261129-mobile-popup1"></script>
+<script src="nationwide-care-ad-config.js?v=20261204-optional-off1"></script><!-- SOFTM-OPTIONAL-ADS 날짜:20261204 : 환영 팝업 비노출 설정을 캐시 없이 적용 -->
 <script src="partner-inquiry-config.js?v=20260904-2"></script><!-- SOFTM-PARTNER-KEY 날짜:20260904 : 빈 키 설정 캐시 대신 수신 연결 설정을 읽도록 갱신 -->
 <script src="partner-inquiry.js?v=20261001-privacy1"></script><!-- SOFTM-PARTNER-OFFER 날짜:20260917 : 상품·예산 입력과 기존 접수 알림을 최신 캐시로 함께 적용 -->
 <!-- SOFTM-PARTNER-ASSETS END -->
@@ -306,7 +306,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <!-- SOFTM-LIST-VIEW END -->
 <!-- SOFTM-LIST-ANCHOR-ADS START 날짜:20260930 : 목록모드의 접기형 하단 광고를 기존 지면과 별도로 연결 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-list-ads.css?v=20260930-map1">
-<script src="care-list-ad-config.js?v=20261007-real1"></script> <!-- SOFTM-ANCHOR-REAL-AD 날짜:20261007 : 하단의 실제 광고 전용 설정을 즉시 반영 -->
+<script src="care-list-ad-config.js?v=20261204-optional-off1"></script> <!-- SOFTM-OPTIONAL-ADS 날짜:20261204 : 하단 고정 광고 비노출 설정을 캐시 없이 적용 -->
 <script src="care-list-ads.js?v=20261129-mobile-popup1"></script> <!-- SOFTM-ANCHOR-AD-LOAD 날짜:20261007 : 광고 로딩 대기와 미노출 공간 반환 처리를 반영 -->
 <!-- SOFTM-LIST-ANCHOR-ADS END -->
 <!-- SOFTM-LIST-STICKY START 날짜:20260930 : 위치·검색·결과를 단계적으로 고정하며 본문 전체를 스크롤 -->
@@ -419,10 +419,12 @@ function initCareAds(){clearTimeout(careBannerFallbackTimer);const config=careAd
 function initWelcomeAd(){
  const dialog=$('welcomeAdDialog'),host=$('welcomeAdHost');
  if(!dialog||!host||dialog.open||CareListMode.isList())return;
+ const config=careAdConfig();
+ if(config.placements?.welcome===false)return; // SOFTM-OPTIONAL-ADS 날짜:20261204 : 마크업·광고 코드는 유지하고 운영 옵션으로만 환영 팝업 중지
  const url=new URL(location.href);
  if(url.searchParams.has('institution')||url.searchParams.has('basket')||url.searchParams.has('photoInstitution')||url.hash.includes('basket='))return;
  try{if(sessionStorage.getItem('careWelcomeAdShown'))return;}catch{}
- const config=careAdConfig(),slot=config.kakao?.welcome?.mobile;
+ const slot=config.kakao?.welcome?.mobile;
  const app=Boolean(window.CARE_NATIVE_ADS);
  const usesAppPermission=app && /\bDolbomWelcomeAdFit\/1\b/.test(window.navigator.userAgent);
  const status=$('welcomeAdStatus'),toggle=$('welcomeAdStatusToggle');
