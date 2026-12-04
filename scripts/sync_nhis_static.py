@@ -26,6 +26,7 @@ from urllib.parse import urljoin
 import openpyxl
 import requests
 from care_categories import CATEGORY_CODES, category_for  # SOFTM-CARE-CATEGORIES 날짜:20260904 : 지도와 수집 카탈로그에 동일한 기본 급여 분류를 적용
+from nhis_evaluations import build_evaluation_document, read_evaluation_rows, write_evaluation_history_shards  # SOFTM-EVALUATION-HISTORY 날짜:20261205 : 평가 원본 전체 행 정규화와 브라우저용 묶음을 독립 모듈에서 공유
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -570,27 +571,11 @@ def merge_detail_document(existing: dict[str, Any], institution: dict[str, Any],
     }
 
 
-def evaluation_rows() -> dict[str, Any]:
-    path = latest_source("nhis_longtermcare_evaluations_*.csv", "평가 결과")
-    latest: dict[str, dict[str, tuple[str, dict[str, Any]]]] = defaultdict(dict)
-    with path.open(encoding="cp949", newline="") as handle:
-        for row in csv.DictReader(handle):
-            institution_id = digits(row.get("장기요양기관기호"))
-            service = clean(row.get("급여종류"))
-            date = clean(row.get("평가일자"))
-            previous = latest[institution_id].get(service)
-            if previous and previous[0] >= date:
-                continue
-            latest[institution_id][service] = (date, {
-                "service": service, "evaluation": clean(row.get("평가구분")), "date": date,
-                "grade": clean(row.get("평가등급")), "score": number(row.get("평가총점")),
-                "operation": number(row.get("기관운영")), "safety": number(row.get("환경및안전")),
-                "rights": number(row.get("수급자권리보장")), "process": number(row.get("급여제공과정")),
-                "result": number(row.get("급여제공결과")), "operation2025": number(row.get("기관운영(2025)")),
-                "respect2025": number(row.get("수급자존중(2025)")), "service2025": number(row.get("서비스제공(2025)")),
-                "result2025": number(row.get("서비스결과(2025)")),
-            })
-    return {institution_id: [value for _, value in sorted(items.values(), key=lambda pair: pair[0], reverse=True)] for institution_id, items in sorted(latest.items())}
+def evaluation_rows(path: Path | None = None) -> dict[str, Any]:
+    # /** SOFTM-EVALUATION-HISTORY START 날짜:20261205 : 기관·급여별 최신 행만 남기던 처리 대신 공식 CSV의 연도별 평가 이력을 모두 보존 */
+    source_path = path or latest_source("nhis_longtermcare_evaluations_*.csv", "평가 결과")
+    return read_evaluation_rows(source_path)
+    # /** SOFTM-EVALUATION-HISTORY END */
 
 
 class PhotoListParser(HTMLParser):
@@ -860,9 +845,12 @@ def main() -> int:
         write_json(DATA_ROOT / "changes.json", {"schemaVersion": SCHEMA_VERSION, "generatedAt": generated_at, **changes})
     evaluations_document = load_json(DATA_ROOT / "evaluations.json", {"institutions": {}})
     if "evaluations" in scopes:
-        evaluations = evaluation_rows()
-        evaluations_document = {"schemaVersion": SCHEMA_VERSION, "generatedAt": generated_at, "source": "data.go.kr:15104801", "count": len(evaluations), "institutions": evaluations}
+        # /** SOFTM-EVALUATION-HISTORY START 날짜:20261205 : 기관 수와 평가 이력 수·연도별 수를 분리해 원본 전체 반영 여부를 검증 가능하게 기록 */
+        evaluation_path = latest_source("nhis_longtermcare_evaluations_*.csv", "평가 결과")
+        evaluations_document = build_evaluation_document(evaluation_path, generated_at)
+        # /** SOFTM-EVALUATION-HISTORY END */
         write_json(DATA_ROOT / "evaluations.json", evaluations_document)
+        write_evaluation_history_shards(evaluations_document["institutions"], DATA_ROOT / "evaluation-history", generated_at)  # SOFTM-EVALUATION-HISTORY 날짜:20261205 : 단일 기관 화면이 전국 평가 파일 전체를 내려받지 않도록 앞 두 자리별 압축 묶음 생성
     evaluations = evaluations_document.get("institutions", {})
 
     targets = select_institutions(args, catalog, changed_ids)

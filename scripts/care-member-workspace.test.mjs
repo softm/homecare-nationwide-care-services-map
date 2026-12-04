@@ -41,9 +41,9 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.match(source,/const selected=view==='photos'/);
  assert.match(source,/const manifest=await CareData\.manifest\(\),isNhis=manifest\[type\]\.source==='nhis'/);
  assert.doesNotMatch(source,/지도와 상세 공개정보/);
- assert.match(html,/nhis-static-data\.js\?v=20260904-2/);
+ assert.match(html,/nhis-static-data\.js\?v=20261205-evaluation-history1/);
  assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
- assert.match(html,/care-service\.css\?v=20261205-full-detail1/); // SOFTM-FULL-DETAIL-INFO 날짜:20261205 : 전체 상세정보 스타일 캐시 버전을 검증
+ assert.match(html,/care-service\.css\?v=20261205-evaluation-history1/); // SOFTM-EVALUATION-HISTORY 날짜:20261205 : 평가회차 선택 스타일 캐시 버전을 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
 });
@@ -65,8 +65,8 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.match(comparison,/const omittedMetrics = new Set/);
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
- assert.match(html,/care-service\.css\?v=20261205-full-detail1/);
- assert.match(html,/care-pages\.mjs\?v=20261205-full-detail1/);
+ assert.match(html,/care-service\.css\?v=20261205-evaluation-history1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-evaluation-history1/);
  assert.match(css,/SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204/);
 });
 /** SOFTM-DETAIL-COMMON-SUMMARY END */
@@ -84,6 +84,20 @@ test('전체 상세는 공단 상세정보를 항목별로 표시하고 방문 �
  assert.match(css,/\.hc-facility-info-layout/);
 });
 /** SOFTM-FULL-DETAIL-INFO END */
+
+/** SOFTM-EVALUATION-HISTORY START 날짜:20261205 : 전체 상세의 평가회차 선택과 2025년 개편 영역 연결을 기본 검사 */
+test('전체 상세는 선택 기관의 평가 묶음만 읽고 연도별 세부 점수를 전환한다',()=>{
+ const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
+ const loader=readFileSync(new URL('../nhis-static-data.js',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../care-service.css',import.meta.url),'utf8');
+ assert.match(loader,/evaluation-history\/\$\{key\.slice\(0,2\)\}\.json\.gz/);
+ assert.match(source,/globalThis\.NhisStaticData\.evaluations\(row\.i\)/);
+ assert.match(source,/data-evaluation-select/);
+ for(const field of ['operation2025','respect2025','service2025','result2025'])assert.match(source,new RegExp(field));
+ assert.match(source,/2025년 정기평가부터 평가영역이 5개에서 4개로 변경/);
+ assert.match(css,/\.hc-evaluation-history-control select/);
+});
+/** SOFTM-EVALUATION-HISTORY END */
 
 /** SOFTM-RECIPIENT-RETURN START 날짜:20261121 : 대상자 입력 복귀를 허용해도 외부 주소·임의 해시를 허용하지 않는지 확인 */
 test('대상자 입력 복귀 위치만 보존하고 외부 로그인 복귀 주소를 차단한다',async t=>{

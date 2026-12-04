@@ -6,6 +6,7 @@ import gzip
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 
@@ -27,6 +28,7 @@ def read(path):
 def main():
     manifest = read(DATA / "manifest.json")
     catalog = read(DATA / "catalog.json")
+    evaluations = read(DATA / "evaluations.json")
     assert manifest.get("schemaVersion") == 1, "manifest schemaVersion이 1이 아닙니다."
     assert manifest.get("detailProfile") == "official-page-tabs-11-14-19-v1", "공단 화면 보완 상세 규격이 아닙니다." # SOFTM-NHIS-OFFICIAL-PAGE 날짜:20260903 : 예전 상세 규격의 배포를 차단
     assert isinstance(manifest.get("completedShards"), list), "manifest completedShards가 없습니다."
@@ -62,6 +64,38 @@ def main():
     # /** SOFTM-NHIS-GZIP END */
     required_categories = {"facility", "daycare", "home-care", "home-nursing", "home-bath", "short-stay"}
     assert required_categories.issubset(categories), f"급여종류 누락: {sorted(required_categories - categories)}"
+
+    # /** SOFTM-EVALUATION-HISTORY START 날짜:20261205 : 공식 평가 CSV의 모든 연도 이력이 정규화 뒤에도 보존되는지 전체 검사 */
+    evaluation_institutions = evaluations.get("institutions", {})
+    evaluation_rows = [row for rows in evaluation_institutions.values() for row in rows]
+    evaluation_years = Counter(str(row.get("year")) for row in evaluation_rows if row.get("year"))
+    evaluation_keys = [
+        (institution_id, row.get("service"), row.get("evaluation"), row.get("date"))
+        for institution_id, rows in evaluation_institutions.items() for row in rows
+    ]
+    assert evaluations.get("count") == len(evaluation_institutions), "평가 기관 수가 실제 기관 묶음과 다릅니다."
+    assert evaluations.get("recordCount") == len(evaluation_rows), "평가 이력 수가 실제 행 수와 다릅니다."
+    assert len(evaluation_rows) >= 27_947, "공식 평가 원본의 과거 이력이 다시 제거됐습니다."
+    assert evaluations.get("years") == dict(sorted(evaluation_years.items())), "평가연도별 건수 메타데이터가 실제 이력과 다릅니다."
+    assert {"2021", "2023", "2024", "2025"}.issubset(evaluation_years), "필수 평가회차가 누락됐습니다."
+    assert len(evaluation_keys) == len(set(evaluation_keys)), "기관·급여·평가회차·평가일이 같은 평가 이력이 중복됐습니다."
+    assert any(row.get("year") == 2021 and str(row.get("date", "")).startswith("2022-") for row in evaluation_rows), "2022년까지 연장된 2021년 평가 이력이 누락됐습니다."
+    assert any(row.get("year") == 2025 and row.get("service2025") is not None for row in evaluation_rows), "2025년 개편 평가영역 점수가 누락됐습니다."
+    shard_files = sorted((DATA / "evaluation-history").glob("*.json.gz"))
+    expected_prefixes = sorted({institution_id[:2] for institution_id in evaluation_institutions})
+    assert [path.name.removesuffix(".json.gz") for path in shard_files] == expected_prefixes, "브라우저용 평가 이력 묶음이 기관기호 앞 두 자리와 다릅니다."
+    shard_institutions, shard_record_count = set(), 0
+    for path in shard_files:
+        shard = read(path)
+        assert shard.get("prefix") == path.name.removesuffix(".json.gz"), f"평가 이력 묶음 접두어가 다릅니다: {path.name}"
+        values = shard.get("institutions", {})
+        assert all(institution_id.startswith(shard["prefix"]) for institution_id in values), f"다른 접두어 기관이 섞였습니다: {path.name}"
+        actual_count = sum(len(rows) for rows in values.values())
+        assert shard.get("recordCount") == actual_count, f"평가 이력 묶음 건수가 다릅니다: {path.name}"
+        shard_institutions.update(values)
+        shard_record_count += actual_count
+    assert shard_institutions == set(evaluation_institutions) and shard_record_count == len(evaluation_rows), "브라우저용 평가 이력 묶음이 전체 평가자료와 다릅니다."
+    # /** SOFTM-EVALUATION-HISTORY END */
 
     required = next((item for item in institutions if item["id"] == "24119001267"), None)
     assert required and required["name"] == "효명노인주야간보호센터", "필수 검증기관 이름 또는 기관기호가 다릅니다."
