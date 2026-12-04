@@ -163,7 +163,7 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(partial, /준비 중/);
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-evaluation-meta1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-official-card-flow3/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-swipe-continuous1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
@@ -177,6 +177,7 @@ test('지도 팝업은 전체 상세 페이지의 정보형과 사진형 주소�
  assert.match(mapHtml,/data-detail-page-entry/);
  assert.match(mapHtml,/전체 상세 보기/);
  assert.match(mapHtml,/사진 \$\{count\}장 보기/);
+ assert.doesNotMatch(mapHtml,/사진과 전체 정보를 한 페이지에서 확인하세요|전체 상세 페이지에서 정보를 이어서 확인하세요/);
  assert.match(mapHtml,/void mountDetailPageEntry\(c\)/);
  assert.match(mapHtml,/care-detail-top-summary"><div class="care-detail-page-entry"[^>]*data-detail-page-entry><\/div><div id="detailDecision"><\/div><\/div>/);
  assert.equal((mapHtml.match(/class="care-detail-page-entry"/g)||[]).length,1);
@@ -195,7 +196,7 @@ test('상세 상단은 행동 아래 기관명과 핵심 정보를 순서대로 
  assert.match(detailLayoutCss,/\.care-detail-action-row \{[\s\S]*?display: flex;[\s\S]*?min-height: 40px;/);
  assert.match(detailLayoutCss,/\.care-detail-name-row \{[\s\S]*?width: 100%;[\s\S]*?word-break: keep-all;[\s\S]*?overflow-wrap: anywhere;/);
  assert.doesNotMatch(detailLayoutCss,/\.care-detail-name-row \{[^}]*text-overflow: ellipsis;/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-evaluation-meta1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261204-official-card-flow3/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261204-swipe-continuous1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
@@ -266,6 +267,9 @@ test('상·하위 상세 탭은 패널 연결과 방향키·Home·End 이동을 
  assert.match(detailLayoutCss,/\.detail-main-tab\.active \{[\s\S]*?background: #00594f;/);
  assert.match(detailLayoutCss,/\.official-tab\.active::after \{ background: #00675c; \}/);
  assert.match(detailLayoutCss,/\.official-info-groups \{[\s\S]*?grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(detailLayoutCss,/\.official-panel \{[\s\S]*?container: official-panel \/ inline-size;/);
+ assert.match(detailLayoutCss,/@container official-panel \(max-width: 32rem\) \{[\s\S]*?\.official-info-groups \{ grid-template-columns: minmax\(0,1fr\); gap: 10px; \}/);
+ assert.match(detailLayoutCss,/@container official-panel \(max-width: 24rem\) \{[\s\S]*?\.official-field \{ grid-template-columns: minmax\(0,1fr\); gap: 4px; \}/);
  assert.match(detailLayoutCss,/@media \(max-width: 640px\) \{[\s\S]*?\.official-info-groups \{ grid-template-columns: minmax\(0,1fr\)/);
 });
 /** SOFTM-DETAIL-INFO-TABS END */
