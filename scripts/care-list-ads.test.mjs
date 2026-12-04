@@ -214,8 +214,9 @@ const adEnd = page.indexOf('async function loadCategoryData()', adStart);
 assert.ok(adStart >= 0 && adEnd > adStart, '페이지 광고 함수 영역을 찾을 수 있어야 한다');
 const pageAdSource = page.slice(adStart, adEnd);
 const configSource = fs.readFileSync(new URL('../nationwide-care-ad-config.js', import.meta.url), 'utf8');
+const anchorConfigSource = fs.readFileSync(new URL('../care-list-ad-config.js', import.meta.url), 'utf8');
 
-function setupPage({ list = true, desktop = true, userAgent = '', dialogWidth = 360 } = {}) {
+function setupPage({ list = true, desktop = true, userAgent = '', dialogWidth = 360, welcomeEnabled = true } = {}) {
     const hosts = new Map(), destroyed = [], clearedTimers = [], timers = [], scripts = [];
     const storage = new Map(), bridgeCalls = [];
     let bridgeStatus = 'ready';
@@ -284,6 +285,7 @@ function setupPage({ list = true, desktop = true, userAgent = '', dialogWidth = 
     };
     scope.window = scope;
     vm.runInNewContext(configSource + '\n' + pageAdSource, scope);
+    scope.CARE_AD_CONFIG.placements.welcome = welcomeEnabled;
     return { scope, hosts, destroyed, clearedTimers, timers, scripts, bridgeCalls,
         setBridgeStatus(value) { bridgeStatus = value; },
         runDue(limit) { timers.filter(timer => timer.delay <= limit && !clearedTimers.includes(timer)).forEach(timer => { clearedTimers.push(timer); timer(); }); },
@@ -341,6 +343,25 @@ test('실제 초기화는 목록에서 숨은 상단·환영 광고 요청을 �
     assert.deepEqual(state.units('careListTopAdHost'), [config.listTop.desktop.unit]);
     assert.deepEqual(state.units('welcomeAdHost'), [config.welcome.mobile.unit]);
 });
+
+/** SOFTM-OPTIONAL-ADS START 날짜:20261204 : 운영 설정에서 환영 팝업과 하단 고정 광고를 보존한 채 숨기는지 검증 */
+test('운영 광고 설정은 환영 팝업과 하단 고정 광고를 기본 비노출로 둔다', () => {
+    const scope = { window: {}, navigator: { userAgent: '' } };
+    scope.window = scope;
+    vm.runInNewContext(configSource + '\n' + anchorConfigSource, scope);
+    assert.equal(scope.CARE_AD_CONFIG.placements.welcome, false);
+    assert.equal(scope.CARE_LIST_AD_CONFIG.enabled, false);
+    assert.ok(scope.CARE_AD_CONFIG.kakao.welcome.mobile.unit, '나중에 다시 사용할 환영 광고 단위는 보존합니다.');
+    assert.ok(scope.CARE_LIST_AD_CONFIG.kakao.mobile.unit, '나중에 다시 사용할 하단 광고 단위는 보존합니다.');
+
+    const pageState = setupPage({ list: false, welcomeEnabled: false });
+    pageState.scope.initWelcomeAd();
+    pageState.runDue(100);
+    assert.equal(pageState.hosts.get('welcomeAdDialog').open, false);
+    assert.deepEqual(pageState.units('welcomeAdHost'), []);
+    assert.deepEqual(pageState.scripts, []);
+});
+/** SOFTM-OPTIONAL-ADS END */
 
 /** SOFTM-WELCOME-MAP START 날짜:20261129 : 기존·새 앱 WebView와 브라우저 배너 결과를 실제 초기화 코드로 검증 */
 test('기관 유형이 정해진 지도는 데이터 다운로드 전에 환영 배너를 열 수 있다', () => {
