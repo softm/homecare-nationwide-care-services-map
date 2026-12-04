@@ -4,7 +4,7 @@ import './care-service-facts.mjs?v=20261121-facts1'; // SOFTM-KEY 날짜:2026112
 import { LABELS,TYPES,basketIds,setBasket,activeIds,toggleActive,ensureRecord,write } from './care-workspace.mjs';
 import { notice,task,finishLoading,icon } from './care-shell.mjs';
 import { refreshSession } from './care-member-api.mjs';
-import { escapeHtml as esc,mapBrowseUrl } from './care-photos-common.js';
+import { escapeHtml as esc,mapBrowseUrl } from './care-photos-common.js?v=20261205-detail-map-browse2';
 const content=document.getElementById('hcContent'),params=new URLSearchParams(location.search),page=document.body.dataset.page;
 let type=TYPES.includes(params.get('type'))?params.get('type'):TYPES.find(t=>basketIds(t).length)||'daycare';
 const link=(page,row,type)=>`${page}.html?${new URLSearchParams({type,id:row.i})}`;
