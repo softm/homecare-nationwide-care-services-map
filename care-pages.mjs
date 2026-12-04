@@ -31,7 +31,7 @@ function facilityCommonSummary(row,{source,sourceDate}){
 /** SOFTM-DETAIL-COMMON-SUMMARY END */
 /** SOFTM-FULL-DETAIL-INFO START 날짜:20261205 : 독립 상세 페이지에서 공단 상세 스냅샷을 연락·현원·평가·인력·시설·비급여·프로그램 순으로 직접 표시 */
 const detailKnown=value=>value!==null&&value!==undefined&&String(value).trim()!=='';
-const detailNumber=value=>Number.isFinite(Number(value))?Number(value):null;
+const detailNumber=value=>detailKnown(value)&&Number.isFinite(Number(value))?Number(value):null;
 const expectedVacancyTypes=new Set(['facility','daycare','short-stay','dementia']);
 function expectedVacancy(capacity){
  const values=[capacity?.capacity,capacity?.current?.male,capacity?.current?.female];
@@ -59,8 +59,8 @@ function facilityEvaluations(row,payload){
 }
 function evaluationLabel(evaluation){return [evaluation.evaluation||evaluation.year&&`${evaluation.year}년 평가`,String(evaluation.service||'').replace(/^\d+\./,'')].filter(Boolean).join(' · ')||'평가정보';}
 function evaluationDetailHtml(evaluation,row){
- const revised=evaluation.criteriaVersion==='2025'||Number(evaluation.year)>=2025,domainItems=revised?[['기관운영',evaluation.operation2025],['수급자 존중',evaluation.respect2025],['서비스 제공',evaluation.service2025],['서비스 결과',evaluation.result2025]]:[['기관운영',evaluation.operation],['환경·안전',evaluation.safety],['수급자 권리보장',evaluation.rights],['급여제공과정',evaluation.process],['급여제공결과',evaluation.result]];
- const items=[['기관 평가등급',evaluation.grade?`${evaluation.grade}등급`:row.g?`${row.g}등급`:null],['평가총점',detailNumber(evaluation.score??row.es)!==null?`${Number(evaluation.score??row.es).toFixed(1)}점`:null],['평가일',evaluation.date||row.ed],...domainItems.map(([label,value])=>[label,detailNumber(value)!==null?`${value}점`:null])];
+ const revised=evaluation.criteriaVersion==='2025',domainItems=revised?[['기관운영',evaluation.operation2025],['수급자 존중',evaluation.respect2025],['서비스 제공',evaluation.service2025],['서비스 결과',evaluation.result2025]]:[['기관운영',evaluation.operation],['환경·안전',evaluation.safety],['수급자 권리보장',evaluation.rights],['급여제공과정',evaluation.process],['급여제공결과',evaluation.result]];
+ const items=[['기관 평가등급',evaluation.grade?`${evaluation.grade}등급`:null],['평가총점',detailNumber(evaluation.score)!==null?`${Number(evaluation.score).toFixed(1)}점`:null],['평가일',evaluation.date],...domainItems.map(([label,value])=>[label,detailNumber(value)!==null?`${value}점`:null])];
  return `${detailMetrics(items)}${revised?'<p class="hc-evaluation-criteria-note">2025년 정기평가부터 평가영역이 5개에서 4개로 변경됐습니다.</p>':''}`;
 }
 function evaluationHistoryHtml(row,payload){
