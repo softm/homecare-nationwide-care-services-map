@@ -31,16 +31,8 @@ function facilityCommonSummary(row,{source,sourceDate}){
 /** SOFTM-DETAIL-COMMON-SUMMARY END */
 /** SOFTM-FULL-DETAIL-INFO START 날짜:20261205 : 독립 상세 페이지에서 공단 상세 스냅샷을 연락·현원·평가·인력·시설·비급여·프로그램 순으로 직접 표시 */
 const detailKnown=value=>value!==null&&value!==undefined&&String(value).trim()!=='';
-const detailNumber=value=>Number.isFinite(Number(value))?Number(value):null;
-const expectedVacancyTypes=new Set(['facility','daycare','short-stay','dementia']);
-function expectedVacancy(capacity){
- const values=[capacity?.capacity,capacity?.current?.male,capacity?.current?.female];
- if(values.some(value=>!detailKnown(value)))return null;
- const [total,male,female]=values.map(detailNumber);
- if(total===null||male===null||female===null)return null;
- const current=male+female;
- return {total,current,value:Math.max(0,total-current),overCapacity:current>total};
-}
+const detailNumber=value=>detailKnown(value)&&Number.isFinite(Number(value))?Number(value):null;
+function detailPairTotal(first,second){const raw=[first,second];if(raw.some(value=>!detailKnown(value)))return null;const values=raw.map(detailNumber);return values.some(value=>value===null)?null:values[0]+values[1];}
 const detailDate=value=>{if(!value)return'미확인';const date=new Date(value);return Number.isNaN(date.valueOf())?String(value):date.toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'});};
 function detailField(label,value,{href='',note=''}={}){
  if(!detailKnown(value))return'';
@@ -59,8 +51,8 @@ function facilityEvaluations(row,payload){
 }
 function evaluationLabel(evaluation){return [evaluation.evaluation||evaluation.year&&`${evaluation.year}년 평가`,String(evaluation.service||'').replace(/^\d+\./,'')].filter(Boolean).join(' · ')||'평가정보';}
 function evaluationDetailHtml(evaluation,row){
- const revised=evaluation.criteriaVersion==='2025'||Number(evaluation.year)>=2025,domainItems=revised?[['기관운영',evaluation.operation2025],['수급자 존중',evaluation.respect2025],['서비스 제공',evaluation.service2025],['서비스 결과',evaluation.result2025]]:[['기관운영',evaluation.operation],['환경·안전',evaluation.safety],['수급자 권리보장',evaluation.rights],['급여제공과정',evaluation.process],['급여제공결과',evaluation.result]];
- const items=[['기관 평가등급',evaluation.grade?`${evaluation.grade}등급`:row.g?`${row.g}등급`:null],['평가총점',detailNumber(evaluation.score??row.es)!==null?`${Number(evaluation.score??row.es).toFixed(1)}점`:null],['평가일',evaluation.date||row.ed],...domainItems.map(([label,value])=>[label,detailNumber(value)!==null?`${value}점`:null])];
+ const revised=evaluation.criteriaVersion==='2025',domainItems=revised?[['기관운영',evaluation.operation2025],['수급자 존중',evaluation.respect2025],['서비스 제공',evaluation.service2025],['서비스 결과',evaluation.result2025]]:[['기관운영',evaluation.operation],['환경·안전',evaluation.safety],['수급자 권리보장',evaluation.rights],['급여제공과정',evaluation.process],['급여제공결과',evaluation.result]];
+ const items=[['기관 평가등급',evaluation.grade?`${evaluation.grade}등급`:null],['평가총점',detailNumber(evaluation.score)!==null?`${Number(evaluation.score).toFixed(1)}점`:null],['평가일',evaluation.date],...domainItems.map(([label,value])=>[label,detailNumber(value)!==null?`${value}점`:null])];
  return `${detailMetrics(items)}${revised?'<p class="hc-evaluation-criteria-note">2025년 정기평가부터 평가영역이 5개에서 4개로 변경됐습니다.</p>':''}`;
 }
 function evaluationHistoryHtml(row,payload){
@@ -76,9 +68,12 @@ function facilityDetailHtml(row,payload,{sourceDate}={}){
  const phone=pick('전화번호')||basic.phone||'',email=pick('이메일주소','이메일')||'',website=pick('홈페이지 주소','홈페이지')||'',operation=pick('운영시간')||'',transport=pick('교통편')||'',parking=pick('주차시설')||'';
  const homepage=safePhotoUrl(website),phoneHref=String(phone).replace(/[^0-9+]/g,'').length>=7?`tel:${String(phone).replace(/[^0-9+]/g,'')}`:'',emailHref=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)?`mailto:${email}`:'';
  const contact=`<dl class="hc-facility-detail-list">${detailField('전화번호',phone,{href:phoneHref})}${detailField('이메일',email,{href:emailHref})}${detailField('홈페이지',website,{href:homepage})}${detailField('운영시간',operation)}${detailField('제공서비스',pick('제공서비스')||row.tn)}${detailField('주소',basic.address||row.a)}${detailField('교통편',transport)}${detailField('주차시설',parking)}${detailField('지정일자',pick('지정일자')||basic.designationDate||row.d)}${detailField('설치신고일자',pick('설치신고일자')||basic.installationDate)}${detailField('전문인배상책임보험',pick('전문인배상책임보험')==='Y'?'가입':'미가입·미확인')}${detailField('손해배상책임보험',pick('손해배상책임보험')==='Y'?'가입':'미가입·미확인')}</dl>`;
- const capacity=document.capacity||{},current=capacity.current||{},reserved=capacity.reserved||{},currentTotal=[current.male,current.female].map(detailNumber).filter(v=>v!==null).reduce((sum,value)=>sum+value,0),reservedTotal=[reserved.male,reserved.female].map(detailNumber).filter(v=>v!==null).reduce((sum,value)=>sum+value,0),vacancy=expectedVacancyTypes.has(type)?expectedVacancy(capacity):null;
- const vacancySummary=vacancy?`<div class="hc-facility-vacancy" role="status"><span>공단 공개자료 기준 예상 빈자리</span><strong>${vacancy.value.toLocaleString()}명</strong><p>정원 ${vacancy.total.toLocaleString()}명 − 남녀 현원 합계 ${vacancy.current.toLocaleString()}명${vacancy.overCapacity?' · 공개 현원이 정원을 초과해 0명으로 표시했습니다.':' · 실제 이용 가능 여부와 대기 순서는 기관에 확인해 주세요.'}</p></div>`:'';
- const capacityBody=vacancySummary+detailMetrics([['공개 정원',detailNumber(capacity.capacity??row.z)!==null?`${Number(capacity.capacity??row.z).toLocaleString()}명`:null,'공단 상세 스냅샷'],['현재 이용인원',detailKnown(current.male)||detailKnown(current.female)?`${currentTotal.toLocaleString()}명`:null,'남성·여성 공개 현원 합계'],['남성 현원',detailKnown(current.male)?`${Number(current.male).toLocaleString()}명`:null],['여성 현원',detailKnown(current.female)?`${Number(current.female).toLocaleString()}명`:null],['공개 대기인원',detailKnown(reserved.male)||detailKnown(reserved.female)?`${reservedTotal.toLocaleString()}명`:null,'실시간 대기와 다를 수 있음']]);
+ /** SOFTM-CAPACITY-SNAPSHOT START 날짜:20261205 : 빈자리를 추정하지 않고 공단 정원·현원·대기 원자료만 요약 */
+ const capacity=document.capacity||{},current=capacity.current||{},reserved=capacity.reserved||{},capacityTotal=detailNumber(capacity.capacity??row.z),currentTotal=detailPairTotal(current.male,current.female),reservedTotal=detailPairTotal(reserved.male,reserved.female);
+ const capacityStats=[['정원',capacityTotal],['현원',currentTotal],['대기',reservedTotal]],knownCapacityStats=capacityStats.filter(([,value])=>value!==null);
+ const capacitySummary=knownCapacityStats.length?`<div class="hc-capacity-snapshot"><p>공단 공개 이용현황</p><dl>${capacityStats.map(([label,value])=>`<div><dt>${label}</dt><dd>${value===null?'미확인':`${value.toLocaleString()}명`}</dd></div>`).join('')}</dl><small>자료 기준일 이후 달라질 수 있으며 실제 이용 가능 여부와 대기 순서는 기관에 확인해 주세요.</small></div>`:'';
+ const capacityBody=capacitySummary+detailMetrics([['남성 현원',detailKnown(current.male)?`${Number(current.male).toLocaleString()}명`:null],['여성 현원',detailKnown(current.female)?`${Number(current.female).toLocaleString()}명`:null],['남성 대기',detailKnown(reserved.male)?`${Number(reserved.male).toLocaleString()}명`:null],['여성 대기',detailKnown(reserved.female)?`${Number(reserved.female).toLocaleString()}명`:null]]);
+ /** SOFTM-CAPACITY-SNAPSHOT END */
  const evaluationBody=evaluationHistoryHtml(row,payload);
  const staff=document.staff||{},staffLabels={director:'시설장',socialWorker:'사회복지사',doctor:'의사',contractDoctor:'촉탁의',nurse:'간호사',nursingAssistant:'간호조무사',dentalHygienist:'치과위생사',physicalTherapist:'물리치료사',occupationalTherapist:'작업치료사',careWorker:'요양보호사',careWorkerSecondary:'요양보호사(2급)',dietitian:'영양사',cook:'조리원',hygieneWorker:'위생원',officeWorker:'사무원',manager:'관리인',supportWorker:'보조원',other:'기타'};
  const staffItems=Object.entries(staffLabels).flatMap(([key,label])=>{const value=detailNumber(staff[key]);return value!==null&&value>0?[[label,`${value.toLocaleString()}명`]]:[];});
@@ -90,7 +85,7 @@ function facilityDetailHtml(row,payload,{sourceDate}={}){
  const nonCoveredBody=nonCovered.length?`<div class="hc-facility-detail-table-wrap"><table class="hc-facility-detail-table"><thead><tr><th>항목</th><th>산정기준</th><th>금액</th><th>변경일</th></tr></thead><tbody>${nonCovered.map(item=>`<tr><th>${esc(nonCoveredLabels[item.kind]||item.kind||'비급여')}</th><td>${esc(item.basis||'미확인')}</td><td>${item.amount===null||item.amount===undefined?'기관 확인':`${Number(item.amount).toLocaleString()}원`}</td><td>${esc(item.updatedDate||'미확인')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hc-facility-detail-empty">공개된 비급여 금액이 없습니다. 미공개는 무료를 뜻하지 않습니다.</p>';
  const programs=Array.isArray(document.programs)?document.programs:[],programTypes={'1':'인지·여가','2':'신체활동','3':'특화 프로그램'};
  const programBody=programs.length?`<div class="hc-facility-programs">${programs.map(program=>`<article><span>${esc(programTypes[program.type]||'프로그램')}</span><h4>${esc(program.name||'프로그램명 미확인')}</h4><p>${[detailKnown(program.targetCount)?`대상 ${Number(program.targetCount).toLocaleString()}명`:'',detailKnown(program.cycle)?`주기 ${program.cycle}`:'',program.place?`장소 ${program.place}`:''].filter(Boolean).map(esc).join(' · ')}</p></article>`).join('')}</div>`:'<p class="hc-facility-detail-empty">공개된 프로그램 목록이 없습니다. 실제 운영 프로그램은 기관에 확인해 주세요.</p>';
- const collected=document.collectedAt||document.fetchedAt||sourceDate,sections=[detailSection('contact','연락·운영·방문','전화와 운영시간, 교통·주차 등 방문에 필요한 정보입니다.',contact),detailSection('capacity','정원·현원','공개 스냅샷으로 계산한 예상값이며 실제 이용 가능 여부는 기관에 확인해 주세요.',capacityBody),detailSection('evaluation','평가','평가 당시 결과이므로 평가연도와 함께 확인해 주세요.',evaluationBody),detailSection('staff','인력','공개 등록 인원이며 실제 시간대별 배치는 기관에 확인해 주세요.',staffBody),detailSection('facility','시설','공단에 공개된 공간 수량입니다.',facilityBody),detailSection('fees','비급여','급여 본인부담금 외에 추가될 수 있는 공개 비용입니다.',nonCoveredBody),detailSection('programs','프로그램','공단 공개 프로그램이며 현재 일정과 참여 조건은 기관에 확인해 주세요.',programBody)].join('');
+ const collected=document.collectedAt||document.fetchedAt||sourceDate,sections=[detailSection('contact','연락·운영·방문','전화와 운영시간, 교통·주차 등 방문에 필요한 정보입니다.',contact),detailSection('capacity','정원·현원·대기','공단 상세자료의 공개 이용현황입니다. 자료 기준일과 함께 확인해 주세요.',capacityBody),detailSection('evaluation','평가','평가 당시 결과이므로 평가연도와 함께 확인해 주세요.',evaluationBody),detailSection('staff','인력','공개 등록 인원이며 실제 시간대별 배치는 기관에 확인해 주세요.',staffBody),detailSection('facility','시설','공단에 공개된 공간 수량입니다.',facilityBody),detailSection('fees','비급여','급여 본인부담금 외에 추가될 수 있는 공개 비용입니다.',nonCoveredBody),detailSection('programs','프로그램','공단 공개 프로그램이며 현재 일정과 참여 조건은 기관에 확인해 주세요.',programBody)].join('');
  return `<p class="hc-facility-detail-source">국민건강보험공단 상세자료 · 수집 ${esc(detailDate(collected))}</p>${sections}`;
 }
 async function loadFacilityDetail(row,host,{sourceDate}={}){
