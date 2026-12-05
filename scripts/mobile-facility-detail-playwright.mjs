@@ -1,0 +1,57 @@
+/** SOFTM-MOBILE-DETAIL START 날짜:20261205 : 독립 브라우저에서 모바일 팝업·전체 상세의 7개 섹션과 두 단계 뒤로가기를 검증 */
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const site=process.env.CARE_TEST_SITE||'http://localhost:4317';
+const id=process.env.CARE_TEST_ID||'24119000037';
+const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
+const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'ko-KR'});
+const page=await context.newPage(),errors=[];
+page.on('pageerror',error=>errors.push(error.stack||String(error)));
+try{
+ await page.goto(`${site}/care-facility.html?type=daycare&id=${id}`,{waitUntil:'domcontentloaded'});
+ await page.locator('.hc-family-detail').waitFor({timeout:20000});
+ assert.equal(await page.locator('.hc-family-tabs [data-family-tab]').count(),7);
+ assert.equal(await page.locator('.hc-family-action-dock :is(a,button)').count(),3);
+ await page.locator('[data-family-hero]').waitFor();
+ await page.locator('.hc-family-hero-next').waitFor({timeout:20000});
+ await page.locator('#hcStartup').waitFor({state:'detached',timeout:7000});
+ const fullGeometry=await page.evaluate(()=>({viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,nextRight:document.querySelector('.hc-family-hero-next')?.getBoundingClientRect().right,inactiveTabIndex:document.querySelector('.hc-family-hero-slide:nth-child(2) button')?.tabIndex}));
+ assert.equal(fullGeometry.documentWidth,fullGeometry.viewport,`전체 상세 가로 넘침 ${JSON.stringify(fullGeometry)}`);
+ assert.ok(fullGeometry.nextRight<=fullGeometry.viewport,`다음 사진 버튼 화면 밖 ${JSON.stringify(fullGeometry)}`);
+ assert.equal(fullGeometry.inactiveTabIndex,-1);
+ await page.locator('[data-family-hero]').press('ArrowRight');
+ assert.equal(await page.locator('[data-family-hero]').evaluate(node=>node.classList.contains('is-controls-dimmed')),false);
+ await page.waitForTimeout(2600);
+ assert.equal(await page.locator('[data-family-hero]').evaluate(node=>node.classList.contains('is-controls-dimmed')),true);
+ await page.goto(`${site}/index.html?type=daycare`,{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(value=>typeof DATA!=='undefined'&&Array.isArray(DATA)&&DATA.some(row=>String(row.i)===value),id,{timeout:30000});
+ await page.locator('#hannunStartup').waitFor({state:'detached',timeout:10000});
+ await page.evaluate(value=>openDetail(DATA.find(row=>String(row.i)===value)),id);
+ const sheet=page.locator('#detailSheet');await sheet.waitFor();
+ const compact=await sheet.boundingBox();assert.ok(compact.height>450&&compact.height<590,`요약 높이 ${compact.height}`);
+ assert.equal(await page.locator('#detailActionDock :is(a,button)').count(),3);
+ assert.equal(await page.locator('.care-popup-family-tabs [data-popup-family-tab]').count(),7);
+ assert.equal(await page.locator('.care-popup-family-tabs').evaluate(node=>getComputedStyle(node).display),'none');
+ const resizeButton=page.getByRole('button',{name:'상세 크게'});const resizeBox=await resizeButton.boundingBox();
+ assert.ok(resizeBox&&resizeBox.width>=44&&resizeBox.height>=44,`확장 버튼 영역 ${JSON.stringify(resizeBox)}`);
+ const resizeCenter={x:resizeBox.x+resizeBox.width/2,y:resizeBox.y+resizeBox.height/2};
+ const hit=await page.evaluate(({x,y})=>{const node=document.elementFromPoint(x,y),action=node?.closest?.('button,a');return{tag:node?.tagName,className:String(node?.className?.baseVal||node?.className||''),aria:action?.getAttribute?.('aria-label')};},resizeCenter);
+ assert.equal(hit.aria,'상세 크게',`확장 버튼 중앙 포인터 대상 ${JSON.stringify(hit)}`);
+ await page.touchscreen.tap(resizeCenter.x,resizeCenter.y);
+ await page.waitForTimeout(100);
+ const expandedState=await page.evaluate(()=>({expanded:document.querySelector('#detailSheet')?.dataset.detailExpanded,errors:globalThis.__mobileDetailErrors||[]}));
+ assert.equal(expandedState.expanded,'true',`확장 상태 ${JSON.stringify(expandedState)}`);
+ const expanded=await sheet.boundingBox();assert.ok(expanded.height>790,`전체 높이 ${expanded.height}`);
+ assert.notEqual(await page.locator('.care-popup-family-tabs').evaluate(node=>getComputedStyle(node).display),'none');
+ await page.locator('[data-popup-family-tab="photos"]').click();
+ await page.locator('[data-popup-section-host="photos"] img').first().waitFor({timeout:20000});
+ await page.goBack();
+ await page.waitForFunction(()=>document.querySelector('#detailSheet')?.dataset.detailExpanded==='false');
+ await page.goBack();
+ await page.waitForFunction(()=>document.querySelector('#detailSheet')?.hidden===true);
+ assert.deepEqual(errors,[]);
+ console.log('mobile-facility-detail: 전체 상세·요약/전체 팝업·7개 탭·사진·뒤로가기 검증 통과');
+}finally{await browser.close();}
+/** SOFTM-MOBILE-DETAIL END */
