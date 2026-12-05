@@ -123,7 +123,7 @@ for (const score of [0, 86.35, 100]) {
  assert.ok(html.includes(score.toFixed(2) + '점'));
  assert.doesNotMatch(html, /<meter/);
  assert.doesNotMatch(html, /공단 평가등급|평가총점/);
- assert.ok(html.indexOf('예상 빈자리') < html.indexOf('공단 평가'));
+ assert.ok(html.indexOf('공단 평가') < html.indexOf('예상 빈자리'));
 }
 for (const score of [null, undefined, -1, 101, NaN]) {
  const html = renderReview({ ...base, es: score }, 'daycare');

@@ -238,8 +238,8 @@ test('상세 상단은 유형·기관명·주소·핵심지표 순으로 한 번
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261205-mobile-detail1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
- assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-badge-reference1/);
- assert.match(mapHtml,/care-decision-summary\.js\?v=20261206-badge-reference1/);
+ assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-badge-reference2/);
+ assert.match(mapHtml,/care-decision-summary\.js\?v=20261206-badge-reference2/);
  assert.match(mapHtml,/care-facility-badges\.js\?v=20261206-badge-unify1/);
  assert.match(mapHtml,/CareFacilityBadges\?\.typeLabel/);
  assert.match(mapHtml,/class="care-detail-service-single hc-facility-badge hc-facility-badge-type"/);
