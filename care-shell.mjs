@@ -11,6 +11,13 @@ export function finishLoading(){document.getElementById('hcStartup')?.remove();}
 export function mapTabUrl(type) {
  return TYPES.includes(type) ? `index.html?type=${encodeURIComponent(type)}` : 'index.html';
 }
+function bindDetailBack(link) {
+ link.addEventListener('click',event=>{
+  if(history.length<=1||!document.referrer)return;
+  try{if(new URL(document.referrer).origin!==location.origin)return;}catch{return;}
+  event.preventDefault();history.back();
+ });
+} // SOFTM-DETAIL-BACK 날짜:20261205 : 서비스 내부에서 연 상세는 실제 이전 화면으로, 직접 진입은 링크의 유형별 지도로 복귀
 function renderShell(){
  document.body.classList.add('hc-integrated');
  const map=location.pathname.endsWith('/index.html')||location.pathname.endsWith('/'),file=location.pathname.split('/').pop();
@@ -21,7 +28,7 @@ function renderShell(){
  document.body.append(nav);
  if(map){const account=document.createElement('a');account.className='hc-account-link hc-map-account';account.href='care-account.html';account.dataset.hcAccount='';account.textContent='로그인';document.body.append(account);}
  // SOFTM-BRAND-CONSISTENCY 날짜:20261121 : 지도와 회원·맞춤·상담 화면에서 동일한 대표 아이콘 사용
- else {const header=document.createElement('header');header.className='hc-header';header.innerHTML=`<a class="hc-brand" href="index.html"><img class="hc-brand-icon" src="assets/brand/dolbom-hannun-icon-20261122-tight.png" width="36" height="36" alt="">돌봄한눈</a><a class="hc-account-link" data-hc-account href="care-account.html">로그인</a>`;document.body.prepend(header);} // SOFTM-BRAND-TIGHT 날짜:20261122 : 표시 크기 대신 내부 여백을 줄인 공통 로고를 적용
+ else {const header=document.createElement('header');header.className='hc-header';const brand=`<a class="hc-brand" href="index.html"><img class="hc-brand-icon" src="assets/brand/dolbom-hannun-icon-20261122-tight.png" width="36" height="36" alt="">돌봄한눈</a>`;const detailBack=file==='care-facility.html'?`<a class="hc-detail-back" data-hc-detail-back href="${mapTabUrl(type)}" aria-label="이전 화면으로 돌아가기" title="이전 화면으로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>`:'';header.innerHTML=`${detailBack?`<div class="hc-header-brand-group">${detailBack}${brand}</div>`:brand}<a class="hc-account-link" data-hc-account href="care-account.html">로그인</a>`;document.body.prepend(header);const back=header.querySelector('[data-hc-detail-back]');if(back)bindDetailBack(back);} // SOFTM-DETAIL-BACK 날짜:20261205 : 단일 기관 상세에서 로고 왼쪽에 이전 화면 복귀 버튼 제공
  if(document.body.classList.contains('hc-page')){const footer=document.createElement('footer');footer.className='hc-footer';footer.innerHTML='<span>가족의 선택에 필요한 근거, 돌봄한눈</span><a href="service-guide.html">이용 안내</a><a href="about.html">자료 출처</a><a href="privacy.html">개인정보처리방침</a><a href="institution-signup.html">기관회원</a>';document.body.append(footer);}
 }
 globalThis.addEventListener?.('care:session',event=>{const data=event.detail;switchOwner(data?.user?.id||null);document.querySelectorAll('[data-hc-account]').forEach(a=>{a.textContent=data?.user?'내 정보':'로그인';});});
