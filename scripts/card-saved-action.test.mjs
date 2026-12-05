@@ -14,9 +14,11 @@ test('PC 카드에서 담은 기관 보기 동작과 축소된 담기 폭을 명
 });
 
 test('전화번호를 카드에 표시하고 한 번 누르면 실제 tel 링크로 연결한다', () => {
-  assert.match(html, /stitch-controls\.js\?v=20261126-phone-one-tap1/);
+  assert.match(html, /stitch-controls\.js\?v=20261205-phone-number-only1/);
   assert.match(controls, /link\.href = `tel:\$\{number\}`/);
-  assert.match(controls, /link\.textContent = `\$\{phone\} 전화하기`/);
+  assert.match(controls, /link\.textContent = phone/);
+  assert.doesNotMatch(controls, /link\.textContent = `\$\{phone\} 전화하기`/);
+  assert.match(controls, /link\.setAttribute\('aria-label', `\$\{phone\}로 전화하기`\)/);
   assert.match(controls, /root\.location\.href = hydrated\.href/);
 });
 
