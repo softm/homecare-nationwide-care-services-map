@@ -1,4 +1,4 @@
--- SOFTM-MEMBERS START 날짜:20261120 : 아이디·SNS 가입 상태와 개인 기록·공유를 전용 계정에 귀속
+-- SOFTM-MEMBERS START 날짜:20261120 : 개인 SNS·기관 아이디 가입 상태와 개인 기록·공유를 전용 계정에 귀속
 PRAGMA foreign_keys = ON;
 CREATE TABLE users (
  id TEXT PRIMARY KEY, username TEXT UNIQUE COLLATE NOCASE,
