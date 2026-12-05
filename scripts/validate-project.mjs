@@ -185,9 +185,10 @@ if (!careMapSource.includes('const LANDING_URLS=') || !careMapSource.includes('c
 for (const [category, landingPage] of Object.entries(categoryLandingPages)) {
   if (!careMapSource.includes(`${category}:'${landingPage}'`) && !careMapSource.includes(`'${category}':'${landingPage}'`)) fail(`전국 요양 지도: ${category} 검색 대표 페이지 연결 누락`);
 }
-const directionsSource = read('services/firebase-api/directions-core.js'); // SOFTM-FIREBASE-DIRECTIONS 날짜:20261026 : 폐기한 Vercel 구현 대신 공용 Firebase 핵심 핸들러를 검증
+const directionsSource = read('services/firebase-api/directions-core.js'); // SOFTM-CLOUDFLARE-DIRECTIONS 날짜:20261206 : 호환 구현도 공식 Origin 계약을 유지
 if (!directionsSource.includes(`"${publicOrigin}"`)) fail('길찾기 API의 공식 공개 Origin 허용 누락');
-if (!careMapSource.includes('https://asia-northeast3-softm-hannun-api.cloudfunctions.net/directions')) fail('전국 요양 지도: 공용 Firebase 길찾기 주소 누락');
+if (!careMapSource.includes('https://juyuhannun-directions.softm.workers.dev/directions')) fail('전국 요양 지도: 공용 Cloudflare 길찾기 주소 누락');
+if (careMapSource.includes('asia-northeast3-softm-hannun-api.cloudfunctions.net/directions')) fail('전국 요양 지도: 결제 중단된 Firebase 길찾기 주소가 남아 있습니다.');
 if (careMapSource.includes('daycare-directions-proxy.vercel.app')) fail('전국 요양 지도: 폐기한 Vercel 길찾기 주소가 남아 있습니다.');
 // SOFTM-CLOUDFLARE-ACCOUNT 날짜:20261117 : 공통 계정 모듈 의존성은 검색 대표 주소와 구분하며 기존 대표 Origin 검사는 유지
 if (['index.html', ...landingPages, 'robots.txt', 'sitemap.xml'].some(file => read(file).replace(/https:\/\/softm\.github\.io\/shared\/platform\/v1\/cloudflare-site-boot\.mjs\?site=homecare(?:&amp;|&)v=20261117-cf-1/g,'').includes('https://softm.github.io'))) fail('검색 설정에 예전 GitHub Pages 대표 주소가 남아 있습니다.'); // SOFTM-MEMBERS 날짜:20261120 : 명시적인 이전 보관소 복원 모듈만 대표 주소 검사에서 제외
