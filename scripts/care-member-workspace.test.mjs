@@ -34,7 +34,8 @@ test('보호자는 SNS 기본 탭을 쓰고 기관회원은 아이디 가입·�
  assert.match(source,/input type="hidden" name="kind" value="institution"/);
  assert.doesNotMatch(source,/name="kind" value="personal"/);
  assert.match(source,/user\.kind==='institution'&&user\.username/);
- assert.match(html,/care-account\.mjs\?v=20261205-member-tabs1/);
+ assert.match(html,/care-account\.mjs\?v=20261206-common-account1/);
+ assert.match(readFileSync(new URL('../care-member-api.mjs',import.meta.url),'utf8'),/site:'homecare'[\s\S]*?\/api\/connect\/exchange[\s\S]*?\/api\/auth\/common/);
  assert.match(html,/care-service\.css\?v=20261205-member-tabs1/);
  assert.match(css,/SOFTM-MEMBER-TABS START 날짜:20261205/);
 });
