@@ -128,7 +128,7 @@ body.stitch-desktop.hc-integrated.care-mobile-filters-open :is(.hc-nav,.hc-map-a
 .hc-facility-detail-list dd,.hc-facility-detail-metrics dd{min-width:0;margin:0;color:#173e33;font-weight:700;overflow-wrap:anywhere}
 .hc-facility-detail-list dd a{color:#096d57}
 .hc-facility-detail-list dd small,.hc-facility-detail-metrics dd small{display:block;margin-top:3px;color:var(--hc-muted);font-size:11px;font-weight:500}
-/** SOFTM-EXPECTED-VACANCY START 날짜:20261205 : 공단 정원과 남녀 현원이 모두 있을 때만 계산한 예상 빈자리를 실제 입소 가능 여부와 구분 */
+/** SOFTM-EXPECTED-VACANCY START 날짜:20261206 : 공단 정원과 남녀 현원이 모두 있을 때만 계산한 공석을 실제 입소 가능 여부와 구분 */
 .hc-facility-detail-metrics>div.hc-facility-vacancy{border-color:#b9ddcf;background:#edf8f3}
 .hc-facility-vacancy dt{color:#35695b}
 .hc-facility-vacancy dd{font-size:20px;line-height:1.25;color:#08745b}
