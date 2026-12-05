@@ -8,9 +8,9 @@ const path='/api/me/care-recipient';
 const profile={relationship:'parent',sex:'female',mobility:'wheelchair',careNeeds:['dementia','rehabilitation'],grade:'3',burden:'reduced60',authority:'subject-consent',healthConsent:true};
 const guardian={name:'시험 보호자',phone:'010-1234-5678',province:'경기도',city:'부천시'};
 const put=(c,body=profile,revision=0)=>c.call(path,{method:'PUT',body,headers:{'If-Match':String(revision)}});
-async function ready(env,username='guardian-one'){const c=client(env);await c.signup('personal',username);await c.call('/api/me/profile',{method:'PATCH',body:guardian});return c;}
-test('간편가입은 유지하고 대상자 저장 전 보호자 연락처·권한·별도 동의를 확인한다',async()=>{
- const env=environment(),c=client(env),signup=await c.signup();assert.equal(signup.body.data.user.onboarding,'complete');
+async function ready(env,username='guardian-one'){const c=client(env);await c.social(username);await c.call('/api/me/profile',{method:'PATCH',body:guardian});return c;}
+test('SNS 간편가입은 유지하고 대상자 저장 전 보호자 연락처·권한·별도 동의를 확인한다',async()=>{
+ const env=environment(),c=client(env),signup=await c.social('social-user',{profile:false});assert.equal(signup.body.data.user.onboarding,'complete');
  assert.equal((await c.call(path)).body.data.profile,null);assert.equal((await put(c)).body.error.code,'guardian_required');
  await c.call('/api/me/profile',{method:'PATCH',body:guardian});
  for(const changes of [{healthConsent:false},{healthConsent:'true'},{authority:'family'},{relationship:'self'},{sex:'invalid'},{careNeeds:['unknown']}])assert.equal((await put(c,{...profile,...changes})).status,400);
@@ -29,9 +29,9 @@ test('연락 대상과 대상자 소유권은 로그인 계정으로 고정하�
  assert.throws(()=>env.DB.db.prepare("UPDATE users SET name='' WHERE id=?").run(uid),/guardian_contact_required/);
 });
 test('대상자 저장은 CSRF·가입 완료·일반회원·일치하는 버전을 요구한다',async()=>{
- const env=environment(),c=await ready(env),pending=client(env),institution=client(env);await pending.signup('personal','pending-user');await institution.signup('institution','institution-user');await pendingRegistration(institution);
+ const env=environment(),c=await ready(env),pending=client(env),institution=client(env);await pending.social('pending-user',{onboarding:'pending'});await institution.signup('institution','institution-user');await pendingRegistration(institution);
  assert.equal((await institution.call(path)).status,403);
- const uid=(await pending.call('/api/auth/session')).body.data.user.id;env.DB.db.prepare("UPDATE users SET onboarding='pending',username=NULL WHERE id=?").run(uid);assert.equal((await pending.call(path)).status,403);
+ assert.equal((await pending.call(path)).status,403);
  const request=new Request(env.API_ORIGIN+path,{method:'PUT',headers:{Origin:env.WEB_ORIGIN,Cookie:c.cookie,'Content-Type':'application/json','If-Match':'0'},body:JSON.stringify(profile)});
  assert.equal((await worker.fetch(request,env)).status,403);assert.equal((await c.call(path,{method:'PUT',body:profile})).status,428);
  assert.equal((await put(c)).status,200);assert.equal((await put(c,{...profile,sex:'male'})).status,409);
