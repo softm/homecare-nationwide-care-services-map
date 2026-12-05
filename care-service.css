@@ -194,6 +194,16 @@ body.stitch-desktop.hc-integrated.care-mobile-filters-open :is(.hc-nav,.hc-map-a
 .hc-facility-photo-empty p{max-width:620px;margin-inline:auto}
 @media(max-width:900px){.hc-facility-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hc-facility-photo:first-child{grid-column:span 2}.hc-facility-photo-hero{align-items:start;flex-direction:column}.hc-facility-photo-hero .hc-action{align-self:stretch}.hc-facility-photo button,.hc-facility-photo img{min-height:150px}.hc-facility-photo:first-child button,.hc-facility-photo:first-child img{min-height:300px}}
 @media(max-width:560px){.hc-detail-view-toggle{top:68px;width:100%;margin-bottom:16px}.hc-page .hc-detail-view-toggle button{min-height:48px;padding-inline:10px}.hc-facility-photo-grid{gap:8px}.hc-facility-photo{border-radius:12px}.hc-facility-photo:first-child button,.hc-facility-photo:first-child img{min-height:236px}.hc-facility-photo button,.hc-facility-photo img{min-height:132px}.hc-facility-photo figcaption{padding:28px 10px 9px}.hc-facility-photo-hero{padding:12px 2px 2px}.hc-facility-photo-hero h2{font-size:22px}}
+/** SOFTM-FACILITY-BADGES START 날짜:20261205 : 전체 상세의 돌봄 유형은 파랑, 공공자료 특성은 민트로 구분하고 긴 항목은 줄바꿈 */
+.hc-facility-badges{display:grid;gap:7px;margin-top:13px}
+.hc-facility-badge-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.hc-facility-badge-row[hidden]{display:none}
+.hc-facility-badge-label{flex:0 0 54px;font-size:11px;font-weight:700;color:var(--hc-muted)}
+.hc-facility-badge{display:inline-flex;align-items:center;max-width:100%;min-height:28px;padding:5px 10px;border:1px solid transparent;border-radius:999px;font-size:12px;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
+.hc-facility-badge-type{border-color:#b8d5ff;background:#eaf3ff;color:#175fbd}
+.hc-facility-badge-trait{border-color:#c7e5d8;background:#edf8f3;color:#17624e}
+@media(max-width:640px){.hc-facility-badges{gap:5px;margin-top:10px}.hc-facility-badge-row{gap:5px}.hc-facility-badge-label{flex-basis:48px;font-size:10px}.hc-facility-badge{min-height:25px;padding:4px 8px;font-size:10.5px}}
+/** SOFTM-FACILITY-BADGES END */
 /** SOFTM-MOBILE-DETAIL-DENSITY START 날짜:20261205 : 모바일 상세의 중복 제목과 과도한 카드 여백을 줄이고 짧은 정보를 2열로 재배치 */
 @media(max-width:640px){
  body.hc-page[data-page=care-facility]{line-height:1.5}
