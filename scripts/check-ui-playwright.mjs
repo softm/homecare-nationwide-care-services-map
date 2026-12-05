@@ -29,6 +29,7 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
 const cases=[
  {name:'signup-institution',url:'care-account.html?view=signup&kind=institution'},
  {name:'login',url:'care-account.html'},
+ {name:'login-institution',url:'care-account.html?kind=institution'},
  {name:'password-recovery',url:'care-account.html?view=recover'},
  {name:'my-account',url:'care-account.html',user:'personal'},
  {name:'my-institution-account',url:'care-account.html',user:'institution'},
@@ -135,6 +136,7 @@ async function run(c,width){
    const headers={'Access-Control-Allow-Origin':site,'Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'Content-Type,X-CSRF-Token,If-Match','Content-Type':'application/json'};
    const send=(data,status=200)=>route.fulfill({status,headers,body:JSON.stringify(status>=400?{error:{code:'layout_denied',message:'화면 검증용 로그인 안내'}}:{data})});
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
+   if(u.pathname==='/api/auth/providers')return send([{provider:'google',enabled:true,status:'ready'},{provider:'kakao',enabled:false,status:'preparing'},{provider:'naver',enabled:false,status:'review'}]);
    if(!c.user)return send(null,401);
    const inst=c.user.startsWith('institution');
    if(u.pathname==='/api/auth/session')return send({user:{id:'layout-user',username:inst?'layout_user':null,kind:inst?'institution':'personal',onboarding:['institution-pending','social'].includes(c.user)?'pending':'complete',name:'화면 검증용 회원',phone:'01000000000',province:'서울특별시',city:'마포구',notifications:true},csrf:'layout-only-not-a-token',isAdmin:c.user==='admin'});
@@ -209,12 +211,22 @@ async function run(c,width){
   }
   if(c.name==='login'){
    assert.deepEqual(await page.locator('[data-social]').evaluateAll(nodes=>nodes.map(node=>node.dataset.social)),['google','kakao','naver'],'개인 SNS 로그인 우선 순서');
-   const institutionLogin=page.locator('.hc-institution-login');
-   assert.equal(await institutionLogin.getAttribute('open'),null,'기관 아이디 로그인 기본 접힘');
-   assert.equal(await institutionLogin.locator('input[name=username]').isVisible(),false,'기관 아이디 입력 기본 숨김');
-   await institutionLogin.locator('summary').click();
-   assert.equal(await institutionLogin.locator('input[name=username]').isVisible(),true,'기관 로그인 펼침');
-   assert.equal(await institutionLogin.locator('a[href*="view=signup"]').count(),1,'기관회원 가입 연결');
+   assert.deepEqual(await page.locator('[data-social]').evaluateAll(nodes=>nodes.map(node=>({state:node.dataset.state,disabled:node.disabled}))),[{state:'ready',disabled:false},{state:'preparing',disabled:true},{state:'review',disabled:true}],'SNS 공개 상태별 활성화');
+   const tabs=page.getByRole('tab');
+   assert.equal(await tabs.count(),2,'회원 유형 탭 두 개');
+   assert.equal(await tabs.nth(0).getAttribute('aria-selected'),'true','보호자 기본 탭');
+   assert.equal(await page.locator('#institutionLoginPanel').isHidden(),true,'기관 로그인 기본 숨김');
+   await tabs.nth(1).press('Enter');
+   assert.equal(await page.locator('#institutionLoginPanel input[name=username]').isVisible(),true,'기관 탭 로그인 표시');
+   assert.equal(new URL(page.url()).searchParams.get('kind'),'institution','기관 탭 주소 유지');
+   assert.equal(await page.locator('#institutionLoginPanel a[href*="view=signup"]').count(),1,'기관회원 가입 연결');
+   await tabs.nth(1).press('Home');
+   assert.equal(await tabs.nth(0).getAttribute('aria-selected'),'true','Home 키로 보호자 탭 이동');
+  }
+  if(c.name==='login-institution'){
+   assert.equal(await page.getByRole('tab',{name:'기관·기업회원'}).getAttribute('aria-selected'),'true','기관 링크는 기관 탭 직접 선택');
+   assert.equal(await page.locator('#institutionLoginPanel input[name=username]').isVisible(),true,'기관 직접 링크 로그인 표시');
+   assert.equal(await page.locator('#personalLoginPanel').isHidden(),true,'기관 직접 링크에서 보호자 패널 숨김');
   }
   if(c.action==='map-detail-switch')result.markerDetail=await verifyMarkerDetail(page,{out,name:c.name,width}); // SOFTM-MARKER-DETAIL-SWITCH 날짜:20261121 : 별도 숨김 브라우저에서 즉시 교체와 지도 유지 검증
   if(c.action==='delete-dialog')await page.locator('[data-delete=account]').click();

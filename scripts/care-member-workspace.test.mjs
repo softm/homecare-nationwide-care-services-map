@@ -20,19 +20,23 @@ test('단일 기관 상세는 비교할 다른 기관 없이 실제 평가 지�
 test('병원 원문 식별자는 서버와 동일한 출처 포함 키가 되고 공단 번호는 그대로 유지한다',()=>{assert.equal(memberInstitutionId('24215000294','daycare'),'24215000294');const raw='병원+/=identifier';assert.equal(memberInstitutionId(raw,'nursing-hospital'),'hira:'+Buffer.from(raw).toString('base64url'));assert.equal(memberInstitutionId(raw,'daycare'),'');});
 test('중복 세션 조회를 하나로 합치고 늦은 401 응답이 새 로그인을 지우지 않는다',async t=>{const original=globalThis.fetch; t.after(()=>globalThis.fetch=original);let finish,calls=0;globalThis.fetch=()=>{calls++;return new Promise(resolve=>finish=resolve)};const m=await import('../care-member-api.mjs');const first=m.refreshSession(),second=m.refreshSession();assert.equal(first,second);assert.equal(calls,1);const signedIn={user:{id:'new-user'},csrf:'new-csrf'};m.acceptSession(signedIn);finish(Response.json({error:{message:'만료'}},{status:401}));assert.deepEqual(await first,signedIn);assert.deepEqual(m.currentSession(),signedIn);});
 
-/** SOFTM-ACCOUNT-SPLIT START 날짜:20261205 : 개인 SNS 로그인과 기관 아이디 인증의 화면 경계를 고정 */
-test('개인회원은 SNS 로그인이 기본이고 기관회원만 아이디 가입·복구를 사용한다',()=>{
+/** SOFTM-MEMBER-TABS START 날짜:20261205 : 보호자 SNS와 기관 아이디 인증의 탭 경계를 고정 */
+test('보호자는 SNS 기본 탭을 쓰고 기관회원은 아이디 가입·복구 탭을 사용한다',()=>{
  const source=readFileSync(new URL('../care-account.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-account.html',import.meta.url),'utf8');
  const css=readFileSync(new URL('../care-service.css',import.meta.url),'utf8');
- assert.match(source,/\[\['google','Google'\],\['kakao','카카오'\],\['naver','네이버'\]\]/);
- assert.match(source,/class="hc-institution-login"/);
+ assert.match(source,/\[\['google','Google','G'\],\['kakao','카카오','●'\],\['naver','네이버','N'\]\]/);
+ assert.match(source,/role="tablist" aria-label="회원 유형 선택"/);
+ assert.match(source,/data-member-tab="personal"/);
+ assert.match(source,/data-member-tab="institution"/);
+ assert.match(source,/params\.get\('kind'\)==='institution'/);
+ assert.match(source,/api\('\/api\/auth\/providers'\)/);
  assert.match(source,/input type="hidden" name="kind" value="institution"/);
  assert.doesNotMatch(source,/name="kind" value="personal"/);
  assert.match(source,/user\.kind==='institution'&&user\.username/);
- assert.match(html,/care-account\.mjs\?v=20261205-account-split1/);
- assert.match(html,/care-service\.css\?v=20261205-account-split1/);
- assert.match(css,/SOFTM-ACCOUNT-SPLIT START 날짜:20261205/);
+ assert.match(html,/care-account\.mjs\?v=20261205-member-tabs1/);
+ assert.match(html,/care-service\.css\?v=20261205-member-tabs1/);
+ assert.match(css,/SOFTM-MEMBER-TABS START 날짜:20261205/);
 });
 /** SOFTM-ACCOUNT-SPLIT END */
 
