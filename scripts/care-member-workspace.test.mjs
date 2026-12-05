@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import * as workspace from '../care-workspace.mjs';
-import { mapTabUrl } from '../care-shell.mjs';
+import { mapTabUrl,synchronizeWorkspace } from '../care-shell.mjs';
 import {memberInstitutionId} from '../institution-content.js';
 // SOFTM-MAP-TAB-TYPE 날짜:20261129 : 지도 탭의 임의 기본값이 첫 유형 선택이나 재방문 선택 복원을 가로막지 않는지 검증
 test('지도 찾기 탭은 유효한 명시적 유형만 전달한다', () => {
@@ -19,6 +19,13 @@ test('가족 공유용 기관 기록은 공공 비교지표만 만들고 주소�
 test('단일 기관 상세는 비교할 다른 기관 없이 실제 평가 지표를 표시한다',()=>{const context=vm.createContext({});vm.runInContext(readFileSync(new URL('../care-comparison-workspace.js',import.meta.url),'utf8'),context);const row={i:'1',n:'기관',g:'A',ey:2024};const single=context.CareComparisonWorkspace.render({rows:[row],single:true});assert.match(single,/2024년/);assert.match(single,/공공 평가/);assert.doesNotMatch(single,/시설을 2곳 이상/);assert.match(context.CareComparisonWorkspace.render({rows:[row]}),/시설을 2곳 이상/);});
 test('병원 원문 식별자는 서버와 동일한 출처 포함 키가 되고 공단 번호는 그대로 유지한다',()=>{assert.equal(memberInstitutionId('24215000294','daycare'),'24215000294');const raw='병원+/=identifier';assert.equal(memberInstitutionId(raw,'nursing-hospital'),'hira:'+Buffer.from(raw).toString('base64url'));assert.equal(memberInstitutionId(raw,'daycare'),'');});
 test('중복 세션 조회를 하나로 합치고 늦은 401 응답이 새 로그인을 지우지 않는다',async t=>{const original=globalThis.fetch; t.after(()=>globalThis.fetch=original);let finish,calls=0;globalThis.fetch=()=>{calls++;return new Promise(resolve=>finish=resolve)};const m=await import('../care-member-api.mjs');const first=m.refreshSession(),second=m.refreshSession();assert.equal(first,second);assert.equal(calls,1);const signedIn={user:{id:'new-user'},csrf:'new-csrf'};m.acceptSession(signedIn);finish(Response.json({error:{message:'만료'}},{status:401}));assert.deepEqual(await first,signedIn);assert.deepEqual(m.currentSession(),signedIn);});
+test('로그인 전 담은 기관은 첫 로그인에 병합하고 이후 담기·해제는 계정에 자동 반영한다',async t=>{
+ const original=globalThis.fetch;t.after(()=>globalThis.fetch=original);reset();workspace.setBasket('daycare',['local']);
+ let remote={v:1,baskets:{daycare:['remote']},activeCompare:{},conditions:null,consultations:[]},revision=2,lastSaved=null;
+ globalThis.fetch=async(url,options={})=>{const request=new URL(url);if(request.pathname!=='/api/me/workspace')throw new Error(`unexpected request ${request.pathname}`);if((options.method||'GET')==='GET')return Response.json({data:{workspace:remote,revision}});assert.equal(new Headers(options.headers).get('If-Match'),String(revision));lastSaved=JSON.parse(options.body);remote=lastSaved;revision++;return Response.json({data:{revision}});};
+ const member=await import('../care-member-api.mjs');member.acceptSession({user:{id:'auto-save-user',onboarding:'complete'},csrf:'csrf'});await synchronizeWorkspace();assert.deepEqual(lastSaved.baskets.daycare,['remote','local']);
+ workspace.setBasket('daycare',['local']);await synchronizeWorkspace();assert.deepEqual(lastSaved.baskets.daycare,['local']);member.acceptSession(null);
+});
 
 /** SOFTM-MEMBER-TABS START 날짜:20261205 : 보호자 SNS와 기관 아이디 인증의 탭 경계를 고정 */
 test('보호자는 SNS 기본 탭을 쓰고 기관회원은 아이디 가입·복구 탭을 사용한다',()=>{
@@ -47,10 +54,10 @@ test('공개 기관 화면은 회원 세션을 기다리지 않고 먼저 렌더
  assert.match(source,/const publicRender=render\(\);void refreshSession\(\)\.catch\(\(\)=>\{\}\);await publicRender/);
  assert.doesNotMatch(source,/await refreshSession\(\)/);
 });
-test('단일 기관 상세 헤더는 계정 저장 버튼을 표시하지 않는다',()=>{
+test('담은 기관 화면은 별도 계정 저장 버튼을 요구하지 않는다',()=>{
  const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
- assert.match(source,/storageAction=page==='care-facility'\?'':/);
+ assert.doesNotMatch(source,/function heading[^\n]+data-storage-open/);
  assert.match(html,/care-pages\.mjs\?v=20261206-vacancy-label1/);
 });
 test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼을 제공한다',()=>{
