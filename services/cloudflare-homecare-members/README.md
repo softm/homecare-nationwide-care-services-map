@@ -1,6 +1,6 @@
 # 돌봄한눈 전용 회원 서비스
 
-기존 정적 웹을 유지하고 개인 SNS 계정·기관 아이디 계정, 회원 기록, 비공개 기관 증빙과 운영자 심사를 Workers/D1와 Supabase Storage에서 처리한다. `../cloudflare-homecare`의 기관 운영정보 API와 승인된 멤버십을 재사용한다. 다른 한눈서비스의 공통 계정은 변경하지 않는다.
+기존 정적 웹을 유지하고 보호자 공통 한눈 계정·기관 아이디 계정, 회원 기록, 비공개 기관 증빙과 운영자 심사를 Workers/D1와 Supabase Storage에서 처리한다. 보호자 SNS 인증은 `softm-hannun-account`가 담당하고 이 Worker는 검증된 `homecare` 전용 UID만 로컬 보호자 계정에 연결한다. `../cloudflare-homecare`의 기관 운영정보 API와 승인된 멤버십을 재사용한다.
 
 ## 로컬 검증
 
@@ -12,9 +12,9 @@ Node 22.13 이상에서 이 디렉토리의 `npm install`, `npm test`를 실행�
 
 1. 기존 Cloudflare 계정의 실제 D1/Supabase와 Worker 상태를 확인한다. 2026-11-20 전용 회원·기관 D1을 새로 생성해 실제 ID를 구성했으며, 단계별 현황은 [운영 연결 기록](../../docs/HOMECARE-DEPLOYMENT.md)을 따른다. DB 생성은 Worker 배포 완료를 의미하지 않는다. <!-- SOFTM-LIVE-D1 날짜:20261120 : 실제 생성된 DB와 아직 연결되지 않은 서비스를 구분 -->
 2. 기존 전용 D1을 재사용하고 Supabase의 비공개 `homecare-documents`를 사용한다. 버킷과 `SUPABASE_SECRET_KEY` 연결·실제 Worker 배포 및 가상 기관 API 시험을 완료했다. `INSTITUTIONS_DB`는 기관 Worker의 DB와 같은 리소스다. `npm run deploy`의 preflight는 예시 ID를 거부하지만 실제 저장소 권한·DNS·SNS 연결까지 검증하지 않는다. <!-- SOFTM-LIVE-D1 날짜:20261121 : 서버 연결 완료와 운영 화면 검증을 구분 -->
-3. 회원 DB에 `migrations/0001_members.sql`과 `0002_care_recipient.sql`을 순서대로, 기관 DB에 기존 마이그레이션과 `0006_member_registration.sql`을 적용한다. 원격 적용 전 백업과 현재 스키마를 확인한다.
-4. `api.dolbomhannun.kr`은 [Pages 게이트웨이](../cloudflare-homecare-gateway/README.md)의 `MEMBERS` 서비스 바인딩으로 전용 Worker에 연결한다. 기존 GitHub Pages 웹과 전체 네임서버는 유지한다. 기관 Worker의 `ACCOUNT` 바인딩은 `softm-homecare-members`, 회원 Worker의 `INSTITUTIONS` 바인딩은 `softm-homecare-pilot`이다. 이전 API 주소는 새 주소 검증 전까지 한시 허용한다. <!-- SOFTM-DOMAIN-MIGRATION 날짜:20261124 : 외부 DNS를 유지하는 새 API 연결 경로 기록 -->
-5. 각 제공자에 `https://api.dolbomhannun.kr/api/auth/oauth/{google|kakao|naver}/callback`을 등록한다. 이전 콜백은 제공자 전환 완료 전까지 삭제하지 않는다. `GOOGLE_CLIENT_ID/SECRET`, `KAKAO_CLIENT_ID/SECRET`, `NAVER_CLIENT_ID/SECRET`을 Wrangler secrets로 설정한다. 공개 UI 상태는 `GOOGLE_PUBLIC_STATUS`, `KAKAO_PUBLIC_STATUS`, `NAVER_PUBLIC_STATUS`를 `preparing | review | ready` 중 하나로 지정한다. `ready`여도 실제 비밀키 구성이 없으면 API가 `preparing`으로 낮춰 비활성화한다. 네이버는 공개 검수 완료 후 `NAVER_PUBLIC_ENABLED=true`와 `NAVER_PUBLIC_STATUS=ready`를 함께 적용한다. 비밀키는 파일·Git·로그에 넣지 않는다. <!-- SOFTM-MEMBER-TABS 날짜:20261205 : 표시 상태와 실제 연결 가능 여부가 어긋나지 않게 공개 상태 코드를 추가 -->
+3. 회원 DB에 `migrations/0001_members.sql`, `0002_care_recipient.sql`, `0003_common_account.sql`을 순서대로, 기관 DB에 기존 마이그레이션과 `0006_member_registration.sql`을 적용한다. 원격 적용 전 백업과 현재 스키마를 확인한다.
+4. `api.dolbomhannun.kr`은 [Pages 게이트웨이](../cloudflare-homecare-gateway/README.md)의 `MEMBERS` 서비스 바인딩으로 전용 Worker에 연결한다. 기존 GitHub Pages 웹과 전체 네임서버는 유지한다. 기관 Worker의 `ACCOUNT` 바인딩은 `softm-homecare-members`, 회원 Worker의 `INSTITUTIONS` 바인딩은 `softm-homecare-pilot`, `COMMON_ACCOUNT` 바인딩은 `softm-hannun-account`다. 이전 API 주소는 새 주소 검증 전까지 한시 허용한다. <!-- SOFTM-DOMAIN-MIGRATION 날짜:20261124 : 외부 DNS를 유지하는 새 API 연결 경로 기록 -->
+5. SNS 제공자 Client ID·Secret과 콜백은 공통 `softm-hannun-account` Worker에서만 관리한다. 홈케어 Worker나 GitHub 저장소에는 제공자 비밀값을 중복 등록하지 않는다. 웹은 공통 `/connect` PKCE 팝업에서 받은 짧은 수명의 `homecare` 토큰을 `/api/auth/common`으로 한 번 전달하고, 회원 Worker는 공통 Worker에서 UID를 검증한 뒤 HttpOnly 홈케어 세션을 발급한다.
 6. 운영자도 일반 가입 후 본인 확인을 거쳐 D1 `administrators`에 해당 전용 계정의 UUID를 등록한다. 공개 가입 화면으로 운영자 권한을 받을 수 없다. 승인 작업은 최근 10분 내 인증이 필요하다.
 7. 기존 기관 담당자는 새 기관회원 가입 후 운영자가 기존 권한과 증빙을 대조한다. 이메일 일치만으로 UID를 합치지 않는다. 이미 소유자가 있는 기관은 자동 승인되지 않으며 기존 소유권 이전을 별도 기록·트랜잭션으로 처리한다. 기존 공통 보관소는 `?legacyAccount=1`에서 명시적으로 복원한다.
 
@@ -24,7 +24,7 @@ Node 22.13 이상에서 이 디렉토리의 `npm install`, `npm test`를 실행�
 
 ## 저장과 권한
 
-- 개인회원은 Google·카카오·네이버 SNS로만 가입하며 이름·휴대전화·약관이 필수다. 관심지역의 시도·시군구는 선택이며 둘 중 하나만 저장하지 않는다. 휴대전화 입력은 본인인증이 아니다.
+- 보호자는 공통 한눈 계정의 Google·카카오·네이버 SNS로만 가입하며 이름·휴대전화·약관이 필수다. 관심지역의 시도·시군구는 선택이며 둘 중 하나만 저장하지 않는다. 휴대전화 입력은 본인인증이 아니다.
 - 기관 계정은 SNS를 사용하지 않는다. 증빙 제출로 가입을 마치고 승인된 기관에만 운영정보 수정 권한을 받는다. 승인과 멤버십 부여, 심사 이력은 같은 기관 D1의 트리거로 원자 처리한다.
 - 증빙은 PDF/JPG/PNG, 최대 10MiB이며 Supabase 공개 URL을 만들지 않는다. 기관 공개사진 버킷과 별개다. 심사·파일 변경은 revision으로 충돌을 검사한다.
 - 개인 작업공간은 `If-Match` revision이 일치해야 저장된다. 첫 연결에서 기기/서버 자료를 자동 덮어쓰지 않는다. 상담 공유는 선택한 질문·확인 상태만 기본 포함하며 답변/메모는 명시 선택, 주소/연락처는 제외한다.
@@ -33,7 +33,7 @@ Node 22.13 이상에서 이 디렉토리의 `npm install`, `npm test`를 실행�
 
 ## Android
 
-`auth-callback.html#code=…` App Link는 일회용 코드와 시작 화면의 PKCE proof를 함께 검증한다. 인증을 시작한 WebView가 사라졌으면 안전하게 재로그인을 안내한다. 현재 `.well-known/assetlinks.json`은 확인한 공통 로컬 Release 인증서를 포함한다. 실제 Play 앱 서명 인증서가 다르면 Play Console에서 확인한 인증서를 추가하고 운영 도메인에서 재검증해야 한다. 업로드 키를 Play 앱 서명 키로 단정하지 않는다.
+웹 보호자 로그인은 공통 한눈 계정의 `/connect` PKCE 흐름을 사용한다. Android WebView에서 외부 브라우저 인증을 연결할 때는 공통 계정의 네이티브 브리지 규격을 별도로 적용해야 하며, 현재 웹 팝업 검증을 Android 실기기 검증으로 대신하지 않는다. 현재 `.well-known/assetlinks.json`은 확인한 공통 로컬 Release 인증서를 포함한다. 실제 Play 앱 서명 인증서가 다르면 Play Console에서 확인한 인증서를 추가하고 운영 도메인에서 재검증해야 한다. 업로드 키를 Play 앱 서명 키로 단정하지 않는다.
 
 웹 UI, API 테스트, Workers 번들, 실제 Cloudflare 배포, 실계정 SNS 로그인, 서명된 Android Release 설치 검증은 별도로 기록한다.
 
