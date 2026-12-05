@@ -92,7 +92,7 @@ test('PC 분할 목록 카드는 핵심 비교행과 예상 금액만 짧게 표
  assert.match(mapHtml,/CareCostPreview\?\.build\(TYPE,c\)[\s\S]*?CareDecisionSummary\.render\(c,TYPE,\{showListScore:CareListMode\.isList\(\),vacancy:careListVacancyValue\(c\),cost\}\)/);
  assert.doesNotMatch(mapHtml,/CareCostPreview\?\.render\(TYPE,c\)/);
  assert.doesNotMatch(stitchDesktopCss,/\.care-list-cost-copy > small|\.care-list-cost > p/);
- assert.match(stitchDesktopCss,/care-row-save-group > \[data-popup-saved\] \{ display:none; \}/);
+ assert.doesNotMatch(mapHtml,/data-popup-saved aria-label="담은 기관 보기"/);
  assert.doesNotMatch(mapHtml,/CareDetailLayout\.listButton\(c,cachedCoord\(c\)\)/);
  assert.doesNotMatch(mapHtml,/class="care-map-display"/);
  assert.doesNotMatch(mapHtml,/row\.querySelector\('input'\)/);

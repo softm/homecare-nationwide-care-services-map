@@ -8,14 +8,14 @@ const experience = fs.readFileSync(new URL('../map-experience.js', import.meta.u
 const listMode = fs.readFileSync(new URL('../care-list-mode.css', import.meta.url), 'utf8');
 const controls = fs.readFileSync(new URL('../stitch-controls.js', import.meta.url), 'utf8');
 
-test('PC 카드에서 담은 기관 보기 동작과 축소된 담기 폭을 명확히 표시한다', () => {
-  assert.match(html, /data-popup-saved aria-label="담은 기관 보기"><span>담은기관<br>보기<\/span><\/button>\$\{CareMapExperience\.button\(c,true\)\}/);
-  assert.match(html, /map-experience\.css\?v=20261206-save-right1/);
-  assert.match(html, /stitch-desktop\.css\?v=20261206-save-right1/);
+test('PC 카드에는 담기·빼기만 남기고 담은 기관 보기 버튼을 반복하지 않는다', () => {
+  assert.doesNotMatch(html, /data-popup-saved aria-label="담은 기관 보기"/);
+  assert.match(html, /<div class="care-row-save-group">\$\{CareMapExperience\.button\(c,true\)\}<\/div>/);
+  assert.match(html, /map-experience\.css\?v=20261206-row-actions2/);
   assert.match(html, /map-experience\.js\?v=20261206-basket-highlight1/);
-  assert.match(html, /care-list-mode\.css\?v=20261206-basket-highlight1/);
-  assert.match(css, /grid-template-columns:minmax\(0,1fr\) 70px/);
-  assert.match(css, /\[data-popup-saved\] > span \{[^}]*line-height:1\.15/);
+  assert.match(html, /care-list-mode\.css\?v=20261206-cost-stat1/);
+  assert.match(css, /grid-template-columns:minmax\(0,1fr\)/);
+  assert.doesNotMatch(css, /\[data-popup-saved\] > span/);
 });
 
 test('담기와 빼기는 더하기·체크 아이콘, 행동 문구와 선택 카드 하이라이트로 구분한다', () => {

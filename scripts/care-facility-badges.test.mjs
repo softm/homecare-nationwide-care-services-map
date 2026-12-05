@@ -26,8 +26,8 @@ assert.deepEqual(Array.from(badges.characteristics({ staffMissing: true }, 'faci
 
 const html = readFileSync(new URL('../care-facility.html', import.meta.url), 'utf8');
 assert.ok(html.indexOf('advanced-search.js?v=20261205-facility-badges1') < html.indexOf('care-facility-badges.js?v=20261206-badge-unify1'));
-assert.match(html, /care-service\.css\?v=20261206-detail-top1/);
-assert.match(html, /care-pages\.mjs\?v=20261206-provider-visibility2/);
+assert.match(html, /care-service\.css\?v=20261206-detail-actions2/);
+assert.match(html, /care-pages\.mjs\?v=20261206-detail-actions2/);
 const pages = readFileSync(new URL('../care-pages.mjs', import.meta.url), 'utf8');
 assert.match(pages, /data-facility-badges/);
 assert.match(pages, /CareFacilityBadges\?\.mount/);
