@@ -126,7 +126,7 @@
         const missing = [...new Set(data.unknown.map(value => value.label))];
         const source = context.source || (type === 'nursing-hospital' ? '건강보험심사평가원 요양기관 개설현황' : '국민건강보험공단 공개 수집 자료');
         const sourceDate = context.sourceDate || '미확인';
-        const summary = `${render(c, type, { showNote: false, showEvaluation: true })}${type === 'nursing-hospital' ? '' : renderFeatures(context.features)}`;
+        const summary = `${render(c, type, { showNote: false, showEvaluation: true, vacancy: context.vacancy })}${type === 'nursing-hospital' ? '' : renderFeatures(context.features)}`; // SOFTM-POPUP-VACANCY 날짜:20261205 : 지도 팝업도 목록과 같은 공단 공개자료 기준 예상 빈자리를 등록 정원에 함께 표시
         if (context.hideReview) return summary;
         return `${summary}<section class="care-decision-review" aria-label="추가 확인 정보">${staff.length ? `<p class="care-review-staff"><b>추가 등록 인력</b><span>${staff.map(escape).join(' · ')}</span></p>` : ''}${missing.length ? `<p class="care-review-missing"><b>공개자료 미확인</b><span>${missing.map(escape).join(' · ')}</span></p>` : ''}<details class="care-review-questions"><summary><span>상담할 때 확인하기</span><span class="care-review-count">${data.verify.length}개 항목</span></summary><ul>${data.verify.map(item).join('')}</ul><p class="care-review-note">${escape(data.note)}</p></details><p class="care-review-source">${escape(source)}<span>검색자료 기준 ${escape(sourceDate)}</span></p></section>`; // SOFTM-DETAIL-REVIEW-REMOVE 날짜:20261128 : 지도 상세에서는 상담 질문·출처 묶음을 숨기고 핵심 수치와 특화만 유지
     }
