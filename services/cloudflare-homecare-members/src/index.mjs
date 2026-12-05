@@ -11,6 +11,7 @@ import {recipientRoute,validateGuardian} from './recipients.mjs'; // SOFTM-GUARD
 const AGE=7*24*3600;
 const output=(data,status=200,headers={})=>Response.json({data},{status,headers});
 const statementChanges=result=>Number(result?.meta?.changes||0);
+const providerPublicState=(provider,env)=>{const requested=String(env[`${provider.toUpperCase()}_PUBLIC_STATUS`]||'').trim().toLowerCase();let configured=false;try{providerConfig(provider,env);configured=true;}catch{}const status=configured&&(!requested||requested==='ready')?'ready':requested==='review'?'review':'preparing';return {provider,enabled:status==='ready',status};}; // SOFTM-MEMBER-TABS 날짜:20261205 : 공개 준비 상태와 실제 비밀키 구성을 함께 확인해 잘못된 활성 표시 방지
 async function newSession(env,userId) {
  const raw=random(),csrf=random();
  await sql(env.DB,'INSERT INTO sessions(token_hash,user_id,csrf,expires_at,authenticated_at) VALUES(?,?,?,?,?)',await sha(raw),userId,csrf,now()+AGE,now()).run();
@@ -146,7 +147,7 @@ async function route(request,env) {
  if(request.method==='OPTIONS')return new Response(null,{status:204});
  if(mutate)requireOrigin(request,env);
  const origin=request.headers.get('Origin');if(origin&&!allowedOrigin(origin,env))fail('origin_denied','허용되지 않은 출처입니다.',403);
- if(path==='/api/auth/providers'&&request.method==='GET')return output(['kakao','naver','google'].map(provider=>{try{providerConfig(provider,env);return {provider,enabled:true};}catch{return {provider,enabled:false};}}));
+ if(path==='/api/auth/providers'&&request.method==='GET')return output(['google','kakao','naver'].map(provider=>providerPublicState(provider,env)));
  if(path==='/api/auth/signup'&&request.method==='POST')return signup(request,env);
  if(path==='/api/auth/login'&&request.method==='POST')return login(request,env);
  if(path==='/api/auth/recover'&&request.method==='POST')return recovery(request,env);
