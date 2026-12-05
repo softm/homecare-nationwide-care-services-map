@@ -26,6 +26,12 @@ test('공개 기관 화면은 회원 세션을 기다리지 않고 먼저 렌더
  assert.match(source,/const publicRender=render\(\);void refreshSession\(\)\.catch\(\(\)=>\{\}\);await publicRender/);
  assert.doesNotMatch(source,/await refreshSession\(\)/);
 });
+test('단일 기관 상세 헤더는 계정 저장 버튼을 표시하지 않는다',()=>{
+ const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
+ assert.match(source,/storageAction=page==='care-facility'\?'':/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-facility-save-remove1/);
+});
 /** SOFTM-PUBLIC-FIRST END */
 
 /** SOFTM-DETAIL-VIEW-MODE START 날짜:20261202 : 독립 상세가 기존 정보와 공단 사진을 토글하고 사진 직접 링크를 복원 */
@@ -45,7 +51,7 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.doesNotMatch(source,/지도와 상세 공개정보/);
  assert.match(html,/nhis-static-data\.js\?v=20261205-evaluation-history1/);
  assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
- assert.match(html,/care-pages\.mjs\?v=20261205-evaluation-disclosure1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-facility-save-remove1/);
  assert.match(html,/care-service\.css\?v=20261205-evaluation-disclosure1/); // SOFTM-EVALUATION-DISCLOSURE 날짜:20261205 : 상단 평가 상세 펼침 스타일과 동작의 캐시 버전을 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
@@ -69,7 +75,7 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
  assert.match(html,/care-service\.css\?v=20261205-evaluation-disclosure1/);
- assert.match(html,/care-pages\.mjs\?v=20261205-evaluation-disclosure1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-facility-save-remove1/);
  assert.match(source,/data-facility-common-evaluation/);
  assert.match(source,/data-facility-evaluation-score/);
  assert.match(source,/data-facility-evaluation-toggle/);
@@ -124,7 +130,7 @@ test('전체 상세는 공단 정원과 남녀 현원이 모두 있을 때만 �
  assert.match(index,/\['대기',v\.reserved/);
  assert.match(index,/\['예상 빈자리'/);
  assert.doesNotMatch(index,/\['예약',v\.reserved/);
- assert.match(html,/care-pages\.mjs\?v=20261205-evaluation-disclosure1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-facility-save-remove1/);
  assert.match(css,/\.hc-facility-common-vacancy\[data-known=true\] dd/);
  assert.match(css,/SOFTM-EXPECTED-VACANCY START 날짜:20261205/);
 });
