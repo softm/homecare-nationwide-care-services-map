@@ -18,6 +18,38 @@ function bindDetailBack(link) {
   event.preventDefault();history.back();
  });
 } // SOFTM-DETAIL-BACK 날짜:20261205 : 서비스 내부에서 연 상세는 실제 이전 화면으로, 직접 진입은 링크의 유형별 지도로 복귀
+let workspaceOwner='',workspaceRevision=0,workspaceReady=false,workspaceSyncing=null,workspaceQueued=false,workspaceScheduled=false,applyingWorkspace=false,retryTimer=0;
+const syncableSession=()=>{const session=currentSession();return session?.user?.onboarding==='complete'?session:null;};
+function resetWorkspaceSync(owner=''){clearTimeout(retryTimer);workspaceOwner=owner;workspaceRevision=0;workspaceReady=false;workspaceSyncing=null;workspaceQueued=false;workspaceScheduled=false;}
+function queueWorkspaceSync(){
+ if(applyingWorkspace||!syncableSession())return;
+ if(workspaceSyncing){workspaceQueued=true;return;}
+ if(workspaceScheduled)return;workspaceScheduled=true;
+ queueMicrotask(()=>{workspaceScheduled=false;void synchronizeWorkspace().catch(()=>{});});
+}
+export async function synchronizeWorkspace(){
+ const session=syncableSession(),owner=session?.user?.id||'';if(!owner)return null;
+ if(owner!==workspaceOwner)resetWorkspaceSync(owner);
+ if(workspaceSyncing){workspaceQueued=true;return workspaceSyncing;}
+ workspaceSyncing=(async()=>{
+  if(!workspaceReady){
+   for(let attempt=0;attempt<3;attempt++){
+    const remote=await api('/api/me/workspace'),merged=mergeSnapshots(remote.workspace,snapshot());let revision=remote.revision;
+    try{if(!remote.workspace||JSON.stringify(remote.workspace)!==JSON.stringify(merged))revision=(await api('/api/me/workspace',{method:'PUT',headers:{'If-Match':String(remote.revision)},body:merged})).revision;}
+    catch(error){if(error.status===409)continue;throw error;}
+    workspaceRevision=revision;workspaceReady=true;applyingWorkspace=true;try{applySnapshot(merged);}finally{applyingWorkspace=false;}globalThis.dispatchEvent?.(new CustomEvent('care:records-loaded'));return merged;
+   }
+   throw new Error('담은 기관을 계정과 동기화하지 못했습니다. 잠시 후 다시 시도합니다.');
+  }
+  for(let attempt=0;attempt<3;attempt++){
+   const local=snapshot();
+   try{workspaceRevision=(await api('/api/me/workspace',{method:'PUT',headers:{'If-Match':String(workspaceRevision)},body:local})).revision;return local;}
+   catch(error){if(error.status!==409)throw error;const latest=await api('/api/me/workspace');workspaceRevision=latest.revision;}
+  }
+  throw new Error('다른 기기의 변경과 겹쳤습니다. 자동 저장을 다시 시도합니다.');
+ })();
+ try{return await workspaceSyncing;}catch(error){clearTimeout(retryTimer);retryTimer=setTimeout(queueWorkspaceSync,3000);throw error;}finally{workspaceSyncing=null;if(workspaceQueued){workspaceQueued=false;queueWorkspaceSync();}}
+}
 function renderShell(){
  document.body.classList.add('hc-integrated');
  const map=location.pathname.endsWith('/index.html')||location.pathname.endsWith('/'),file=location.pathname.split('/').pop();
@@ -31,15 +63,17 @@ function renderShell(){
  else {const header=document.createElement('header');header.className='hc-header';const brand=`<a class="hc-brand" href="index.html"><img class="hc-brand-icon" src="assets/brand/dolbom-hannun-icon-20261122-tight.png" width="36" height="36" alt="">돌봄한눈</a>`;const detailBack=file==='care-facility.html'?`<a class="hc-detail-back" data-hc-detail-back href="${mapTabUrl(type)}" aria-label="이전 화면으로 돌아가기" title="이전 화면으로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>`:'';header.innerHTML=`${detailBack?`<div class="hc-header-brand-group">${detailBack}${brand}</div>`:brand}<a class="hc-account-link" data-hc-account href="care-account.html">로그인</a>`;document.body.prepend(header);const back=header.querySelector('[data-hc-detail-back]');if(back)bindDetailBack(back);} // SOFTM-DETAIL-BACK 날짜:20261205 : 단일 기관 상세에서 로고 왼쪽에 이전 화면 복귀 버튼 제공
  if(document.body.classList.contains('hc-page')){const footer=document.createElement('footer');footer.className='hc-footer';footer.innerHTML='<span>가족의 선택에 필요한 근거, 돌봄한눈</span><a href="service-guide.html">이용 안내</a><a href="about.html">자료 출처</a><a href="privacy.html">개인정보처리방침</a><a href="institution-signup.html">기관회원</a>';document.body.append(footer);}
 }
-globalThis.addEventListener?.('care:session',event=>{const data=event.detail;switchOwner(data?.user?.id||null);document.querySelectorAll('[data-hc-account]').forEach(a=>{a.textContent=data?.user?'내 정보':'로그인';});});
+globalThis.addEventListener?.('care:session',event=>{const data=event.detail,owner=data?.user?.id||'';switchOwner(owner||null);if(owner!==workspaceOwner)resetWorkspaceSync(owner);if(data?.user?.onboarding==='complete')queueWorkspaceSync();document.querySelectorAll('[data-hc-account]').forEach(a=>{a.textContent=data?.user?'내 정보':'로그인';});});
+globalThis.addEventListener?.('care:workspace-change',queueWorkspaceSync);
+globalThis.addEventListener?.('online',queueWorkspaceSync);
 export async function storageDialog(){
  const session=currentSession();if(!session?.user){location.href='care-account.html?return=care-records.html';return;}
  if(session.user.onboarding!=='complete'){location.href=session.user.kind==='institution'?'institution-signup.html':'care-account.html?view=complete';return;}
- const remote=await api('/api/me/workspace'),local=snapshot(),dialog=document.createElement('dialog');dialog.className='hc-dialog';
+ await synchronizeWorkspace();const remote=await api('/api/me/workspace'),local=snapshot(),dialog=document.createElement('dialog');dialog.className='hc-dialog';
  const count=w=>(w?.consultations?.length||0)+'건의 상담 · '+Object.values(w?.baskets||{}).reduce((a,b)=>a+b.length,0)+'곳의 담은 기관';
- dialog.innerHTML=`<h2>내 보관소</h2><p>이 기기: ${esc(count(local))}<br>서버 저장본: ${remote.workspace?esc(count(remote.workspace)):'아직 없음'}</p><p class="hc-muted">합쳐 저장하면 같은 기관의 상담 내용은 현재 기기의 기록을 사용합니다. 불러오기는 현재 기기 기록을 서버 저장본으로 바꿉니다.</p><p role="status"></p><div class="hc-actions"><button data-storage="merge">현재 기록 합쳐 저장</button>${remote.workspace?'<button data-storage="load" class="secondary">이 기기에 불러오기</button>':''}<button data-storage="close" class="quiet">닫기</button></div>`;
+ dialog.innerHTML=`<h2>자동 저장 상태</h2><p>이 기기: ${esc(count(local))}<br>계정 저장본: ${remote.workspace?esc(count(remote.workspace)):'아직 없음'}</p><p class="hc-muted">로그인 상태에서 담기·해제와 상담 기록은 계정에 자동 저장됩니다. 로그인 전에 담은 기관도 로그인 후 자동으로 합쳐집니다.</p><div class="hc-actions"><button data-storage="close" class="quiet">닫기</button></div>`;
  document.body.append(dialog);dialog.showModal();dialog.addEventListener('close',()=>dialog.remove());
- dialog.onclick=async event=>{const button=event.target.closest('[data-storage]');if(!button)return;if(button.dataset.storage==='close'){dialog.close();return;}button.disabled=true;const status=dialog.querySelector('[role=status]');try{if(button.dataset.storage==='load'){if(!confirm('이 기기의 기록을 서버 저장본으로 바꿀까요?'))return;applySnapshot(remote.workspace);status.textContent='서버 저장본을 불러왔습니다.';}else {const merged=mergeSnapshots(remote.workspace,local);const saved=await api('/api/me/workspace',{method:'PUT',headers:{'If-Match':String(remote.revision)},body:merged});remote.revision=saved.revision;remote.workspace=merged;applySnapshot(merged);status.textContent='계정에 저장했습니다. 다른 기기에서도 불러올 수 있습니다.';}globalThis.dispatchEvent(new CustomEvent('care:records-loaded'));}catch(e){status.textContent=e.message;}finally{button.disabled=false;}};
+ dialog.onclick=event=>{if(event.target.closest('[data-storage="close"]'))dialog.close();};
 }
 if(typeof document!=='undefined'){
  if(!document.querySelector('.hc-nav'))renderShell();
