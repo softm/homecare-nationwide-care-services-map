@@ -33,7 +33,7 @@
         const normalized = section(sectionName);
         if (normalized !== 'summary-content') url.searchParams.set('section',normalized);
         if (photo(photoIndex)) url.searchParams.set('photo',String(photo(photoIndex)));
-        url.hash = `facility-${normalized}`;
+        url.hash = normalized === 'top' ? '' : `facility-${normalized}`;
         return url;
     }
     function replace(next = {}) {
