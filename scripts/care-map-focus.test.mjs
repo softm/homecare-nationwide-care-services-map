@@ -88,7 +88,9 @@ test('PC 분할 목록 카드는 핵심 비교행과 예상 금액만 짧게 표
  assert.match(mapHtml,/care-list-evidence care-list-evidence-\$\{esc\(CONFIG\.source\)\}/);
  assert.match(stitchDesktopCss,/data-care-mode="map"[\s\S]+\.care-result-summary \{ display:none; \}/);
  assert.match(stitchDesktopCss,/care-list-evidence-nhis \.care-decision-cell:first-child \{ display:none; \}/);
- assert.match(stitchDesktopCss,/\.care-list-cost \{ margin:2px 0; padding:6px 8px; \}/);
+ assert.match(stitchDesktopCss,/care-list-evidence-nhis \.care-decision-grid \{ grid-template-columns:repeat\(auto-fit,minmax\(110px,1fr\)\); \}/);
+ assert.match(mapHtml,/CareCostPreview\?\.build\(TYPE,c\)[\s\S]*?CareDecisionSummary\.render\(c,TYPE,\{showListScore:CareListMode\.isList\(\),vacancy:careListVacancyValue\(c\),cost\}\)/);
+ assert.doesNotMatch(mapHtml,/CareCostPreview\?\.render\(TYPE,c\)/);
  assert.doesNotMatch(stitchDesktopCss,/\.care-list-cost-copy > small|\.care-list-cost > p/);
  assert.match(stitchDesktopCss,/care-row-save-group > \[data-popup-saved\] \{ display:none; \}/);
  assert.doesNotMatch(mapHtml,/CareDetailLayout\.listButton\(c,cachedCoord\(c\)\)/);

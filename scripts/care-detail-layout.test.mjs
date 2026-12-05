@@ -237,8 +237,11 @@ test('상세 상단은 핵심 정보·기관명·판단 요약을 한 번씩 렌
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261205-mobile-detail1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
- assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-domain-bars1/);
- assert.match(mapHtml,/care-decision-summary\.js\?v=20261206-domain-bars1/);
+ assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-badge-domain1/);
+ assert.match(mapHtml,/care-decision-summary\.js\?v=20261206-badge-domain1/);
+ assert.match(mapHtml,/care-facility-badges\.js\?v=20261206-badge-unify1/);
+ assert.match(mapHtml,/CareFacilityBadges\?\.typeLabel/);
+ assert.match(mapHtml,/class="hc-facility-badge hc-facility-badge-type"/);
 });
 /** SOFTM-POPUP-CLEAN END */
 

@@ -12,6 +12,8 @@ assert.equal(badges.typeLabel({ tn: '노인요양시설(개정법)' }, 'facility
 assert.equal(badges.typeLabel({ tn: '노인요양공동생활가정' }, 'facility'), '공동생활가정');
 assert.equal(badges.typeLabel({ tn: '재가노인복지시설 주야간보호' }, 'daycare'), '주·야간보호');
 assert.equal(badges.typeLabel({}, 'home-care'), '방문요양');
+assert.equal(badges.featureLabel({ id: 'cognitive', label: '인지활동형 프로그램 제공기관' }), '인지활동형 프로그램 제공');
+assert.equal(badges.featureLabel({ id: 'integrated', label: '통합재가서비스' }), '통합재가서비스 제공');
 
 const traits = badges.characteristics({ tn: '노인요양시설 내 치매전담실', z: 46, rn: 1, na: 2, pt: 1, ot: 0, staffMissing: false }, 'facility', [
     { id: 'dementia', label: '치매전담형 장기요양기관' },
@@ -23,7 +25,7 @@ assert.equal(traits.some(item => /자리|이용 가능/.test(item.label)), false
 assert.deepEqual(Array.from(badges.characteristics({ staffMissing: true }, 'facility')), []);
 
 const html = readFileSync(new URL('../care-facility.html', import.meta.url), 'utf8');
-assert.ok(html.indexOf('advanced-search.js?v=20261205-facility-badges1') < html.indexOf('care-facility-badges.js?v=20261205-facility-badges2'));
+assert.ok(html.indexOf('advanced-search.js?v=20261205-facility-badges1') < html.indexOf('care-facility-badges.js?v=20261206-badge-unify1'));
 assert.match(html, /care-service\.css\?v=20261206-detail-top1/);
 assert.match(html, /care-pages\.mjs\?v=20261206-provider-visibility2/);
 const pages = readFileSync(new URL('../care-pages.mjs', import.meta.url), 'utf8');

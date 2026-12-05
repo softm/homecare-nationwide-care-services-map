@@ -1,5 +1,6 @@
 /** SOFTM-DECISION-SUMMARY START 날짜:20260924 : 판단 요약에서 급여에 맞지 않는 지표와 미확인 자료의 단정 표시를 방지 */
 import assert from 'node:assert/strict';
+import '../care-facility-badges.js';
 import '../care-decision-summary.js';
 const { render, review, renderReview } = globalThis.CareDecisionSummary;
 const base = { g: 'A', ey: 2023, z: 49, cw: 9, rn: 2, na: 1, d: '2019-09-03' };
@@ -13,6 +14,11 @@ assert.match(daycareWithVacancy, /care-decision-capacity/);
 assert.match(daycareWithVacancy, /care-decision-vacancy/);
 assert.doesNotMatch(render(base, 'daycare', { vacancy: 0 }), /공석/);
 assert.doesNotMatch(render(base, 'home-care', { vacancy: 4 }), /공석/);
+const daycareWithCost = render(base, 'daycare', { cost: { amount: '19만7천원' } });
+assert.match(daycareWithCost, /care-decision-cell care-list-cost/);
+assert.match(daycareWithCost, /<dt>월 예상금액<\/dt><dd><span>약<\/span> <b>19만7천원<\/b><\/dd>/);
+assert.equal((daycareWithCost.match(/care-decision-cell/g) || []).length, 4);
+assert.doesNotMatch(render(base, 'daycare', { cost: null }), /care-list-cost|월 예상금액/);
 assert.doesNotMatch(daycare, /잔여 자리가 아닙니다/); // SOFTM-DECISION-NOTE 날짜:20261012 : 상세 상단에서 정원 주의 문구를 제거한 상태를 검증
 assert.doesNotMatch(render(base, 'home-care'), /등록 정원/);
 assert.match(render({ ...base, staffMissing: true }, 'home-care'), /9명 확인/);
@@ -162,7 +168,9 @@ assert.match(single, /인지활동형 프로그램 제공기관 · 주야간보�
 const featuresHtml = renderReview(base, 'daycare', { features: featureReport, sourceDate: '2026-09-30' });
 assert.match(featuresHtml, /care-decision-grid.*care-detail-features.*care-decision-review/s, '핵심 수치 바로 뒤에 제공 서비스 배치');
 const multiple = featureBadges(featuresHtml);
-assert.equal((multiple.match(/class="care-feature-badge"/g)||[]).length,3);
+assert.equal((multiple.match(/class="hc-facility-badge hc-facility-badge-trait care-feature-badge"/g)||[]).length,3);
+assert.match(multiple, />인지활동형 프로그램 제공<\/span>/);
+assert.match(multiple, />통합재가서비스 제공<\/span>/);
 assert.doesNotMatch(multiple,/\stitle=/);
 assert.match(multiple,/aria-label="인지활동형 프로그램 제공기관/);
 assert.doesNotMatch(multiple, /외 2개|제공 서비스/);
