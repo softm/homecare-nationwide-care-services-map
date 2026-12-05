@@ -112,7 +112,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="result-sort.css?v=20260910-1"> <!-- SOFTM-SORT-ORIGIN 날짜:20260910 : 거리 기준 위치의 적용 여부와 차이를 이전 캐시 없이 표시 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="voice-search.css?v=20260911-clear1"> <!-- SOFTM-SEARCH-CLEAR 날짜:20260911 : 검색어 지우기 버튼을 이전 캐시 없이 적용 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-match.css?v=20260911-match-clear1"> <!-- SOFTM-CARE-MATCH 날짜:20260910 : 질문과 기관별 선택 근거의 공용 화면을 연결 --> <!-- SOFTM-MATCH-PANEL-ACTION 날짜:20260911 : 조건 패널의 축약 배치와 명확한 설정 버튼을 이전 캐시 없이 적용 --> <!-- SOFTM-MATCH-CLEAR 날짜:20260911 : 맞춤 조건 지우기 화면을 이전 캐시 없이 적용 -->
-<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="map-experience.css?v=20261206-basket-highlight1"> <!-- SOFTM-BASKET-HIGHLIGHT 날짜:20261206 : 목록 담기·빼기 더하기/체크 아이콘과 선택 카드 상태 적용 -->
+<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="map-experience.css?v=20261206-save-right1"> <!-- SOFTM-ROW-SAVE-RIGHT 날짜:20261206 : 기관 카드 담기·빼기를 행동 그룹 오른쪽 끝에 배치 -->
 <!-- SOFTM-MOBILE-PULL-REFRESH START 날짜:20260910 : 내부 목록 스크롤에서도 당겨서 최신 화면을 다시 불러오도록 공용 화면을 연결 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="mobile-pull-refresh.css?v=20260910-1">
 <!-- SOFTM-MOBILE-PULL-REFRESH END -->
@@ -176,7 +176,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <!-- SOFTM-STITCH-FONT START 날짜:20260914 : 외부 폰트 연결 없이 한글·영문 서체를 동일하게 제공 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="stitch-fonts.css?v=20260914-1">
 <!-- SOFTM-STITCH-FONT END -->
-<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="stitch-desktop.css?v=20261205-objective-cost1"> <!-- SOFTM-OBJECTIVE-COST 날짜:20261205 : PC 분할 카드에서도 비용 조건과 비급여 별도 안내를 숨기지 않음 -->
+<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="stitch-desktop.css?v=20261206-save-right1"> <!-- SOFTM-ROW-SAVE-RIGHT 날짜:20261206 : 지도 분할 카드의 단독 담기 버튼 모서리 정리 -->
 <!-- SOFTM-UI-TYPOGRAPHY 날짜:20260916 : 화면별 기존 규칙 뒤에 한글 가독성 기준을 일관되게 적용 -->
 <!-- SOFTM-PRETENDARD 날짜:20260916 : 로컬 가변 서체를 타이포그래피 규칙보다 먼저 연결 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="pretendard-fonts.css?v=1.3.9">
@@ -811,7 +811,7 @@ async function renderList(query=null,visibleLimit=PAGE_LIMIT){
   ${careListEvidenceHtml(c)}
   ${TYPE==='daycare'?`<div data-service-facts-id="${esc(c.i)}" data-service-facts-compact="true"></div>`:''}
   <!-- SOFTM-LIST-MODE END -->
-  <div class="care-row-actions"><div class="care-row-save-group" role="group" aria-label="${esc(c.n)} 담기와 담은 기관 보기">${CareMapExperience.button(c,true)}<button type="button" data-popup-saved aria-label="담은 기관 보기"><span>담은기관<br>보기</span></button></div><!-- SOFTM-ROW-SAVED-LABEL 날짜:20261127 : 좁은 카드에서도 담은기관 보기 행동을 두 줄로 명확히 표시 -->${CONFIG.source==='nhis'?`<button type="button" class="stitch-phone" data-stitch-phone="${esc(c.i)}" aria-label="${esc(c.n)} 전화번호 불러오는 중">전화번호 확인 중…</button>`:''}<button type="button" class="stitch-detail" data-saved-detail="${esc(c.i)}" aria-label="${esc(c.n)} ${careListDetailLabel()}">ⓘ ${careListDetailLabel()}</button></div><!-- SOFTM-ROW-ACTIONS-TRIM 날짜:20261128 : 목록 카드의 중복 길안내와 개별 지도 표시 조작 제거 -->
+  <div class="care-row-actions"><div class="care-row-save-group" role="group" aria-label="${esc(c.n)} 담은 기관 보기와 담기"><button type="button" data-popup-saved aria-label="담은 기관 보기"><span>담은기관<br>보기</span></button>${CareMapExperience.button(c,true)}</div><!-- SOFTM-ROW-SAVE-RIGHT 날짜:20261206 : 담기·빼기를 오른쪽 끝에 두고 화면과 키보드 탐색 순서를 일치 -->${CONFIG.source==='nhis'?`<button type="button" class="stitch-phone" data-stitch-phone="${esc(c.i)}" aria-label="${esc(c.n)} 전화번호 불러오는 중">전화번호 확인 중…</button>`:''}<button type="button" class="stitch-detail" data-saved-detail="${esc(c.i)}" aria-label="${esc(c.n)} ${careListDetailLabel()}">ⓘ ${careListDetailLabel()}</button></div><!-- SOFTM-ROW-ACTIONS-TRIM 날짜:20261128 : 목록 카드의 중복 길안내와 개별 지도 표시 조작 제거 -->
   <p class="stitch-phone-result" data-phone-result hidden role="status"></p>
   <!-- SOFTM-STITCH-CARD END -->
  </article>${listAdHtml(i,rows.length)}`}).join('');
