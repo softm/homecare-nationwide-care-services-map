@@ -96,11 +96,11 @@
   }
   /** SOFTM-DETAIL-MAP-MARKER END */
 
-  async function mount({ host, row, type }) {
+  async function mount({ host, row, type, mapUrl = '' }) {
     if (!host || !row) return null;
     host.innerHTML = '<div class="hc-facility-map-canvas" data-facility-map-canvas role="img"></div><p class="hc-facility-map-status" data-facility-map-status role="status">네이버 지도에서 기관 위치를 확인하고 있습니다.</p>';
     const canvas = host.querySelector('[data-facility-map-canvas]'), status = host.querySelector('[data-facility-map-status]');
-    canvas.setAttribute('aria-label', `${row.n} 위치 지도`);
+    canvas.setAttribute('aria-label', mapUrl ? `${row.n} 위치 지도. 기관 마커를 누르면 전체 지도에서 엽니다.` : `${row.n} 위치 지도`);
     try {
       await loadSdk();
       const point = readCachedPoint(type, row) || await geocode(row);
@@ -124,10 +124,16 @@
         position,
         title: row.n,
         zIndex: 1000,
+        clickable: Boolean(mapUrl),
+        cursor: mapUrl ? 'pointer' : undefined,
         icon: markerIcon(row, type) // SOFTM-DETAIL-MAP-MARKER 날짜:20261205 : 상세 지도도 검색 지도와 동일한 기관 마커 판정 사용
       });
+      if (mapUrl && root.naver.maps.Event?.addListener) {
+        root.naver.maps.Event.addListener(marker, 'click', () => { root.location.href = mapUrl; });
+        host.dataset.mapLink = mapUrl;
+      }
       host.dataset.mapReady = 'true';
-      status.textContent = `${row.n} 위치를 네이버 지도에 표시했습니다.`;
+      status.textContent = mapUrl ? `${row.n} 위치를 표시했습니다. 기관 마커를 누르면 전체 지도에서 확인할 수 있습니다.` : `${row.n} 위치를 네이버 지도에 표시했습니다.`;
       return { map, marker, point };
     } catch (error) {
       host.dataset.mapError = 'true';
