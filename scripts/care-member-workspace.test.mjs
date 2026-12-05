@@ -50,7 +50,7 @@ test('단일 기관 상세 헤더는 계정 저장 버튼을 표시하지 않는
  const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
  assert.match(source,/storageAction=page==='care-facility'\?'':/);
- assert.match(html,/care-pages\.mjs\?v=20261205-detail-family2/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-mobile-detail1/);
 });
 test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼을 제공한다',()=>{
  const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
@@ -62,7 +62,7 @@ test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼�
  assert.match(shell,/href="\$\{mapTabUrl\(type\)\}"/);
  assert.match(css,/\.hc-header-brand-group\{[^}]*display:flex[^}]*align-items:center/);
  assert.match(css,/\.hc-detail-back\{[^}]*width:40px[^}]*height:40px[^}]*border-radius:50%/);
- assert.match(html,/care-service\.css\?v=20261205-detail-family3/);
+ assert.match(html,/care-service\.css\?v=20261205-mobile-detail1/);
  assert.match(pages,/\.\/care-shell\.mjs\?v=20261205-detail-back1/);
 });
 /** SOFTM-PUBLIC-FIRST END */
@@ -251,6 +251,8 @@ test('기관 상세는 가족 선택 중심 7개 묶음 탭과 고정 행동을 
  assert.match(css,/\.hc-family-tabs\{position:sticky/);
  assert.match(css,/\.hc-family-action-dock\{position:fixed/);
  assert.match(css,/\.hc-family-hero-track\{[^}]*touch-action:pan-y/);
+ assert.match(css,/\.hc-family-detail\{[^}]*grid-template-columns:minmax\(0,1fr\)[^}]*min-width:0/);
+ assert.match(css,/\.hc-family-hero\{[^}]*min-width:0/);
  assert.match(css,/\.hc-family-hero\.is-controls-dimmed[^}]*opacity:\.24/);
 });
 
@@ -260,7 +262,7 @@ test('기관 상세는 선택 급여자료와 전체 사진을 제한 없이 점
  assert.match(source,/document\.serviceDetails\?\.\[serviceCode\]/);
  assert.match(source,/sections\.capacity\?\?document\.capacity/);
  assert.match(source,/NhisStaticData\.detail\(row\.i,serviceCode\)/);
- assert.match(source,/url\.searchParams\.set\('service',serviceSelect\.value\)/);
+ assert.match(source,/CareFacilityState\?\.detailUrl\(\{base:location\.href,type,id:row\.i,service:serviceSelect\.value,section:'summary-content'\}\)/);
  assert.match(source,/const append=\(\)=>/);
  assert.match(source,/shown>=photos\.length/);
  assert.match(source,/track\.addEventListener\('pointerdown'/);
