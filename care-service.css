@@ -322,3 +322,40 @@ body.stitch-desktop.hc-integrated.care-mobile-filters-open :is(.hc-nav,.hc-map-a
 /* SOFTM-BRAND-CONSISTENCY START 날짜:20261121 : 지도와 맞춤·회원·기관·상담의 공용 헤더 아이콘을 같은 원본과 크기로 유지 */
 .hc-brand-icon{display:block;width:36px;height:36px;flex:none;object-fit:contain}
 /* SOFTM-BRAND-CONSISTENCY END */
+
+/** SOFTM-DETAIL-FAMILY START 날짜:20261205 : 가족의 기관 선택에 맞춘 사진·판단카드·7개 스크롤 탭·하단 행동 */
+body[data-page="care-facility"]{padding-bottom:92px;background:#f4f8f6}
+body[data-page="care-facility"] .hc-intro{display:none}
+body[data-page="care-facility"] .hc-main{width:min(100%,1080px);padding-top:20px}
+.hc-family-detail{display:grid;gap:18px}
+.hc-family-hero{position:relative;aspect-ratio:16/8;max-height:520px;overflow:hidden;border-radius:24px;background:#dfe9e5;color:#527067}
+.hc-family-hero-track{display:flex;width:100%;height:100%;transition:transform .28s ease}
+.hc-family-hero-slide{flex:0 0 100%;height:100%;margin:0}
+.hc-family-hero-slide button,.hc-family-hero-slide img{display:block;width:100%;height:100%;border:0;padding:0;border-radius:0;object-fit:cover}
+.hc-family-hero-empty{display:grid;place-items:center;min-height:280px;font-weight:750}
+.hc-family-hero-prev,.hc-family-hero-next{position:absolute;top:50%;translate:0 -50%;width:44px;height:44px;padding:0;border-radius:50%;background:#0c342dbd;color:white;border:1px solid #ffffff55;font-size:30px;line-height:1}
+.hc-family-hero-prev{left:16px}.hc-family-hero-next{right:16px}
+.hc-family-hero-count{position:absolute;right:18px;bottom:16px;padding:6px 11px;border-radius:999px;background:#102f2ac9;color:#fff;font-size:13px;font-weight:800}
+.hc-family-identity,.hc-family-section{padding:26px;border:1px solid #d9e6e1;border-radius:20px;background:white;box-shadow:0 8px 30px #173e3410}
+.hc-family-title-row,.hc-family-identity-actions{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.hc-family-title-row h1{margin:8px 0 6px;color:#132f29;font-size:clamp(26px,4vw,38px);line-height:1.25}
+.hc-family-title-row p{margin:0;color:#637b74;font-size:16px;line-height:1.55}
+.hc-family-identity-actions{align-items:end;margin-top:20px}
+.hc-family-service{display:grid;gap:6px;min-width:240px}.hc-family-service span{font-size:13px;font-weight:750;color:#567069}.hc-family-service select{min-height:46px;border:1px solid #a9c5bc;border-radius:12px;padding:0 42px 0 14px;background:white;color:#153e34;font:750 16px inherit}
+.hc-family-service-single{padding:9px 13px;border-radius:999px;background:#eaf7f2;color:#17604f;font-weight:800}
+.hc-family-section{scroll-margin-top:136px}.hc-family-section-title{margin-bottom:18px}.hc-family-section-title>span{display:block;color:#08745b;font-size:13px;font-weight:850}.hc-family-section-title h2{margin:5px 0 0;color:#153e34;font-size:25px}.hc-family-section-title p{margin:7px 0 0;color:#637b74;line-height:1.6}
+.hc-family-summary{background:linear-gradient(135deg,#f4fbf8,#eef7ff)}
+.hc-family-decision-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.hc-family-decision-grid article{display:grid;align-content:start;min-height:122px;padding:17px;border:1px solid #d8e7e1;border-radius:15px;background:white}
+.hc-family-decision-grid span{color:#647a74;font-size:13px;font-weight:750}.hc-family-decision-grid strong{margin-top:10px;color:#153e34;font-size:21px;line-height:1.3}.hc-family-decision-grid small{margin-top:7px;color:#71857f;font-size:12px;line-height:1.45}
+.hc-family-decision-grid article[data-known="true"]{border-color:#68b9a3;background:#effaf6}
+.hc-family-tabs{position:sticky;top:72px;z-index:30;display:flex;gap:6px;overflow-x:auto;padding:8px;border:1px solid #cfe0da;border-radius:15px;background:#fffffff2;box-shadow:0 8px 20px #153e3415;scrollbar-width:none}
+.hc-family-tabs::-webkit-scrollbar{display:none}.hc-family-tabs a{flex:0 0 auto;padding:11px 15px;border-radius:10px;color:#49645c;font-weight:800;text-decoration:none;white-space:nowrap}.hc-family-tabs a[aria-current="true"],.hc-family-tabs a:hover{background:#126c57;color:white}
+.hc-family-public-grid>.hc-facility-detail-section+.hc-facility-detail-section{border-top:1px solid #e0e9e5}.hc-family-direct-profile:empty{display:none}.hc-family-direct-profile[data-profile-active="true"]{display:block;margin-bottom:16px}
+.hc-family-section .hc-facility-detail-section{scroll-margin-top:150px}.hc-family-section .hc-facility-cost-card{margin-top:18px;box-shadow:none}.hc-family-section .hc-facility-map{margin-top:0}
+.hc-photo-more{display:block;margin:18px auto 0;min-width:220px}.hc-photo-more[hidden]{display:none}
+.hc-family-action-dock{position:fixed;z-index:80;left:50%;bottom:16px;translate:-50% 0;display:grid;grid-template-columns:repeat(3,minmax(130px,1fr));gap:8px;width:min(calc(100% - 32px),720px);padding:9px;border:1px solid #bad3ca;border-radius:18px;background:#fffffff5;box-shadow:0 10px 32px #12372e30;backdrop-filter:blur(16px)}
+.hc-family-action-dock :is(a,button){display:flex;align-items:center;justify-content:center;min-height:48px;padding:10px 14px;border:0;border-radius:12px;background:#e9f5f1;color:#165544;font:800 16px inherit;text-decoration:none}.hc-family-action-dock :is(a,button):nth-child(2){background:#176c58;color:white}.hc-family-action-dock [aria-disabled="true"]{opacity:.48;pointer-events:none}
+@media(max-width:760px){body[data-page="care-facility"]{padding-bottom:150px}body[data-page="care-facility"] .hc-main{padding:0 10px 132px}.hc-family-detail{gap:12px}.hc-family-hero{margin:0 -10px;border-radius:0;aspect-ratio:4/3}.hc-family-hero-prev,.hc-family-hero-next{width:38px;height:38px}.hc-family-identity,.hc-family-section{padding:18px 14px;border-radius:15px}.hc-family-title-row{display:grid}.hc-family-title-row>div{min-width:0;width:100%}.hc-family-title-row>button{justify-self:end}.hc-family-title-row h1{font-size:23px;word-break:keep-all}.hc-family-title-row p{font-size:14px}.hc-family-identity-actions{align-items:stretch;flex-direction:column}.hc-family-service{width:100%;min-width:0}.hc-family-service select{width:100%}.hc-family-decision-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hc-family-decision-grid article{min-height:112px;padding:13px}.hc-family-decision-grid strong{font-size:18px}.hc-family-section-title h2{font-size:22px}.hc-family-tabs{top:58px;margin:0 -2px;border-radius:12px}.hc-family-tabs a{padding:10px 12px;font-size:14px}.hc-family-section{scroll-margin-top:122px}.hc-family-action-dock{bottom:calc(70px + env(safe-area-inset-bottom));grid-template-columns:repeat(3,1fr);width:calc(100% - 20px);padding:7px;border-radius:15px}.hc-family-action-dock :is(a,button){min-height:46px;padding:8px 4px;font-size:14px}.hc-facility-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.hc-family-hero-track{transition:none}.hc-family-tabs a{scroll-behavior:auto}}
+/** SOFTM-DETAIL-FAMILY END */
