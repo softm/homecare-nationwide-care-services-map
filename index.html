@@ -1515,8 +1515,8 @@ async function openInitialPhotoInstitution(){
  try{
   const rows=browse?filtered:[row],label=browse?`선택 기관 주변 · ${row.p||''} ${row.c||''}`.trim():'사진에서 선택한 기관';
   const outcome=await loadMarkers(rows,{fit:true,regionText:label,query});
-  if(query.current()&&!outcome?.cancelled)focusCenter(row.i);
- }catch(error){if(query.current()){showDataPreview(browse?filtered:[row],browse?'선택 기관 주변':'선택한 기관',query);focusCenter(row.i);setStatus('기관 정보 표시',error.message)}}
+  if(query.current()&&!outcome?.cancelled){if(browse&&map.getZoom()<16)map.setZoom(16);focusCenter(row.i)}
+ }catch(error){if(query.current()){showDataPreview(browse?filtered:[row],browse?'선택 기관 주변':'선택한 기관',query);if(browse&&map.getZoom()<16)map.setZoom(16);focusCenter(row.i);setStatus('기관 정보 표시',error.message)}} // SOFTM-DETAIL-MAP-SCORE-ZOOM 날짜:20261205 : 상세에서 이어진 주변 지도는 점수 핀이 보이는 최소 16배율 유지
  finally{
   if(skipIdleUntil===Infinity)skipIdleUntil=Date.now()+1500;
   if(browse){
