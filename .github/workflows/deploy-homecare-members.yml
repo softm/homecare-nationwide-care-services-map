@@ -42,6 +42,20 @@ jobs:
         working-directory: services/cloudflare-homecare-members
         run: npm run check
 
+      # SOFTM-SNS-SECRET-SYNC START 날짜:20261205 : 등록된 제공자 자격정보만 Worker 비밀값으로 동기화
+      - name: Sync configured SNS secrets
+        working-directory: services/cloudflare-homecare-members
+        run: node scripts/sync-sns-secrets.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          KAKAO_CLIENT_ID: ${{ secrets.KAKAO_CLIENT_ID }}
+          KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+      # SOFTM-SNS-SECRET-SYNC END
+
       - name: Deploy members Worker
         working-directory: services/cloudflare-homecare-members
         run: npm run deploy
