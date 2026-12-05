@@ -70,20 +70,21 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
   const close = await sheet.locator('#detailClose').boundingBox();
   assert.ok(close && close.width >= 44 && close.height >= 44);
   if (!hospital) {
-   const positions = await summary.locator('.care-decision-evaluation dd').evaluateAll(cells => cells.map(cell => ({
+   const positions = await summary.locator('.care-decision-evaluation dd > b').evaluateAll(cells => cells.map(cell => ({
     top: cell.getBoundingClientRect().top,
+    bottom: cell.getBoundingClientRect().bottom,
     size: parseFloat(getComputedStyle(cell).fontSize)
    })));
-   assert.ok(positions.length === 2 && positions.every(value => value.size >= 20));
-   assert.ok(Math.abs(positions[0].top - positions[1].top) < 2, '등급과 점수는 같은 줄에서 비교');
+   assert.ok(positions.length === 2 && positions.every(value => value.size >= 17));
+   assert.ok(Math.max(...positions.map(value => value.top)) < Math.min(...positions.map(value => value.bottom)), '한 평가 항목 안에서 등급과 점수를 같은 줄에 표시');
   }
  }
  /** SOFTM-MOBILE-DETAIL-READING END */
  const [evidenceBox, contactBox] = await Promise.all([evidence.boundingBox(), contact.boundingBox()]);
  assert.ok(evidenceBox && contactBox && evidenceBox.y + evidenceBox.height <= contactBox.y + 1, '기관 현황이 위치·연락처 위에 표시');
- const grade = summary.getByText('공단 평가등급', {exact:true});
- const score = summary.locator('.care-decision-score dt');
- const meter = summary.locator('.care-decision-score meter');
+ const grade = summary.getByText('공단 평가', {exact:true});
+ const score = summary.locator('.care-decision-score-value');
+ const meter = summary.locator('.care-decision-evaluation meter');
  if (hospital) {
   assert.equal(await grade.count(), 0, '요양병원에 공단 평가 미표시');
   assert.equal(await score.count(), 0, '요양병원에 공단 총점 미표시');

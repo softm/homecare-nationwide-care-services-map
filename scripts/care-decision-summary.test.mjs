@@ -39,7 +39,7 @@ const listFacts = (es, type = 'facility') => render({ ...base, es }, type, { sho
 for (const [es, expected] of [[0,'0.00점'],[93.75,'93.75점'],[91.4,'91.40점'],[100,'100.00점']]) {
     assert.equal(evaluationScore({ es }), expected);
     assert.ok(listFacts(es).includes(`A등급<span class="care-list-evaluation-score"> · ${expected}</span>`));
-    assert.ok(renderReview({ ...base, es }, 'facility').includes(`<dd>${expected}</dd>`));
+    assert.ok(renderReview({ ...base, es }, 'facility').includes(`<b class="care-decision-score-value">${expected}</b>`));
 }
 for (const es of [undefined,null,'',false,'93.75',NaN,Infinity,-1,101]) {
     assert.equal(evaluationScore({ es }), null);
@@ -106,19 +106,23 @@ assert.match(reviewHtml, /&lt;script&gt;.*&lt;2026&gt;/s);
 console.log('care-decision-summary: 상세 선택 확인 요약 검증 통과');
 /** SOFTM-DETAIL-REVIEW END */
 
-/** SOFTM-DETAIL-EVALUATION START 날짜:20261129 : 등급과 총점은 독립적으로 확인하며 0점과 비공개·범위 밖 값을 구분 */
+/** SOFTM-DETAIL-EVALUATION START 날짜:20261205 : 등급과 총점을 한 평가 항목에 합치되 0점과 비공개·범위 밖 값을 구분 */
 for (const score of [0, 86.35, 100]) {
  const html = renderReview({ ...base, es: score }, 'daycare');
+ assert.match(html, /<dt>공단 평가<\/dt>/);
+ assert.match(html, /care-decision-grade[^>]*>A등급<\/b>/);
+ assert.match(html, /care-decision-score-value/);
  assert.ok(html.includes(score.toFixed(2) + '점'));
  assert.ok(html.includes(`<meter min="0" max="100" value="${score}"`));
- assert.ok(html.indexOf('공단 평가등급') < html.indexOf('평가총점') && html.indexOf('평가총점') < html.indexOf('등록 정원'));
+ assert.doesNotMatch(html, /공단 평가등급|평가총점/);
+ assert.ok(html.indexOf('공단 평가') < html.indexOf('등록 정원'));
 }
 for (const score of [null, undefined, -1, 101, NaN]) {
  const html = renderReview({ ...base, es: score }, 'daycare');
- assert.match(html, /평가총점[\s\S]*?미공개/);
+ assert.match(html, /공단 평가[\s\S]*?총점 미공개/);
  assert.doesNotMatch(html, /<meter/);
 }
-assert.doesNotMatch(renderReview({ ...base, es: 86.35 }, 'nursing-hospital'), /평가총점|<meter/);
+assert.doesNotMatch(renderReview({ ...base, es: 86.35 }, 'nursing-hospital'), /공단 평가|평가총점|<meter/);
 /** SOFTM-DETAIL-EVALUATION END */
 
 /** SOFTM-SERVICE-ROW START 날짜:20261204 : 공단 제공기관 등록을 넓은 펼침 없이 확인 배지로만 표시하는 범위를 검증 */
