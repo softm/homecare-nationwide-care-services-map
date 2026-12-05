@@ -24,14 +24,20 @@ assert.deepEqual(Array.from(badges.characteristics({ staffMissing: true }, 'faci
 
 const html = readFileSync(new URL('../care-facility.html', import.meta.url), 'utf8');
 assert.ok(html.indexOf('advanced-search.js?v=20261205-facility-badges1') < html.indexOf('care-facility-badges.js?v=20261205-facility-badges2'));
-assert.match(html, /care-service\.css\?v=20261205-facility-type-dedup2/);
-assert.match(html, /care-pages\.mjs\?v=20261205-facility-type-dedup1/);
+assert.match(html, /care-service\.css\?v=20261205-facility-badges-inside1/);
+assert.match(html, /care-pages\.mjs\?v=20261205-facility-badges-inside1/);
 const pages = readFileSync(new URL('../care-pages.mjs', import.meta.url), 'utf8');
 assert.match(pages, /data-facility-badges/);
 assert.match(pages, /CareFacilityBadges\?\.mount/);
+const headingSource = pages.slice(pages.indexOf('function heading'), pages.indexOf('async function selectedRows'));
+const commonSummarySource = pages.slice(pages.indexOf('function facilityCommonSummary'), pages.indexOf('/** SOFTM-DETAIL-COMMON-SUMMARY END'));
+assert.doesNotMatch(headingSource, /data-facility-badges/);
+assert.match(commonSummarySource, /hc-facility-common-head"><div class="hc-facility-badge-slot" data-facility-badges><\/div><span class="hc-facility-code">기관기호/);
+assert.ok(pages.indexOf('content.innerHTML=`${facilityCommonSummary(row') < pages.indexOf("CareFacilityBadges?.mount({host:content.querySelector('[data-facility-badges]')"));
 const css = readFileSync(new URL('../care-service.css', import.meta.url), 'utf8');
 assert.match(css, /\.hc-facility-badge-type/);
 assert.match(css, /\.hc-facility-badge-trait/);
+assert.match(css, /\.hc-facility-common-head \.hc-facility-badges\{margin-top:0\}/);
 assert.doesNotMatch(css, /\.hc-facility-badge-label/);
 
 const host = { innerHTML: '' };
