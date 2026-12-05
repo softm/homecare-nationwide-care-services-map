@@ -301,6 +301,10 @@ body.stitch-desktop.hc-integrated.care-mobile-filters-open :is(.hc-nav,.hc-map-a
 .hc-form label.hc-member-choice:has(input:checked){background:#eaf9f3;border-color:#15a985}
 .hc-form label.hc-member-choice:focus-within{outline:2px solid #0e8a6d;outline-offset:3px}
 @media(max-width:560px){.hc-form .hc-member-types{grid-template-columns:1fr;padding:12px;gap:10px}.hc-form label.hc-member-choice{min-height:78px;padding:12px 14px}}
+/** SOFTM-ACCOUNT-SPLIT START 날짜:20261205 : 개인회원 간편 로그인을 우선하고 기관 아이디 로그인을 보조 영역으로 분리 */
+.hc-login-card>p{max-width:640px}.hc-social-login{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0 12px}.hc-page button.hc-social-provider{min-width:0;padding-inline:12px;background:#fff;color:var(--hc-ink);border-color:#cfd9d5;border-radius:12px}.hc-page button.hc-social-provider:hover{background:#f0faf6;border-color:#15a985}.hc-institution-login{margin-top:24px;border:1px solid var(--hc-line);border-radius:14px;background:#f8faf9}.hc-institution-login summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;cursor:pointer;color:var(--hc-dark);font-weight:750;list-style:none}.hc-institution-login summary::-webkit-details-marker{display:none}.hc-institution-login summary:after{content:'+';font-size:22px;font-weight:500;line-height:1}.hc-institution-login[open] summary:after{content:'−'}.hc-institution-login>div{padding:0 16px 16px;border-top:1px solid var(--hc-line)}.hc-institution-login>div>p{margin-top:14px}.hc-institution-account-links{margin-top:16px;font-size:14px}.hc-login-legacy{margin-top:18px!important;font-size:13px}.hc-institution-login summary:focus-visible{outline:3px solid #0e8a6d;outline-offset:3px;border-radius:12px}
+@media(max-width:560px){.hc-social-login{grid-template-columns:1fr;gap:8px}.hc-page button.hc-social-provider{width:100%}.hc-institution-login>div{padding-inline:12px}.hc-institution-account-links{align-items:flex-start;flex-direction:column;gap:8px}}
+/** SOFTM-ACCOUNT-SPLIT END */
 /* SOFTM-FORM-CHOICE END */
 
 /* SOFTM-BRAND-CONSISTENCY START 날짜:20261121 : 지도와 맞춤·회원·기관·상담의 공용 헤더 아이콘을 같은 원본과 크기로 유지 */
