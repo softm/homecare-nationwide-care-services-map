@@ -8,7 +8,7 @@ import { escapeHtml as esc,mapBrowseUrl } from './care-photos-common.js?v=202612
 const content=document.getElementById('hcContent'),params=new URLSearchParams(location.search),page=document.body.dataset.page;
 let type=TYPES.includes(params.get('type'))?params.get('type'):TYPES.find(t=>basketIds(t).length)||'daycare';
 const link=(page,row,type)=>`${page}.html?${new URLSearchParams({type,id:row.i})}`;
-function heading(title,subtitle){const host=document.querySelector('.hc-intro');host.innerHTML=`<div><p class="hc-kicker">시설 찾기 · ${esc(LABELS[type])}</p><h1>${title}</h1><p>${subtitle}</p></div><div class="hc-actions"><button data-storage-open class="hc-btn secondary">계정에 저장</button></div>`;}
+function heading(title,subtitle){const host=document.querySelector('.hc-intro'),storageAction=page==='care-facility'?'':'<div class="hc-actions"><button data-storage-open class="hc-btn secondary">계정에 저장</button></div>';host.innerHTML=`<div><p class="hc-kicker">시설 찾기 · ${esc(LABELS[type])}</p><h1>${title}</h1><p>${subtitle}</p></div>${storageAction}`;}
 async function selectedRows(t=type){const ids=basketIds(t),rows=await CareData.category(t),byId=new Map(rows.map(r=>[String(r.i),r]));return ids.map(id=>byId.get(id)).filter(Boolean);}
 async function saved(){
  heading('담은 기관을 한눈에 살펴보세요','지도와 맞춤 검색에서 모은 후보를 같은 기준으로 비교합니다.');
