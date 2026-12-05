@@ -208,7 +208,7 @@ test('상세 상단은 행동 아래 기관명과 핵심 정보를 순서대로 
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
  // SOFTM-SERVICE-ROW 날짜:20261129 : 지도 상세의 새 요약·스타일을 함께 요청하는지 확인
  assert.match(mapHtml,/care-decision-summary\.css\?v=20261205-vacancy-capacity1/);
- assert.match(mapHtml,/care-decision-summary\.js\?v=20261205-vacancy-capacity1/);
+ assert.match(mapHtml,/care-decision-summary\.js\?v=20261205-popup-vacancy1/);
 });
 /** SOFTM-DETAIL-ESSENTIALS END */
 

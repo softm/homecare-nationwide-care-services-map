@@ -39,6 +39,7 @@ test('map and list cards show confirmed vacancy inside registered capacity', () 
   assert.match(html, /Number\(vacancyIndex\?\.vacant\?\.\[vacancyKey\(row\)\]\)/);
   assert.match(html, /Number\.isFinite\(value\)&&value>0\?value:null/);
   assert.match(html, /vacancy:careListVacancyValue\(c\)/);
+  assert.match(html, /renderReview\(c,TYPE,\{[^\n]*vacancy:careListVacancyValue\(c\),hideReview:true\}\)/);
   assert.doesNotMatch(html, /\$\{careListVacancyHtml\(c\)\}/);
   assert.match(html, /await prepareVacancyCards\(\)/);
   assert.match(decisionSummary, /\.care-decision-vacancy/);

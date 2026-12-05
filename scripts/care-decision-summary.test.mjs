@@ -84,6 +84,8 @@ assert.match(reviewHtml, /3개 항목/);
 const hiddenReviewHtml = renderReview(base, 'daycare', { hideReview: true });
 assert.doesNotMatch(hiddenReviewHtml, /care-decision-review|상담할 때 확인하기|검색자료 기준/);
 assert.match(hiddenReviewHtml, /care-decision-grid/);
+assert.match(renderReview(base, 'daycare', { hideReview: true, vacancy: 2 }), /예상 빈자리[\s\S]*2명/);
+assert.doesNotMatch(renderReview(base, 'daycare', { hideReview: true, vacancy: 0 }), /예상 빈자리/);
 const missingReview = renderReview({ ...base, staffMissing: true, ey: null }, 'daycare');
 assert.match(missingReview, /care-review-missing.*공개자료 미확인.*평가연도 · 요양보호사/s);
 assert.doesNotMatch(renderReview({ ...base, cw: 0, rn: 0, pt: 0, ot: 0 }, 'home-care'), /care-review-missing|추가 등록 인력/);

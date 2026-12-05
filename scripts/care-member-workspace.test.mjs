@@ -132,7 +132,7 @@ test('전체 상세의 위치 영역은 네이버 지도와 기관 마커를 직
  assert.match(source,/전체 지도에서 이 기관 보기/);
  assert.match(source,/mapBrowseUrl\(type,row\)/);
  assert.match(source,/care-photos-common\.js\?v=20261205-detail-map-browse2/);
- assert.match(html,/care-decision-summary\.js\?v=20261205-vacancy-capacity1/);
+ assert.match(html,/care-decision-summary\.js\?v=20261205-popup-vacancy1/);
  assert.match(html,/care-facility-map\.js\?v=20261205-detail-map-marker1/);
  assert.match(mapSource,/ncpKeyId=etfcybk8vf&submodules=geocoder/);
  assert.match(mapSource,/new root\.naver\.maps\.Map/);
