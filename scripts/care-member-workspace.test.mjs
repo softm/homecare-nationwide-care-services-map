@@ -244,6 +244,9 @@ test('기관 상세는 가족 선택 중심 7개 묶음 탭과 고정 행동을 
  assert.match(source,/>길찾기</);
  assert.match(source,/data-fixed-compare/);
  assert.match(source,/mountPublicProfile/);
+ assert.match(source,/function applyInstitutionFreshness/);
+ assert.match(source,/label==='기관 확인 가능 인원'&&ageDays>7/);
+ assert.match(source,/\['운영시간','교통·방문 안내'\]\.includes\(label\)&&ageDays>90/);
  assert.match(html,/institution-content\.css\?v=20261205-detail-family1/);
  assert.match(css,/\.hc-family-tabs\{position:sticky/);
  assert.match(css,/\.hc-family-action-dock\{position:fixed/);
