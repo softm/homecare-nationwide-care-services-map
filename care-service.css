@@ -72,7 +72,7 @@ body.stitch-desktop.hc-integrated.care-mobile-filters-open :is(.hc-nav,.hc-map-a
 /** SOFTM-DETAIL-VIEW-MODE START 날짜:20261202 : 전체 상세에서 기존 정보형과 사진 중심 보기를 같은 위치에서 전환 */
 /** SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204 : 정보·사진 보기 위에 동일한 기관 유형·기관기호·평가·정원·인력·지정일을 간결하게 유지 */
 .hc-facility-common{margin:0 0 18px;padding:22px 24px 16px;border:1px solid #cfe1db;border-radius:18px;background:linear-gradient(135deg,#fff,#f4faf7);box-shadow:0 8px 24px #153e340b}
-.hc-facility-common-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:18px}
+.hc-facility-common-head{display:flex;align-items:center;justify-content:flex-end;gap:16px;margin-bottom:18px} /* SOFTM-FACILITY-TYPE-DEDUP 날짜:20261205 : 중복 유형명 제거 후 기관기호만 오른쪽 정렬 */
 .hc-facility-common-head h2{margin:0;font-size:22px;line-height:1.35}
 .hc-facility-code{font-size:13px;font-weight:650;color:var(--hc-muted)}
 .hc-facility-common-grid{display:grid;grid-template-columns:repeat(var(--hc-facility-common-count),minmax(0,1fr));margin:0;border:1px solid var(--hc-line);border-radius:14px;background:#fff;overflow:hidden}
@@ -101,7 +101,7 @@ body.stitch-desktop.hc-integrated.care-mobile-filters-open :is(.hc-nav,.hc-map-a
 .hc-facility-common-vacancy[data-known=true] dd{color:#08745b}
 .hc-facility-common-grid [data-tone=unknown] dd{color:#6a746f}
 .hc-facility-common-source{margin:12px 2px 0;color:var(--hc-muted);font-size:12px}
-@media(max-width:760px){.hc-facility-common{padding:16px 14px 13px}.hc-facility-common-head{align-items:start;flex-direction:column;gap:4px;margin-bottom:12px}.hc-facility-common-head h2{font-size:20px}.hc-facility-common-grid{display:flex;flex-wrap:wrap;gap:8px;border:0;background:transparent;overflow:visible}.hc-facility-common-grid>div,.hc-facility-common-grid>div+div{flex:1 1 calc(50% - 4px);padding:10px 11px;border:1px solid var(--hc-line);border-radius:10px;background:#fff}.hc-facility-common-grid>div:last-child:nth-child(odd){flex-basis:100%}.hc-facility-common-grid>div.hc-facility-common-vacancy{background:#edf8f3}.hc-facility-common-grid dd{margin:3px 0 0;font-size:17px}.hc-facility-common-grid .hc-facility-common-vacancy dd{font-size:23px}.hc-facility-common-grid span{display:none}.hc-facility-common-grid dd span{display:inline}.hc-facility-common-grid .hc-facility-evaluation-toggle span{display:inline}.hc-facility-common-evaluation-panel{margin-top:10px;padding:12px}.hc-facility-common-source{margin-top:10px}}
+@media(max-width:760px){.hc-facility-common{padding:16px 14px 13px}.hc-facility-common-head{align-items:center;flex-direction:row;justify-content:flex-end;gap:4px;margin-bottom:12px}.hc-facility-common-head h2{font-size:20px}.hc-facility-common-grid{display:flex;flex-wrap:wrap;gap:8px;border:0;background:transparent;overflow:visible}.hc-facility-common-grid>div,.hc-facility-common-grid>div+div{flex:1 1 calc(50% - 4px);padding:10px 11px;border:1px solid var(--hc-line);border-radius:10px;background:#fff}.hc-facility-common-grid>div:last-child:nth-child(odd){flex-basis:100%}.hc-facility-common-grid>div.hc-facility-common-vacancy{background:#edf8f3}.hc-facility-common-grid dd{margin:3px 0 0;font-size:17px}.hc-facility-common-grid .hc-facility-common-vacancy dd{font-size:23px}.hc-facility-common-grid span{display:none}.hc-facility-common-grid dd span{display:inline}.hc-facility-common-grid .hc-facility-evaluation-toggle span{display:inline}.hc-facility-common-evaluation-panel{margin-top:10px;padding:12px}.hc-facility-common-source{margin-top:10px}}
 /** SOFTM-DETAIL-COMMON-SUMMARY END */
 /** SOFTM-FULL-DETAIL-INFO START 날짜:20261205 : 전체 상세의 주 콘텐츠를 공단 상세정보로 구성하고 상담 확인·비용·위치는 뒤에서 분리 */
 .hc-facility-info-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;align-items:start}
@@ -211,8 +211,7 @@ body.stitch-desktop.hc-integrated.care-mobile-filters-open :is(.hc-nav,.hc-map-a
  body.hc-page[data-page=care-facility] .hc-intro p{font-size:13px;line-height:1.45}
  body.hc-page[data-page=care-facility] .hc-stack{gap:12px}
  .hc-facility-common{margin-bottom:10px;padding:11px;border-radius:14px}
- .hc-facility-common-head{align-items:center;flex-direction:row;justify-content:space-between;gap:8px;margin-bottom:8px}
- .hc-facility-common-head .hc-kicker{margin:0;font-size:13px}
+ .hc-facility-common-head{align-items:center;flex-direction:row;justify-content:flex-end;gap:8px;margin-bottom:8px}
  .hc-facility-code{font-size:11px;white-space:nowrap}
  .hc-facility-common-grid{gap:6px}
  .hc-facility-common-grid>div,.hc-facility-common-grid>div+div{flex-basis:calc(50% - 3px);padding:8px 9px;border-radius:9px}
