@@ -42,7 +42,7 @@ try{
  const compact=await sheet.boundingBox();assert.ok(compact.height>450&&compact.height<590,`요약 높이 ${compact.height}`);
  assert.equal(await page.locator('#detailActionDock :is(a,button)').count(),3);
  assert.equal(await page.locator('#detailBasketAction').isVisible(),false,'상단 중복 비교 행동 숨김');
- assert.equal(await page.getByRole('button',{name:/비교에 담기|비교에서 빼기/}).count(),1,'비교 행동은 하단에 한 번만 표시');
+ assert.equal(await page.getByRole('button',{name:/비교함에 담기|비교함에서 빼기/}).count(),1,'비교 행동은 하단에 한 번만 표시');
  assert.equal(await page.locator('.care-detail-evidence h3').count(),0,'평가·기관현황 중복 제목 제거');
  assert.ok(await page.locator('.care-detail-fact-strip .metric').count()>=2,'보조 현황은 압축 카드로 표시');
  const featureBadge=page.locator('#detailDecision .care-feature-badge').first();

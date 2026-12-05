@@ -125,6 +125,23 @@ for (const score of [null, undefined, -1, 101, NaN]) {
 assert.doesNotMatch(renderReview({ ...base, es: 86.35 }, 'nursing-hospital'), /공단 평가|평가총점|<meter/);
 /** SOFTM-DETAIL-EVALUATION END */
 
+/** SOFTM-POPUP-DOMAIN-SCORES START 날짜:20261206 : 개편 전후 공개 평가영역을 추정 없이 원점수 막대로 표시 */
+const legacyDomains = renderReview({ ...base, ev: { criteriaVersion:'legacy', operation:96, safety:93, rights:95, process:94.5, result:97, operation2025:null, respect2025:null, service2025:null, result2025:null } }, 'daycare', { hideReview:true });
+for (const [label,value] of [['운영','96'],['환경','93'],['권리','95'],['급여 과정','94.5'],['급여 결과','97']]) {
+ assert.match(legacyDomains,new RegExp(`aria-label="${label} ${value}점"`));
+ assert.match(legacyDomains,new RegExp(`aria-valuenow="${value}"`));
+}
+assert.equal((legacyDomains.match(/role="progressbar"/g)||[]).length,5);
+const revisedDomains = renderReview({ ...base, ev: { criteriaVersion:'2025', operation2025:91, respect2025:92, service2025:93, result2025:94, safety:99 } }, 'daycare', { hideReview:true });
+for (const label of ['운영','존중','서비스','결과']) assert.match(revisedDomains,new RegExp(`aria-label="${label} `));
+assert.equal((revisedDomains.match(/role="progressbar"/g)||[]).length,4);
+assert.doesNotMatch(revisedDomains,/환경 99점/);
+const zeroDomain = renderReview({ ...base, ev: { criteriaVersion:'legacy', operation:0 } }, 'daycare', { hideReview:true });
+assert.match(zeroDomain,/aria-label="운영 0점"/);
+assert.doesNotMatch(renderReview({ ...base, ev: { operation:-1, safety:101, rights:'미공개' } }, 'daycare', { hideReview:true }),/care-evaluation-domains/);
+assert.doesNotMatch(renderReview({ ...base, ev: { operation:90 } }, 'nursing-hospital', { hideReview:true }),/care-evaluation-domains/);
+/** SOFTM-POPUP-DOMAIN-SCORES END */
+
 /** SOFTM-SERVICE-ROW START 날짜:20261204 : 공단 제공기관 등록을 넓은 펼침 없이 확인 배지로만 표시하는 범위를 검증 */
 const cognitive = { id: 'cognitive', label: '인지활동형 프로그램 제공기관', services: [{ key: 'cognitive-daycare', label: '주야간보호' }] };
 const featureReport = { sourceDate: '20260904', items: [

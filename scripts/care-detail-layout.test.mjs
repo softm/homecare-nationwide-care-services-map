@@ -184,7 +184,7 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(partial, /준비 중/);
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-photo-wide1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-action-dock1/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261205-mobile-detail1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
@@ -233,14 +233,25 @@ test('상세 상단은 핵심 정보·기관명·판단 요약을 한 번씩 렌
  assert.doesNotMatch(detailLayoutCss,/\.care-detail-name-row \{[^}]*text-overflow: ellipsis;/);
  assert.match(detailLayoutCss,/\.care-detail-name-bar \{[\s\S]*?display: flex;[\s\S]*?align-items: flex-start;/);
  assert.match(detailLayoutCss,/\.care-detail-full-link \{[\s\S]*?flex: none;[\s\S]*?white-space: nowrap;/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-photo-wide1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-action-dock1/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261205-mobile-detail1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
- assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-popup-clean1/);
- assert.match(mapHtml,/care-decision-summary\.js\?v=20261206-popup-clean1/);
+ assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-domain-bars1/);
+ assert.match(mapHtml,/care-decision-summary\.js\?v=20261206-domain-bars1/);
 });
 /** SOFTM-POPUP-CLEAN END */
+
+/** SOFTM-POPUP-ACTION-DOCK START 날짜:20261206 : 하단 행동 세 개와 비교함 상태 표현을 첨부 화면 기준으로 고정 */
+test('상세 하단은 전화·길찾기·비교함을 표시하고 비교함 상태를 즉시 구분한다',()=>{
+ assert.match(mapHtml,/id="detailActionDock" aria-label="기관 주요 행동"/);
+ assert.match(mapHtml,/saved\?'✓ 비교함에 있음': '\+ 비교함에 담기'|saved\?'✓ 비교함에 있음':'\+ 비교함에 담기'/);
+ assert.match(mapHtml,/data-popup-fixed-compare aria-pressed="\$\{saved\}"/);
+ assert.match(detailLayoutCss,/\[data-popup-fixed-compare\]\{border-color:#176c58;background:#176c58;color:#fff\}/);
+ assert.match(detailLayoutCss,/\[data-popup-fixed-compare\]\[aria-pressed="true"\]\{border-color:#eee7dc;background:#eee7dc;color:#41423f\}/);
+ assert.match(detailLayoutCss,/#detailPhone\{color:#1646d8\}/);
+});
+/** SOFTM-POPUP-ACTION-DOCK END */
 
 /** SOFTM-DETAIL-EVALUATION-META START 날짜:20261204 : 평가 출처성 정보는 핵심 수치 뒤의 작은 보조정보로 표시 */
 test('평가 대상·연도·확인일은 핵심 수치 뒤에 간결하게 배치한다',()=>{
