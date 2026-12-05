@@ -54,7 +54,7 @@ npm run serve
 ├── data/nhis/                      # GitHub Pages가 제공하는 정적 공단 JSON
 ├── nhis-static-data.js             # 두 지도의 상세·사진 공용 로더
 ├── scripts/                        # 데이터 재생성·검증
-├── services/firebase-api/          # Client Secret이 필요한 공용 Firebase 길찾기 API
+├── services/firebase-api/          # 이전 Firebase 길찾기 호환 구현(현재 프런트 미연결)
 ├── services/cloudflare-homecare/   # 기관 직접 정보·사진·조회 현황 무료 시범운영 API
 └── docs/reference-images/          # 최근 UI·광고 검수 참고 이미지
 ```
@@ -111,10 +111,10 @@ npm run check
 
 | 위치 | 주요 API | 현재 프런트 연결 |
 |---|---|---|
-| `services/firebase-api` | directions | `asia-northeast3-softm-hannun-api.cloudfunctions.net/directions` |
+| `softm/juyuhannun/services/cloudflare-directions` | directions | `juyuhannun-directions.softm.workers.dev/directions` |
 | `services/cloudflare-homecare` | 기관 신청·운영정보·프로그램·사진·게시·조회 현황 | `softm-homecare-pilot.softm.workers.dev` | <!-- SOFTM-INSTITUTION-PILOT 날짜:20261118 : 기관 직접 제공 자료의 쓰기 API를 공단 정적 수집과 분리 -->
 
-길찾기는 Firebase 프로젝트 `softm-hannun-api`의 서울 리전 함수에서 돌봄한눈·주유한눈이 공용으로 사용합니다. 실제 네이버 Client Secret은 Google Secret Manager에만 저장하며, 운영·배포 절차는 `services/firebase-api/README.md`를 따릅니다. 기존 Vercel 프록시는 모든 공개 화면의 전환을 확인한 뒤 제거했습니다. <!-- SOFTM-FIREBASE-DIRECTIONS 날짜:20261026 : 공용 길찾기 런타임과 비밀값 저장 위치를 단일화 -->
+길찾기는 Cloudflare Worker `juyuhannun-directions`를 돌봄한눈·주유한눈이 공용으로 사용합니다. 실제 네이버 Client Secret은 Worker Secret에만 저장하며, Worker 소스와 배포 절차는 `softm/juyuhannun/services/cloudflare-directions`에서 관리합니다. 이전 Firebase·Vercel 프록시는 공개 화면에서 호출하지 않습니다. <!-- SOFTM-CLOUDFLARE-DIRECTIONS 날짜:20261206 : Firebase 결제 상태와 독립적인 공용 길찾기 런타임으로 전환 -->
 
 주소→좌표와 좌표→주소 변환은 두 지도에서 `naver-geocoder.js`를 공유하며, 네이버 Maps JavaScript SDK의 `geocoder` 서브모듈을 브라우저에서 사용합니다. 기존 기관별 `daycareCoord`·`careCoord` 캐시는 계속 호환됩니다.
 

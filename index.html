@@ -344,7 +344,7 @@ const CATEGORY_NOTES={
  'nursing-hospital':'입원 진료를 제공하는 의료기관으로, 장기요양보험의 시설급여 기관과 구분됩니다.'
 };
 /** SOFTM-CARE-CATEGORIES END */
-const DIRECTIONS_PROXY='https://asia-northeast3-softm-hannun-api.cloudfunctions.net/directions'; // SOFTM-FIREBASE-DIRECTIONS 날짜:20261026 : 돌봄한눈·주유한눈 공용 서울 리전 함수로 전환
+const DIRECTIONS_PROXY='https://juyuhannun-directions.softm.workers.dev/directions'; // SOFTM-CLOUDFLARE-DIRECTIONS 날짜:20261206 : Firebase 결제 중단과 독립적인 공용 Worker로 전환
 const PAGE_LIMIT=20,MAP_CANDIDATE_LIMIT=300; // SOFTM-LIST-PERF 날짜:20261126 : 첫 렌더 카드와 전화 조회량을 줄여 모바일 상호작용을 빠르게 시작
 const VACANCY_TYPES=new Set(['facility','daycare','short-stay','dementia']); // SOFTM-VACANCY-FILTER 날짜:20261205 : 입소·이용 정원과 남녀 현원이 함께 공개되는 유형에만 검색조건 제공
 const PRESET_COORDS={
