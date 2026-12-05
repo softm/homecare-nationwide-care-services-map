@@ -1,7 +1,6 @@
 import {managedFacts,changeFacts,enrollPilot,pilotDashboard,publicFacts} from '../../homecare-service-facts.mjs'; // SOFTM-KEY 날짜:20261121 : 기존 회원 인증에 시범운영 항목 권한 연결
 /** SOFTM-MEMBERS START 날짜:20261120 : 돌봄한눈 전용 인증·회원 기록·기관 가입 API */
-import { fail, now, random, id, sha, challenge, equal, password, username, hashPassword, verifyPassword, text, cookie, token, allowedOrigin, requireOrigin, jsonBody, sql, publicUser, profile, rateLimit, TERMS } from './security.mjs';
-import { authorizeUrlWithPkce, exchangeProfile, providerConfig } from './oauth.mjs';
+import { fail, now, random, id, sha, equal, password, username, hashPassword, verifyPassword, text, cookie, token, allowedOrigin, requireOrigin, jsonBody, sql, publicUser, profile, rateLimit, TERMS } from './security.mjs';
 import { cleanWorkspace, shareSnapshot } from './workspace.mjs';
 import { listRegistrations, saveRegistration, uploadDocument, submitRegistration, reviewRegistration, downloadDocument } from './registrations.mjs';
 import { fileStorage } from '../../homecare-storage/file-storage.mjs'; // SOFTM-SUPABASE-STORAGE 날짜:20261121 : 저장소 변경 후에도 개인정보 삭제 재시도를 보존
@@ -9,9 +8,21 @@ import { fileStorage } from '../../homecare-storage/file-storage.mjs'; // SOFTM-
 import {recipientRoute,validateGuardian} from './recipients.mjs'; // SOFTM-GUARDIAN 날짜:20261120 : 대상자와 보호자 연락처의 소유권을 같은 세션으로 검증
 
 const AGE=7*24*3600;
+const COMMON_ACCOUNT_ORIGIN='https://softm-hannun-account.softm.workers.dev';
 const output=(data,status=200,headers={})=>Response.json({data},{status,headers});
 const statementChanges=result=>Number(result?.meta?.changes||0);
-const providerPublicState=(provider,env)=>{const requested=String(env[`${provider.toUpperCase()}_PUBLIC_STATUS`]||'').trim().toLowerCase();let configured=false;try{providerConfig(provider,env);configured=true;}catch{}const status=configured&&(!requested||requested==='ready')?'ready':requested==='review'?'review':'preparing';return {provider,enabled:status==='ready',status};}; // SOFTM-MEMBER-TABS 날짜:20261205 : 공개 준비 상태와 실제 비밀키 구성을 함께 확인해 잘못된 활성 표시 방지
+async function commonAccountFetch(env,path,init={}) {
+ if(!env.COMMON_ACCOUNT?.fetch)fail('service_unavailable','한눈 계정 서비스에 연결하지 못했습니다.',503);
+ const headers=new Headers(init.headers);headers.set('Origin',env.WEB_ORIGIN);
+ return env.COMMON_ACCOUNT.fetch(new Request(`${COMMON_ACCOUNT_ORIGIN}${path}`,{...init,headers}));
+}
+async function providerPublicStates(env) {
+ try {
+  const response=await commonAccountFetch(env,'/health'),health=await response.json();
+  if(!response.ok)throw Error('account health unavailable');
+  return ['google','kakao','naver'].map(provider=>{const enabled=health.providers?.[provider]===true;return {provider,enabled,status:enabled?'ready':provider==='naver'?'review':'preparing'};});
+ } catch {return ['google','kakao','naver'].map(provider=>({provider,enabled:false,status:provider==='naver'?'review':'preparing'}));}
+}
 async function newSession(env,userId) {
  const raw=random(),csrf=random();
  await sql(env.DB,'INSERT INTO sessions(token_hash,user_id,csrf,expires_at,authenticated_at) VALUES(?,?,?,?,?)',await sha(raw),userId,csrf,now()+AGE,now()).run();
@@ -75,43 +86,24 @@ async function recovery(request,env) {
  await sql(env.DB,'DELETE FROM sessions WHERE user_id=?',user.id).run();
  return output({recoveryCode:next},200,{'Set-Cookie':cookie(env)});
 }
-async function oauthStart(request,env) {
- await rateLimit(request,env,'oauth',15);const body=await jsonBody(request,10000);
- if(!/^[\w-]{43}$/.test(body.challenge))fail('invalid_proof','로그인 화면을 다시 열어 주세요.');
- if(body.kind&&body.kind!=='personal')fail('institution_password_only','기관회원은 아이디·비밀번호로 가입해 주세요.',403);
- const state=random(),verifier=random(),nonce=random(),provider=text(body.provider,10);
- const redirectUri=`${env.API_ORIGIN}/api/auth/oauth/${provider}/callback`;
- const url=await authorizeUrlWithPkce(provider,env,{state,nonce,verifier,redirectUri});
- await sql(env.DB,'INSERT INTO oauth_states(state_hash,provider,verifier,nonce,client_challenge,expires_at) VALUES(?,?,?,?,?,?)',await sha(state),provider,verifier,nonce,body.challenge,now()+600).run();
- return output({url:url.href});
-}
-async function oauthCallback(request,env,provider) {
- const url=new URL(request.url),state=url.searchParams.get('state')||'';
- const pending=await sql(env.DB,'DELETE FROM oauth_states WHERE state_hash=? AND provider=? AND expires_at>? RETURNING *',await sha(state),provider,now()).first();
- const destination=new URL('/auth-callback.html',env.WEB_ORIGIN);
- if(!pending||url.searchParams.has('error')||!url.searchParams.get('code')) {destination.hash='error=oauth_cancelled';return Response.redirect(destination,303);}
- try {
-  const remote=await exchangeProfile(provider,env,{code:url.searchParams.get('code'),state,verifier:pending.verifier,nonce:pending.nonce,redirectUri:`${env.API_ORIGIN}/api/auth/oauth/${provider}/callback`});
-  let identity=await sql(env.DB,'SELECT user_id FROM identities WHERE provider=? AND subject=?',provider,remote.subject).first();
-  if(!identity){
-   const uid=id();try { await env.DB.batch([
-    sql(env.DB,"INSERT INTO users(id,kind,onboarding,name,created_at,updated_at) VALUES(?,'personal','pending',?,?,?)",uid,text(remote.name,80),now(),now()),
-    sql(env.DB,'INSERT INTO identities(provider,subject,user_id) VALUES(?,?,?)',provider,remote.subject,uid)
-   ]);identity={user_id:uid};}catch(e){identity=await sql(env.DB,'SELECT user_id FROM identities WHERE provider=? AND subject=?',provider,remote.subject).first();if(!identity)throw e;}
-  }
-  const user=await sql(env.DB,'SELECT * FROM users WHERE id=?',identity.user_id).first();
-  if(user.kind!=='personal')fail('institution_password_only','기관회원은 아이디로 로그인해 주세요.',403);
-  const code=random();await sql(env.DB,'INSERT INTO auth_codes(code_hash,user_id,client_challenge,expires_at) VALUES(?,?,?,?)',await sha(code),user.id,pending.client_challenge,now()+120).run();
-  destination.hash=new URLSearchParams({code}).toString();
- }catch{destination.hash='error=oauth_failed';}
- return Response.redirect(destination,303);
-}
-async function oauthExchange(request,env) {
- await rateLimit(request,env,'exchange',20);const body=await jsonBody(request,10000);
- if(!/^[\w-]{43}$/.test(body.verifier))fail('invalid_proof','로그인을 시작한 화면에서 다시 시도해 주세요.',401);
- const row=await sql(env.DB,'DELETE FROM auth_codes WHERE code_hash=? AND client_challenge=? AND expires_at>? RETURNING user_id',await sha(String(body.code||'')),await challenge(body.verifier),now()).first();
- if(!row)fail('invalid_code','로그인 연결이 만료되었습니다. 다시 로그인해 주세요.',401);
- return sessionResponse(env,await sql(env.DB,'SELECT * FROM users WHERE id=?',row.user_id).first());
+async function commonAccountLogin(request,env) {
+ await rateLimit(request,env,'common-account',20);const body=await jsonBody(request,10000),accessToken=String(body.accessToken||'');
+ if(!/^[\w-]{43}$/.test(accessToken))fail('invalid_account_token','한눈 계정 로그인을 다시 진행해 주세요.',401);
+ const response=await commonAccountFetch(env,'/api/apps/homecare/session',{headers:{Authorization:`Bearer ${accessToken}`}});
+ const remote=await response.json().catch(()=>null),commonUid=remote?.uid;
+ if(!response.ok||remote?.site!=='homecare'||typeof commonUid!=='string'||!commonUid||commonUid.length>128)fail('invalid_account_token','한눈 계정 로그인이 만료되었습니다. 다시 로그인해 주세요.',401);
+ let linked=await sql(env.DB,'SELECT user_id FROM common_accounts WHERE common_uid=?',commonUid).first();
+ if(!linked){
+  const userId=id(),time=now();
+  try {await env.DB.batch([
+   sql(env.DB,"INSERT INTO users(id,kind,onboarding,created_at,updated_at) VALUES(?,'personal','pending',?,?)",userId,time,time),
+   sql(env.DB,'INSERT INTO common_accounts(common_uid,user_id,linked_at) VALUES(?,?,?)',commonUid,userId,time)
+  ]);linked={user_id:userId};}
+  catch(e){linked=await sql(env.DB,'SELECT user_id FROM common_accounts WHERE common_uid=?',commonUid).first();if(!linked)throw e;}
+ }
+ const user=await sql(env.DB,'SELECT * FROM users WHERE id=?',linked.user_id).first();
+ if(!user||user.kind!=='personal')fail('institution_password_only','기관회원은 아이디로 로그인해 주세요.',403);
+ return sessionResponse(env,user);
 }
 async function workspace(request,env,user) {
  if(request.method==='GET'){const row=await sql(env.DB,'SELECT * FROM workspaces WHERE user_id=?',user.id).first();return output({workspace:row?JSON.parse(row.payload):null,revision:row?.revision||0});}
@@ -147,14 +139,12 @@ async function route(request,env) {
  if(request.method==='OPTIONS')return new Response(null,{status:204});
  if(mutate)requireOrigin(request,env);
  const origin=request.headers.get('Origin');if(origin&&!allowedOrigin(origin,env))fail('origin_denied','허용되지 않은 출처입니다.',403);
- if(path==='/api/auth/providers'&&request.method==='GET')return output(['google','kakao','naver'].map(provider=>providerPublicState(provider,env)));
+ if(path==='/api/auth/providers'&&request.method==='GET')return output(await providerPublicStates(env));
  if(path==='/api/auth/signup'&&request.method==='POST')return signup(request,env);
  if(path==='/api/auth/login'&&request.method==='POST')return login(request,env);
  if(path==='/api/auth/recover'&&request.method==='POST')return recovery(request,env);
- if(path==='/api/auth/oauth/start'&&request.method==='POST')return oauthStart(request,env);
- if(path==='/api/auth/oauth/exchange'&&request.method==='POST')return oauthExchange(request,env);
+ if(path==='/api/auth/common'&&request.method==='POST')return commonAccountLogin(request,env);
  let match;
- if(request.method==='GET'&&(match=path.match(/^\/api\/auth\/oauth\/(google|kakao|naver)\/callback$/)))return oauthCallback(request,env,match[1]);
  if(path==='/api/apps/homecare/session'&&request.method==='GET') {const user=await session(request,env,{complete:true});return output({user:{id:user.id,site:'homecare'},site:'homecare'});}
  if(path==='/api/auth/session'&&request.method==='GET') {const user=await session(request,env);return output({user:publicUser(user),csrf:user.csrf,isAdmin:Boolean(await sql(env.DB,'SELECT user_id FROM administrators WHERE user_id=?',user.id).first())});}
  if(path==='/api/auth/logout'&&request.method==='POST') {const user=await session(request,env,{csrf:true});await sql(env.DB,'DELETE FROM sessions WHERE token_hash=?',user.token_hash).run();return output({loggedOut:true},200,{'Set-Cookie':cookie(env)});}
