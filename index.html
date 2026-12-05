@@ -141,7 +141,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <script src="care-decision-summary.js?v=20261205-popup-compact1"></script> <!-- SOFTM-POPUP-COMPACT 날짜:20261205 : 팝업 평가를 한 항목으로 합치고 공개 예상 빈자리 표시 유지 -->
 <script src="care-popup-geometry.js?v=20260924-1"></script>
 <!-- SOFTM-POPUP-CONTEXT END -->
-<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-detail-layout.css?v=20261205-popup-compact1"><script src="care-detail-layout.js?v=20261204-swipe-continuous1"></script><!-- SOFTM-POPUP-COMPACT 날짜:20261205 : 작은 화면에서도 대표사진 4:3 비율과 평가 요약을 나란히 표시 -->
+<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-detail-layout.css?v=20261205-mobile-detail1"><script src="care-facility-state.js?v=20261205-mobile-detail1"></script><script src="care-detail-layout.js?v=20261205-mobile-detail1"></script><!-- SOFTM-MOBILE-DETAIL 날짜:20261205 : 지도 팝업을 요약·전체 두 단계와 공통 상세 상태로 연결 -->
 <!-- SOFTM-DETAIL-LAYOUT END -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="mobile-map-clean.css?v=20260914-sheet-focus1"> <!-- SOFTM-MOBILE-SHEET-FOCUS 날짜:20260914 : 검색창과 작업 탭을 접는 지도 집중 화면을 이전 캐시 없이 적용 -->
 <!-- SOFTM-BRAND-ICON START 날짜:20260913 : 모든 진입 페이지의 탭과 홈 화면 아이콘을 같은 브랜드로 연결 -->
@@ -240,7 +240,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <!-- SOFTM-MAP-WORDING END -->
  </section>
 </main>
-<section class="detail-sheet" id="detailSheet" hidden aria-live="polite"><div class="detail-head care-compact-head"><div class="care-detail-action-row"><div class="care-popup-basket-action" id="detailBasketAction"></div></div><div class="care-detail-name-bar"><h3 class="care-detail-name-row" id="detailName"></h3><a class="care-detail-full-link" id="detailFullPage" href="care-facility.html">전체 상세 보기</a></div><!-- SOFTM-DETAIL-NAME-FULL-LINK 날짜:20261204 : 기관명과 전체 상세 진입을 같은 행에 배치 --><div class="care-detail-top-summary"><div class="care-detail-page-entry" role="group" aria-label="기관 사진" data-detail-page-entry></div><div id="detailDecision"></div></div><!-- SOFTM-DETAIL-TOP-SUMMARY 날짜:20261204 : 대표사진과 등급·점수를 하나의 상단 판단 카드로 구성 --><button class="detail-close" id="detailClose" aria-label="상세 닫기">×</button></div><div class="detail-body" id="detailBody"></div></section><!-- SOFTM-DETAIL-CONTENT 날짜:20261007 : 이전·다음 하단 영역을 제거해 상세 본문 공간 확보 -->
+<section class="detail-sheet" id="detailSheet" hidden aria-live="polite"><div class="detail-head care-compact-head"><div class="care-detail-action-row"><div class="care-popup-basket-action" id="detailBasketAction"></div></div><div class="care-detail-name-bar"><h3 class="care-detail-name-row" id="detailName"></h3><a class="care-detail-full-link" id="detailFullPage" href="care-facility.html">새 페이지로 보기</a></div><!-- SOFTM-MOBILE-DETAIL 날짜:20261205 : 같은 팝업에서 전체 상세를 펼치고 독립 주소는 공유·직접 진입용으로 구분 --><div class="care-detail-service-row" id="detailServiceRow"></div><div class="care-detail-top-summary"><div class="care-detail-page-entry" role="group" aria-label="기관 사진" data-detail-page-entry></div><div id="detailDecision"></div></div><!-- SOFTM-MOBILE-DETAIL 날짜:20261205 : 대표사진 비율을 유지하고 전체 상태에서는 큰 슬라이드로 확장 --><button class="detail-close" id="detailClose" aria-label="상세 닫기">×</button></div><div class="detail-body" id="detailBody"></div><nav class="care-popup-action-dock" id="detailActionDock" aria-label="기관 주요 행동"></nav></section><!-- SOFTM-MOBILE-DETAIL 날짜:20261205 : 전화·길찾기·비교를 팝업 내부 안전영역에 고정 -->
 <!-- SOFTM-MAP-WORDING START 날짜:20260904 : 기관 평가와 이용자 등급·비교 선택을 혼동하지 않도록 표현 -->
 <section class="compare-modal" id="compareLayer" hidden><div class="compare-dialog" role="dialog" aria-modal="true" aria-labelledby="compareTitle"><header class="compare-head"><h2 id="compareTitle">시설 비교 <span class="compare-count" id="compareCount">0곳</span></h2><div class="compare-actions"><!-- SOFTM-COMPARE-SAVED 날짜:20261007 : 비교 중에도 담은 기관을 편집하러 바로 이동 --><button type="button" data-stitch-saved>담은 비교함 보기</button><button type="button" class="excel-btn" id="compareExcel">엑셀 다운로드</button><button type="button" class="compare-close" id="compareClose" aria-label="비교표 닫기">×</button></div></header><section class="compare-evidence" id="compareEvidence" role="note" aria-labelledby="compareEvidenceTitle"></section><!-- SOFTM-COMPARE-EVIDENCE 날짜:20261118 : 출처·자료기준일·평가연도 정합성을 표보다 먼저 안내 --><div class="compare-scroll"><div id="compareBody"></div></div><div class="ad-banner-host" id="careCompareAdHost" hidden></div> <!-- SOFTM-AD-EXPANSION 날짜:20260926 : 비교 결과 확인 중에만 전용 광고를 표시 -->
 <p class="compare-foot" id="compareFoot">공개자료의 미확인 값은 낮은 평가나 미제공을 뜻하지 않습니다.</p></div></section>
@@ -356,7 +356,7 @@ const PRESET_COORDS={
  '21153000369':[37.4933,126.8175],'21153000128':[37.5032,126.862]
 };
 let DATA=[],filtered=[],areaRows=[],selected=new Set(),gradeFilters=new Set(),scoreFilters=new Set(),confidenceFilters=new Set(),markers=new Map(),map=null,basePoint=null,baseMarker=null,routeLine=null,routeOrder=[],mapReady=false,refreshTimer=null,skipIdleUntil=0,refreshToken=0,activeDetail=null,wheelAt=0,markerBlinkTimer=null,blinkedMarkerId=null,detailMoveTimer=null,compareRows=[],compareCandidates=[],compareSelection=null,compareSort={key:'score',dir:'desc'},compareFullOpen=false,officialDetailToken=0,basicInfoToken=0,officialActiveTab=11,adRefreshTimer=null; // SOFTM-GUIDED-COMPARE 날짜:20261119 : 보관 후보 전체와 실제 세 곳 비교 대상을 분리하고 전체 표 펼침 상태를 정렬 뒤에도 유지
-let detailPageEntryToken=0; // SOFTM-DETAIL-PAGE-ENTRY 날짜:20261202 : 기관 전환 뒤 이전 사진 응답이 새 팝업의 전체 상세 연결을 덮지 않게 분리
+let detailPageEntryToken=0,detailServiceCode='',detailPhotoIndex=0,popupSectionToken=0,popupSectionObserver=null; // SOFTM-MOBILE-DETAIL 날짜:20261205 : 팝업과 전체 상세의 급여·사진·섹션 요청 상태를 기관별로 분리
 let careRegionSearchScope=null,regionOutlineLoadPromise=null,regionOutlineOverlays=[]; // SOFTM-REGION-SCOPE 날짜:20261128 : 행정구역 조회를 자동 화면영역 조회와 분리하고 실제 외곽선 수명주기를 관리
 let vacancyOnly=false,vacancyIndex=null,vacancyIndexTask=null; // SOFTM-VACANCY-FILTER 날짜:20261205 : 빈자리 조건을 켤 때만 소형 공단 검색 인덱스를 지연 로드
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -1264,7 +1264,7 @@ function officialPhotosHtml(data){
 }
 /** SOFTM-PHOTO-VIEWER END */
 function officialPanelHtml(data,c){const isPhoto=data.tab===18,fields=data.tab===11?officialFieldsHtml(data.fields):'',tables=data.tab===11||isPhoto?'':(data.tables||[]).map(officialTableHtml).join(''),photos=isPhoto?officialPhotosHtml(data.photos||data):'',empty=data.message||'공단에 공개된 상세 항목이 없습니다.',body=photos||fields||tables||`<div class="official-empty">${esc(empty)}</div>`,notice=data.partial?'<div class="basic-live-message"><b>공단 기준자료 우선 표시</b><br>시설별 상세조회 OpenAPI 스냅샷이 수집되기 전까지 시설별 현황·평가 자료를 표시합니다.</div>':'',source=data.sourceLabel||(data.fetchedAt?`정적 수집 ${new Date(data.fetchedAt).toLocaleString('ko-KR')}`:'수집 시각 미확인');return `${notice}${body}<div class="official-source"><span>${esc(source)}</span><a href="${officialUrl(c)}" target="_blank" rel="noopener">공단 원문</a></div>`}
-function officialType(c){return String(c.t||'').split(',')[0]}
+function officialType(c){return globalThis.CareFacilityState?.selectedService(c,detailServiceCode)||String(c.t||'').split(',')[0]}
 function staticTable(caption,headers,rows){return{caption,rows:[{cells:headers.map(text=>({text,header:true}))},...rows.map(row=>({cells:row.map(value=>({text:value??'—'}))}))]}}
 function labelledRows(record,labels){return Object.entries(labels).filter(([key])=>record&&record[key]!==null&&record[key]!==undefined).map(([key,label])=>[label,typeof record[key]==='number'?`${record[key]}명`:record[key]])}
 function officialSummaryTabData(c,tab){
@@ -1295,16 +1295,28 @@ function staticTabData(payload,c,tab){
 async function fetchOfficialTab(c,tab){try{return staticTabData(await NhisStaticData.detail(c.i,officialType(c)),c,tab)}catch(error){if(!String(error.message).includes('아직 정적 데이터에 수집되지 않았습니다.'))console.warn(`[공단 상세] ${c.i} 상세 파일을 읽지 못해 기준자료를 표시합니다.`,error);return officialSummaryTabData(c,tab)}}
 async function fetchNhisPhotos(c){const data=await NhisStaticData.photos(c.i);return{tab:18,photos:{images:data.photos||[]},fetchedAt:data.collectedAt,message:data.count===0?'등록된 사진 없음':''}}
 /** SOFTM-DETAIL-PAGE-ENTRY START 날짜:20261202 : 지도 팝업은 빠른 판단만 돕고 사진·전체 정보는 독립 상세 페이지로 연결 */
-function fullDetailUrl(c,view='info'){const query=new URLSearchParams({type:TYPE,id:String(c.i)});if(view==='photos')query.set('view','photos');return `care-facility.html?${query}`}
+function fullDetailUrl(c,view='info'){const section=view==='photos'?'photos':document.querySelector('[data-popup-family-tab][aria-current="true"]')?.dataset.popupFamilyTab||'summary-content';return globalThis.CareFacilityState?.detailUrl({base:'care-facility.html',type:TYPE,id:String(c.i),service:officialType(c),section,photoIndex:detailPhotoIndex})||`care-facility.html?${new URLSearchParams({type:TYPE,id:String(c.i)})}`}
 function detailPageEntryHtml(c,photos=[]){
- const first=photos.find(photo=>safeExternalUrl(photo?.thumbnailUrl||photo?.url)!=='#'),photoUrl=first?safeExternalUrl(first.thumbnailUrl||first.url):'',count=photos.length;
- return photoUrl?`<a class="care-detail-page-photo" href="${esc(fullDetailUrl(c,'photos'))}" aria-label="${esc(c.n)} 등록사진 ${count}장 전체 보기"><img src="${esc(photoUrl)}" alt="${esc(first.title||'기관 대표사진')}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span>사진 ${count}장</span></a>`:'';
+ const usable=photos.filter(photo=>safeExternalUrl(photo?.thumbnailUrl||photo?.url)!=='#').slice(0,5),count=photos.length;if(!usable.length)return'';
+ return `<div class="care-popup-hero" data-popup-hero tabindex="0" aria-label="기관 사진 슬라이드"><div class="care-popup-hero-track" data-photo-gallery data-photo-institution="${esc(c.n)}">${usable.map((photo,index)=>`<button type="button" data-photo-index="${index}" aria-label="${esc(photo.title||`기관 사진 ${index+1}`)} 크게 보기"><img src="${esc(safeExternalUrl(photo.thumbnailUrl||photo.url))}" alt="${esc(photo.title||`기관 사진 ${index+1}`)}" loading="${index?'lazy':'eager'}" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>${usable.length>1?'<button type="button" class="care-popup-hero-prev" aria-label="이전 사진">‹</button><button type="button" class="care-popup-hero-next" aria-label="다음 사진">›</button>':''}<span class="care-popup-hero-count" aria-live="polite">1/${usable.length} · 전체 ${count}장</span></div>`;
+}
+function bindDetailPageHero(c){
+ const hero=document.querySelector('[data-popup-hero]'),track=hero?.querySelector('.care-popup-hero-track'),slides=track?[...track.children]:[];if(!hero||!track||!slides.length)return;
+ let index=Math.min(detailPhotoIndex,slides.length-1),startX=0,dragX=0,dragging=false,hintTimer=0;
+ const showControls=()=>{hero.classList.remove('is-controls-dimmed');clearTimeout(hintTimer);hintTimer=setTimeout(()=>hero.classList.add('is-controls-dimmed'),2400);};
+ const render=()=>{detailPhotoIndex=index;track.style.transform=`translateX(-${index*100}%)`;hero.querySelector('.care-popup-hero-count').textContent=`${index+1}/${slides.length}`+(slides.length<5?'': ' · 대표사진');slides.forEach((slide,i)=>{slide.tabIndex=i===index?0:-1;slide.setAttribute('aria-hidden',String(i!==index));});const full=$('detailFullPage');if(full)full.href=fullDetailUrl(c);showControls();};
+ const move=delta=>{index=(index+delta+slides.length)%slides.length;render();};
+ hero.querySelector('.care-popup-hero-prev')?.addEventListener('click',event=>{event.stopPropagation();move(-1);});hero.querySelector('.care-popup-hero-next')?.addEventListener('click',event=>{event.stopPropagation();move(1);});
+ hero.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();move(event.key==='ArrowLeft'?-1:1);}});
+ track.addEventListener('pointerdown',event=>{if(slides.length<2)return;dragging=true;startX=event.clientX;dragX=0;track.setPointerCapture?.(event.pointerId);hero.classList.add('is-dragging');showControls();});
+ track.addEventListener('pointermove',event=>{if(!dragging)return;dragX=event.clientX-startX;track.style.transform=`translateX(calc(-${index*100}% + ${dragX}px))`;});
+ const finish=()=>{if(!dragging)return;dragging=false;hero.classList.remove('is-dragging');if(Math.abs(dragX)>Math.max(36,hero.clientWidth*.12))move(dragX<0?1:-1);else render();};track.addEventListener('pointerup',finish);track.addEventListener('pointercancel',finish);render();
 }
 async function mountDetailPageEntry(c){
  const host=document.querySelector('[data-detail-page-entry]');if(!host)return;
  const token=++detailPageEntryToken;host.innerHTML=detailPageEntryHtml(c);
  if(CONFIG.source!=='nhis')return;
- try{const data=await NhisStaticData.photos(c.i);if(token!==detailPageEntryToken||activeDetail?.i!==c.i||!host.isConnected)return;host.innerHTML=detailPageEntryHtml(c,Array.isArray(data?.photos)?data.photos:[]);}
+ try{const data=await NhisStaticData.photos(c.i);if(token!==detailPageEntryToken||activeDetail?.i!==c.i||!host.isConnected)return;host.innerHTML=detailPageEntryHtml(c,Array.isArray(data?.photos)?data.photos:[]);bindDetailPageHero(c);}
  catch{if(token!==detailPageEntryToken||activeDetail?.i!==c.i||!host.isConnected)return;host.innerHTML=detailPageEntryHtml(c);}
 }
 /** SOFTM-DETAIL-PAGE-ENTRY END */
@@ -1336,7 +1348,7 @@ function basicInfoHtml(data) {
  return `<dl class="basic-live-grid">${rows.join('')}</dl><p class="basic-live-note">${note}</p>`;
 }
 /** SOFTM-CONTACT-INFO END */
-async function loadBasicInfo(c){const host=$('basicLive');if(CONFIG.source!=='nhis'||!host)return;const token=++basicInfoToken;try{const data=await fetchOfficialTab(c,11);if(token!==basicInfoToken||activeDetail?.i!==c.i||!host.isConnected)return;host.innerHTML=basicInfoHtml(data)}catch(error){if(token!==basicInfoToken||activeDetail?.i!==c.i||!host.isConnected)return;host.innerHTML=`<div class="basic-live-message">저장된 연락정보가 없습니다. <a href="${officialUrl(c)}" target="_blank" rel="noopener">공단 원문에서 확인</a></div>`}}
+async function loadBasicInfo(c){const host=$('basicLive');if(CONFIG.source!=='nhis'||!host)return;const token=++basicInfoToken;try{const data=await fetchOfficialTab(c,11);if(token!==basicInfoToken||activeDetail?.i!==c.i||!host.isConnected)return;host.innerHTML=basicInfoHtml(data);const phone=basicField(data.fields||{},['전화']),number=String(phone||'').replace(/[^0-9+]/g,''),action=$('detailPhone');if(action&&number){action.href=`tel:${number}`;action.textContent='전화';action.removeAttribute('aria-disabled');}}catch(error){if(token!==basicInfoToken||activeDetail?.i!==c.i||!host.isConnected)return;host.innerHTML=`<div class="basic-live-message"><b>연결 후 확인할 수 있어요</b><br>기존 기관정보는 그대로 사용할 수 있습니다. <button type="button" data-basic-retry>다시 시도</button></div>`;host.querySelector('[data-basic-retry]').onclick=()=>loadBasicInfo(c);}}
 function revealOfficialTab(button){const tabs=button?.closest('.official-tabs');if(!tabs)return;const start=button.offsetLeft,end=start+button.offsetWidth,current=tabs.scrollLeft,edge=current+tabs.clientWidth;if(start<current)tabs.scrollTo({left:start,behavior:'instant'});else if(end>edge)tabs.scrollTo({left:Math.max(0,end-tabs.clientWidth),behavior:'instant'})} // SOFTM-DETAIL-TAB-STICKY 날짜:20261204 : 세부 탭의 가로 노출만 조정해 팝업 세로 스크롤을 보존
 async function loadOfficialTab(c,tab){if(CONFIG.source!=='nhis'||!$('officialPanel'))return;officialActiveTab=tab;let activeButton=null;document.querySelectorAll('[data-official-tab]').forEach(button=>{const active=Number(button.dataset.officialTab)===tab;button.classList.toggle('active',active);button.setAttribute('aria-selected',active?'true':'false');button.tabIndex=active?0:-1;if(active)activeButton=button});const panel=$('officialPanel'),token=++officialDetailToken;panel.setAttribute('aria-labelledby',activeButton?.id||'');panel.innerHTML=`<div class="official-loading">${tab===18?'저장된 공단 등록사진을 확인하고 있습니다.':'저장된 공단 상세정보를 확인하고 있습니다.'}</div>`;revealOfficialTab(activeButton);try{const data=tab===18?await fetchNhisPhotos(c):await fetchOfficialTab(c,tab);if(token!==officialDetailToken||activeDetail?.i!==c.i||officialActiveTab!==tab)return;panel.innerHTML=officialPanelHtml(data,c)}catch(error){if(token!==officialDetailToken||activeDetail?.i!==c.i)return;const missing=String(error.message).includes('아직 정적 데이터에 수집되지 않았습니다.'),label=tab===18?(missing?'사진 정보 미수집':'사진 주소 확인 실패'):'공단 상세정보 표시 실패';panel.innerHTML=`<div class="official-empty"><div><b>${label}</b><br>${esc(error.message)}<br><br><a href="${officialUrl(c)}" target="_blank" rel="noopener">공단 원문에서 확인</a></div></div>`}} // SOFTM-DETAIL-INFO-TABS 날짜:20261204 : 활성 탭의 접근성·가로 노출 상태를 비동기 내용과 함께 동기화
 /** SOFTM-NHIS-STATIC END */
@@ -1384,12 +1396,51 @@ function mountInstitutionContent(c){
  else window.addEventListener('care:institution-content-ready',mount,{once:true});
 }
 /** SOFTM-INSTITUTION-CONTENT END */
+/** SOFTM-MOBILE-DETAIL START 날짜:20261205 : 확장 팝업에서 전체 상세와 같은 7개 묶음·급여 상태·부분 재시도를 제공 */
+const POPUP_FAMILY_SECTIONS=[['summary-content','요약'],['care','이용/인력'],['facility','시설'],['program-cost','프로그램/비용'],['location','위치'],['public','공단자료'],['photos','사진']];
+function popupFamilyHtml(c,basic){
+ const nav=POPUP_FAMILY_SECTIONS.map(([id,label],index)=>`<button type="button" data-popup-family-tab="${id}" aria-current="${index===0?'true':'false'}">${label}</button>`).join('');
+ const loading=label=>`<div class="official-loading" role="status">${label}을 불러오고 있습니다.</div>`;
+ return `<nav class="care-popup-family-tabs" aria-label="기관 상세정보 7개 묶음">${nav}</nav>
+ <section class="care-popup-family-section" data-popup-family-section="summary-content"><div class="care-popup-family-heading"><span>요약</span><h3>가족의 기관 선택</h3></div>${basic}</section>
+ <section class="care-popup-family-section" data-popup-family-section="care"><div class="care-popup-family-heading"><span>이용/인력</span><h3>이용 현황과 돌봄 인력</h3></div><div data-popup-section-host="care">${loading('이용·인력 정보')}</div></section>
+ <section class="care-popup-family-section" data-popup-family-section="facility"><div class="care-popup-family-heading"><span>시설</span><h3>생활·돌봄 공간</h3></div><div data-popup-section-host="facility">${loading('시설 정보')}</div></section>
+ <section class="care-popup-family-section" data-popup-family-section="program-cost"><div class="care-popup-family-heading"><span>프로그램/비용</span><h3>돌봄 프로그램과 예상 비용</h3></div><div data-popup-section-host="program-cost">${loading('프로그램·비용 정보')}</div>${CareMapExperience.costCard(c,TYPE)}</section>
+ <section class="care-popup-family-section" data-popup-family-section="location"><div class="care-popup-family-heading"><span>위치</span><h3>위치와 방문 경로</h3></div><div class="care-popup-location"><strong>${esc(c.a||'주소 정보 미확인')}</strong><p>교통·주차 정보는 기관 제공정보와 공단자료에서 함께 확인할 수 있습니다.</p><button type="button" data-popup-map-view>지도에서 보기</button></div></section>
+ <section class="care-popup-family-section" data-popup-family-section="public"><div class="care-popup-family-heading"><span>공단자료</span><h3>공공 상세자료</h3></div><div data-popup-section-host="public">${loading('공단 자료')}</div></section>
+ <section class="care-popup-family-section" data-popup-family-section="photos"><div class="care-popup-family-heading"><span>사진</span><h3>공단 등록사진 전체</h3></div><div data-popup-section-host="photos">${loading('사진')}</div></section>`;
+}
+async function loadPopupFamilySection(c,section){
+ if(CONFIG.source!=='nhis'||['summary-content','location'].includes(section))return;
+ const host=document.querySelector(`[data-popup-section-host="${section}"]`);if(!host||host.dataset.loaded==='true'||host.dataset.loading==='true')return;
+ const generation=popupSectionToken,tabs={care:[12,14],facility:[15],'program-cost':[16,17],public:[11],photos:[18]}[section]||[];host.dataset.loading='true';host.setAttribute('aria-busy','true');
+ try{const results=await Promise.all(tabs.map(tab=>tab===18?fetchNhisPhotos(c):fetchOfficialTab(c,tab)));if(generation!==popupSectionToken||activeDetail?.i!==c.i||!host.isConnected)return;host.innerHTML=results.map(data=>officialPanelHtml(data,c)).join('')||'<div class="official-empty">공개된 정보가 없습니다.</div>';host.dataset.loaded='true';}
+ catch(error){if(generation!==popupSectionToken||activeDetail?.i!==c.i||!host.isConnected)return;host.innerHTML=`<div class="care-popup-section-error"><b>연결 후 확인할 수 있어요</b><p>이미 확인한 정보는 그대로 유지됩니다.</p><button type="button" data-popup-section-retry="${section}">다시 시도</button></div>`;host.querySelector('[data-popup-section-retry]').onclick=()=>{delete host.dataset.loading;loadPopupFamilySection(c,section);};}
+ finally{if(host.isConnected){delete host.dataset.loading;host.removeAttribute('aria-busy');}}
+}
+function bindPopupFamilyTabs(c){
+ popupSectionObserver?.disconnect();const sheet=$('detailSheet'),scroll=CareDetailLayout.scroller(sheet),nav=sheet.querySelector('.care-popup-family-tabs'),buttons=[...sheet.querySelectorAll('[data-popup-family-tab]')],sections=[...sheet.querySelectorAll('[data-popup-family-section]')];
+ const reveal=button=>{if(!button||!nav)return;nav.scrollTo({left:Math.max(0,button.offsetLeft-(nav.clientWidth-button.offsetWidth)/2),behavior:'smooth'});};
+ const activate=section=>{const id=section.dataset.popupFamilySection,button=buttons.find(item=>item.dataset.popupFamilyTab===id);buttons.forEach(item=>item.setAttribute('aria-current',String(item===button)));reveal(button);void loadPopupFamilySection(c,id);$('detailFullPage').href=fullDetailUrl(c);};
+ buttons.forEach(button=>button.onclick=()=>{CareDetailLayout.setExpanded(sheet,true,{notify:true,source:'tab'});const section=sections.find(item=>item.dataset.popupFamilySection===button.dataset.popupFamilyTab);section?.scrollIntoView({behavior:'smooth',block:'start'});if(section)activate(section);});
+ popupSectionObserver=new IntersectionObserver(entries=>{const visible=entries.filter(entry=>entry.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];if(visible)activate(visible.target);},{root:scroll,rootMargin:'-25% 0px -58%',threshold:[0,.2,.6]});sections.forEach(section=>popupSectionObserver.observe(section));
+ sheet.querySelector('[data-popup-map-view]')?.addEventListener('click',()=>{CareDetailLayout.setExpanded(sheet,false,{notify:true,source:'map'});const point=cachedCoord(c);if(mapReady&&point)map.panTo(new window.naver.maps.LatLng(point.lat,point.lng));toast('지도에서 기관 위치를 표시했습니다.');});
+ const onExpanded=event=>{if(event.target!==sheet)return;const state=history.state?.careDetail;if(event.detail.source!=='history'){if(event.detail.expanded&&state?.stage!=='full')history.pushState({...history.state,careDetail:{id:String(c.i),stage:'full'}},'',location.href);else if(!event.detail.expanded&&state?.stage==='full'){history.back();return;}}if(!event.detail.expanded)return;void loadPopupFamilySection(c,buttons.find(item=>item.getAttribute('aria-current')==='true')?.dataset.popupFamilyTab||'summary-content');const idle=globalThis.requestIdleCallback||((callback)=>setTimeout(callback,250));idle(()=>loadPopupFamilySection(c,'care'),{timeout:1200});};
+ if(sheet._familyExpandedHandler)sheet.removeEventListener('care:detail-expanded-change',sheet._familyExpandedHandler);sheet._familyExpandedHandler=onExpanded;sheet.addEventListener('care:detail-expanded-change',onExpanded);
+}
+function renderDetailService(c){const host=$('detailServiceRow'),choices=globalThis.CareFacilityState?.serviceChoices(c)||[];detailServiceCode=globalThis.CareFacilityState?.selectedService(c,detailServiceCode)||choices[0]?.code||'';host.innerHTML=choices.length>1?`<label><span>급여유형</span><select aria-label="표시할 급여유형">${choices.map(item=>`<option value="${esc(item.code)}" ${item.code===detailServiceCode?'selected':''}>${esc(item.label)}</option>`).join('')}</select></label>`:`<span class="care-detail-service-single">${esc(choices[0]?.label||CONFIG.label)}</span>`;host.querySelector('select')?.addEventListener('change',event=>{detailServiceCode=event.target.value;detailPhotoIndex=0;openDetail(c);});}
+function renderDetailActionDock(c){const dock=$('detailActionDock'),route=CareDetailLayout.links(c,cachedCoord(c));dock.innerHTML=`<a id="detailPhone" aria-disabled="true">전화</a><a href="${esc(route.href)}" data-web-fallback="${esc(route.web)}">길찾기</a><button type="button" data-popup-fixed-compare>${CareMapExperience.rows().some(row=>row.i===c.i)?'비교에서 빼기':'비교에 담기'}</button>`;dock.querySelector('[data-popup-fixed-compare]').onclick=()=>{document.querySelector('#detailBasketAction .care-basket-button')?.click();requestAnimationFrame(()=>{if(activeDetail?.i===c.i)renderDetailActionDock(c);});};}
+function syncDetailHistory(c,mode='replace'){const stage=CareDetailLayout.isExpanded($('detailSheet'))?'full':'summary',next={...history.state,careDetail:{id:String(c.i),stage}};if(mode==='open'&&!history.state?.careDetail)history.pushState(next,'',location.href);else history.replaceState(next,'',location.href);}
+window.addEventListener('popstate',event=>{const sheet=$('detailSheet');if(!sheet||sheet.hidden)return;const state=event.state?.careDetail;if(state&&activeDetail&&String(activeDetail.i)===String(state.id)){CareDetailLayout.setExpanded(sheet,state.stage==='full',{notify:true,source:'history'});return;}closeDetail(true,true);});
+/** SOFTM-MOBILE-DETAIL END */
 function openDetail(c,reveal=true){
+ const wasHidden=$('detailSheet').hidden;
+ const previousDetailId=activeDetail?.i;
  CareDetailLayout.beginInstitution($('detailSheet')); // SOFTM-POPUP-CONTEXT 날짜:20260924 : 다음 기관은 기존 창 크기에서 핵심 정보부터 확인
  CareDetailLayout.navigation(c,CareMapExperience.isBasketMap()?CareMapExperience.rows():areaRows,openDetailFromSwipe); // SOFTM-DETAIL-SWIPE-CONTINUOUS 날짜:20261204 : 스와이프는 팝업을 숨기는 마커 이동 경로와 분리
- activeDetail=c;officialDetailToken++;basicInfoToken++;officialActiveTab=11;
+ activeDetail=c;if(previousDetailId!==c.i)detailServiceCode='';officialDetailToken++;basicInfoToken++;officialActiveTab=11;popupSectionToken++;popupSectionObserver?.disconnect();detailPhotoIndex=0;
  syncDetailOverlayChrome(true); // SOFTM-DETAIL-EXPANDED 날짜:20261010 : 팝업 호출 즉시 모바일 상세를 확장 지도 조작 상태로 동기화
- $('detailName').textContent=c.n;$('detailName').title=c.n;const fullPage=$('detailFullPage');fullPage.href=fullDetailUrl(c);fullPage.setAttribute('aria-label',`${c.n} 전체 상세 보기`); // SOFTM-DETAIL-NAME-FULL-LINK 날짜:20261204 : 기관명 오른쪽 전체 상세 버튼을 현재 기관 주소와 동기화
+ $('detailName').textContent=c.n;$('detailName').title=c.n;renderDetailService(c);const fullPage=$('detailFullPage');fullPage.href=fullDetailUrl(c);fullPage.setAttribute('aria-label',`${c.n} 새 페이지에서 전체 상세 보기`); // SOFTM-MOBILE-DETAIL 날짜:20261205 : 선택 급여와 현재 섹션을 독립 상세 주소에 함께 전달
  $('detailDecision').innerHTML=CareDecisionSummary.renderReview(c,TYPE,{source:CONFIG.source==='hira'?'건강보험심사평가원 요양기관 개설현황':'국민건강보험공단 공개 수집 자료',sourceDate:CONFIG.sourceDate,features:advancedSearch?.confirmedFeatures?.(c),vacancy:careListVacancyValue(c),hideReview:true}); // SOFTM-POPUP-VACANCY 날짜:20261205 : 팝업 핵심 정보에도 목록과 같은 예상 빈자리 값을 전달
  // SOFTM-KEY 날짜:20261121 : 기관 전환 시 새 호스트로 최신 정보 조회 결과의 뒤섞임 방지
  /** SOFTM-DETAIL-PRIORITY START 날짜:20261129 : 상단의 평가등급·총점 다음에 기관 현황을 두고 위치·연락처를 방문용 정보로 모음 */
@@ -1417,21 +1468,22 @@ function openDetail(c,reveal=true){
    <div class="detail-line"><strong>기관정보</strong><span>${hospital?'암호화 요양기호':'기관기호'} ${esc(c.i)}</span></div>
    ${staffBlock}
    <div class="detail-links"><button class="copy" id="copyName">목적지명 복사</button><button class="copy" id="copyAddress">주소 복사</button><a class="naver" href="${naverUrl(c)}" target="_blank" rel="noopener">네이버</a><a class="kakao" href="${kakaoUrl(c)}" target="_blank" rel="noopener">카카오</a><a class="official" href="${officialUrl(c)}" target="_blank" rel="noopener">${officialLabel}</a></div>
- </section>${CareMapExperience.costCard(c,TYPE)}`;
+ </section>`;
  /** SOFTM-DETAIL-PRIORITY END */
  /** SOFTM-INSTITUTION-CONTENT START 날짜:20261118 : 공개자료 영역 뒤에 기관이 직접 확인한 운영정보 전용 자리를 둠 */
  basic+=`<div data-institution-content data-institution-id="${esc(c.i)}" hidden></div>`;
  /** SOFTM-INSTITUTION-CONTENT END */
  $('detailBasketAction').innerHTML=CareMapExperience.button(c)+`<button type="button" class="care-popup-saved" data-popup-saved>담은 기관 <span data-popup-saved-count>${CareMapExperience.rows().length}</span> →</button>`; // SOFTM-POPUP-SAVED 날짜:20260917 : 팝업 안에서 담은 목록으로 바로 이동 // SOFTM-INSTITUTION-SHARE 날짜:20260914 : 기관 단위 공유와 길안내를 오른쪽 행동 묶음으로 제공
- $('detailBody').innerHTML=CONFIG.source==='nhis'?`<div class="detail-main-tabs" role="tablist" aria-label="기관 정보 구분"><button type="button" id="detailTabBasic" class="detail-main-tab active" data-detail-view="basic" role="tab" aria-selected="true" aria-controls="detailBasic" tabindex="0">한눈 요약</button><button type="button" id="detailTabOfficial" class="detail-main-tab" data-detail-view="official" role="tab" aria-selected="false" aria-controls="detailOfficial" tabindex="-1">공단 상세</button></div><section class="detail-view" id="detailBasic" role="tabpanel" aria-labelledby="detailTabBasic">${basic}</section><section class="detail-view detail-view-official" id="detailOfficial" role="tabpanel" aria-labelledby="detailTabOfficial" hidden>${officialTabsHtml()}</section>`:`<section class="detail-view">${basic}</section>`;
- $('detailSheet').style.visibility=reveal?'':'hidden';$('detailSheet').hidden=false;CareDetailLayout.beginInstitution($('detailSheet'));$('copyName').onclick=()=>copy(c.n,'목적지명을 복사했습니다.');$('copyAddress').onclick=()=>copy(c.a,'주소를 복사했습니다.');document.querySelectorAll('[data-detail-view]').forEach(button=>button.onclick=()=>switchDetailView(c,button.dataset.detailView));document.querySelectorAll('[data-official-tab]').forEach(button=>button.onclick=()=>loadOfficialTab(c,Number(button.dataset.officialTab)));bindDetailTabs();mountInstitutionContent(c);void mountDetailPageEntry(c);if(CONFIG.source==='nhis')void loadBasicInfo(c) // SOFTM-DETAIL-INFO-TABS 날짜:20261204 : 요약과 공단 자료의 탭 이름·패널 연결·키보드 이동을 일치
+ $('detailBody').innerHTML=popupFamilyHtml(c,basic);
+ $('detailSheet').style.visibility=reveal?'':'hidden';$('detailSheet').hidden=false;CareDetailLayout.beginInstitution($('detailSheet'));$('copyName').onclick=()=>copy(c.n,'목적지명을 복사했습니다.');$('copyAddress').onclick=()=>copy(c.a,'주소를 복사했습니다.');bindPopupFamilyTabs(c);mountInstitutionContent(c);renderDetailActionDock(c);void mountDetailPageEntry(c);if(CONFIG.source==='nhis')void loadBasicInfo(c);syncDetailHistory(c,wasHidden?'open':'replace'); // SOFTM-MOBILE-DETAIL 날짜:20261205 : 요약·전체·지도 복귀 순서를 브라우저 뒤로가기에 연결
 }
 /** SOFTM-DETAIL-MAP-PERSIST START 날짜:20260914 : 상세 종료 시 화면 단계와 포커스만 복원하고 지도 위치는 현재 상태로 유지 */
-function closeDetail(finishView=true){
+function closeDetail(finishView=true,fromHistory=false){
+ if(!fromHistory&&history.state?.careDetail){history.go(history.state.careDetail.stage==='full'?-2:-1);return;}
  officialDetailToken++;basicInfoToken++;detailPageEntryToken++;
  clearTimeout(detailMoveTimer);detailMoveTimer=null;
  clearTimeout(markerBlinkTimer);markerBlinkTimer=null;restoreBlinkedMarker();
- $('detailSheet').hidden=true;$('detailSheet').style.visibility='';activeDetail=null;syncDetailOverlayChrome(false); // SOFTM-DETAIL-CHROME 날짜:20261009 : 상세를 닫으면 검색·지도 조작부를 원래 상태로 복원
+ popupSectionToken++;popupSectionObserver?.disconnect();$('detailSheet').hidden=true;$('detailSheet').style.visibility='';activeDetail=null;syncDetailOverlayChrome(false); // SOFTM-MOBILE-DETAIL 날짜:20261205 : 상세를 닫을 때 진행 중인 섹션 요청과 관찰을 함께 정리
  if(finishView){CareDetailLayout.reset($('detailSheet'));CareMapExperience.finishDetail();} // SOFTM-POPUP-CONTEXT 날짜:20260924 : 이전·다음 전환에는 크기를 유지하고 실제 닫기에서만 기본 상태 복원
 }
 /** SOFTM-DETAIL-MAP-PERSIST END */
