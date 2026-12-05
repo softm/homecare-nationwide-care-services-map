@@ -25,21 +25,20 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
  const evidence = sheet.locator('.detail-view:visible .care-detail-evidence');
  const contact = sheet.locator('.detail-view:visible .care-detail-contact');
  await contact.waitFor({state:'visible'});
- /** SOFTM-DETAIL-TOP-SUMMARY START 날짜:20261204 : 대표사진과 등급·점수가 같은 카드에서 넘치지 않는지 검증 */
+ /** SOFTM-POPUP-REFERENCE-CARD START 날짜:20261206 : 핵심지표 다음에 대표사진이 이어지고 가로로 넘치지 않는지 검증 */
  const topSummary = sheet.locator('.care-detail-top-summary');
  const topMetrics = await topSummary.evaluate(element => {
   const entry = element.querySelector('[data-detail-page-entry]');
   const decision = element.querySelector('#detailDecision');
   return {
    fits: element.scrollWidth <= element.clientWidth + 1,
-   entryFirst: entry.compareDocumentPosition(decision) & Node.DOCUMENT_POSITION_FOLLOWING,
-   sharedBackground: getComputedStyle(element).backgroundColor,
+   decisionFirst: decision.compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING,
    photoLinks: entry.querySelectorAll('.care-detail-page-photo').length
   };
  });
- assert.ok(topMetrics.entryFirst, '대표사진 영역을 등급·점수보다 먼저 배치');
+ assert.ok(topMetrics.decisionFirst, '예상 빈자리·공단 평가를 대표사진보다 먼저 배치');
  assert.equal(topMetrics.fits, true, '상단 통합 카드가 가로로 넘치지 않음');
- /** SOFTM-DETAIL-TOP-SUMMARY END */
+ /** SOFTM-POPUP-REFERENCE-CARD END */
  /** SOFTM-DETAIL-NAME-FULL-LINK START 날짜:20261204 : 기관명과 전체 상세 보기가 한 행 안에서 넘치지 않는지 검증 */
  const titleRow = sheet.locator('.care-detail-name-bar');
  const titleMetrics = await titleRow.evaluate(element => {
@@ -70,13 +69,12 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
   const close = await sheet.locator('#detailClose').boundingBox();
   assert.ok(close && close.width >= 44 && close.height >= 44);
   if (!hospital) {
-   const positions = await summary.locator('.care-decision-evaluation dd > b').evaluateAll(cells => cells.map(cell => ({
+   const positions = await summary.locator('.care-decision-highlight dd > b').evaluateAll(cells => cells.map(cell => ({
     top: cell.getBoundingClientRect().top,
     bottom: cell.getBoundingClientRect().bottom,
     size: parseFloat(getComputedStyle(cell).fontSize)
    })));
-   assert.ok(positions.length === 2 && positions.every(value => value.size >= 17));
-   assert.ok(Math.max(...positions.map(value => value.top)) < Math.min(...positions.map(value => value.bottom)), '한 평가 항목 안에서 등급과 점수를 같은 줄에 표시');
+   assert.ok(positions.length >= 1 && positions.every(value => value.size >= 17));
   }
  }
  /** SOFTM-MOBILE-DETAIL-READING END */
@@ -84,7 +82,6 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
  assert.ok(evidenceBox && contactBox && evidenceBox.y + evidenceBox.height <= contactBox.y + 1, '기관 현황이 위치·연락처 위에 표시');
  const grade = summary.getByText('공단 평가', {exact:true});
  const score = summary.locator('.care-decision-score-value');
- const meter = summary.locator('.care-decision-evaluation meter');
  if (hospital) {
   assert.equal(await grade.count(), 0, '요양병원에 공단 평가 미표시');
   assert.equal(await score.count(), 0, '요양병원에 공단 총점 미표시');
@@ -94,12 +91,8 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
    assert.ok(box && box.y + box.height <= contactBox.y + 1, '등급·총점은 연락처보다 먼저 표시');
   }
  }
- if (scored) {
-  assert.ok(await meter.isVisible(), '공단 총점이 있으면 점수 막대 표시');
-  assert.equal(await meter.evaluate(element => element.value), 95.3);
- } else {
-  assert.equal(await meter.count(), 0, '점수 자료가 없으면 막대를 그리지 않음');
- }
+ if (scored) assert.match(await score.innerText(), /95\.30점/,'공단 총점이 있으면 평가 카드에 숫자로 표시');
+ else assert.match(await score.innerText(), /총점 미공개/,'점수 자료가 없으면 미공개로 표시');
  assert.ok(await contact.locator('.care-contact-icon[data-icon=address]').isVisible(), '주소에 위치 아이콘 표시');
  assert.ok((await contact.locator('.care-detail-address-content').innerText()).trim(), '실제 주소 표시');
  for (const action of ['[data-care-nav]', '[data-care-address]', '[data-institution-share]']) {

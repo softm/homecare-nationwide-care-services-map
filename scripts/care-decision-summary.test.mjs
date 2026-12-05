@@ -45,7 +45,7 @@ const listFacts = (es, type = 'facility') => render({ ...base, es }, type, { sho
 for (const [es, expected] of [[0,'0.00점'],[93.75,'93.75점'],[91.4,'91.40점'],[100,'100.00점']]) {
     assert.equal(evaluationScore({ es }), expected);
     assert.ok(listFacts(es).includes(`A등급<span class="care-list-evaluation-score"> · ${expected}</span>`));
-    assert.ok(renderReview({ ...base, es }, 'facility').includes(`<b class="care-decision-score-value">${expected}</b>`));
+    assert.ok(renderReview({ ...base, es }, 'facility').includes(`<span class="care-decision-score-value">${expected}</span>`));
 }
 for (const es of [undefined,null,'',false,'93.75',NaN,Infinity,-1,101]) {
     assert.equal(evaluationScore({ es }), null);
@@ -90,8 +90,8 @@ assert.match(reviewHtml, /3개 항목/);
 const hiddenReviewHtml = renderReview(base, 'daycare', { hideReview: true });
 assert.doesNotMatch(hiddenReviewHtml, /care-decision-review|상담할 때 확인하기|검색자료 기준/);
 assert.match(hiddenReviewHtml, /care-decision-grid/);
-assert.match(renderReview(base, 'daycare', { hideReview: true, vacancy: 2 }), /공석[\s\S]*2명/);
-assert.doesNotMatch(renderReview(base, 'daycare', { hideReview: true, vacancy: 0 }), /공석/);
+assert.match(renderReview(base, 'daycare', { hideReview: true, vacancy: 2 }), /예상 빈자리[\s\S]*?>2<\/b><span>\/ 49명/);
+assert.match(renderReview(base, 'daycare', { hideReview: true, vacancy: 0 }), /예상 빈자리[\s\S]*?기관 확인/);
 const missingReview = renderReview({ ...base, staffMissing: true, ey: null }, 'daycare');
 assert.match(missingReview, /care-review-missing.*공개자료 미확인.*평가연도 · 요양보호사/s);
 assert.doesNotMatch(renderReview({ ...base, cw: 0, rn: 0, pt: 0, ot: 0 }, 'home-care'), /care-review-missing|추가 등록 인력/);
@@ -112,24 +112,29 @@ assert.match(reviewHtml, /&lt;script&gt;.*&lt;2026&gt;/s);
 console.log('care-decision-summary: 상세 선택 확인 요약 검증 통과');
 /** SOFTM-DETAIL-REVIEW END */
 
-/** SOFTM-DETAIL-EVALUATION START 날짜:20261205 : 등급과 총점을 한 평가 항목에 합치되 0점과 비공개·범위 밖 값을 구분 */
+/** SOFTM-POPUP-REFERENCE-CARD START 날짜:20261206 : 예상 빈자리와 공단 평가를 2열 핵심지표로 표시 */
 for (const score of [0, 86.35, 100]) {
- const html = renderReview({ ...base, es: score }, 'daycare');
+ const html = renderReview({ ...base, es: score }, 'daycare', { vacancy:19 });
+ assert.match(html, /care-decision-highlight-grid/);
+ assert.match(html, /<dt>예상 빈자리<\/dt>[\s\S]*?>19<\/b><span>\/ 49명<\/span>/);
  assert.match(html, /<dt>공단 평가<\/dt>/);
- assert.match(html, /care-decision-grade[^>]*>A등급<\/b>/);
+ assert.match(html, /care-decision-grade[^>]*aria-label="A등급"[^>]*>A<\/b>/);
  assert.match(html, /care-decision-score-value/);
  assert.ok(html.includes(score.toFixed(2) + '점'));
- assert.ok(html.includes(`<meter min="0" max="100" value="${score}"`));
+ assert.doesNotMatch(html, /<meter/);
  assert.doesNotMatch(html, /공단 평가등급|평가총점/);
- assert.ok(html.indexOf('공단 평가') < html.indexOf('등록 정원'));
+ assert.ok(html.indexOf('예상 빈자리') < html.indexOf('공단 평가'));
 }
 for (const score of [null, undefined, -1, 101, NaN]) {
  const html = renderReview({ ...base, es: score }, 'daycare');
  assert.match(html, /공단 평가[\s\S]*?총점 미공개/);
  assert.doesNotMatch(html, /<meter/);
 }
+const unknownVacancy = renderReview(base, 'daycare', { vacancy:null });
+assert.match(unknownVacancy, /예상 빈자리[\s\S]*?기관 확인[\s\S]*?\/ 49명/);
+assert.doesNotMatch(unknownVacancy, /예상 빈자리[\s\S]*?>0<\/b>/);
 assert.doesNotMatch(renderReview({ ...base, es: 86.35 }, 'nursing-hospital'), /공단 평가|평가총점|<meter/);
-/** SOFTM-DETAIL-EVALUATION END */
+/** SOFTM-POPUP-REFERENCE-CARD END */
 
 /** SOFTM-POPUP-DOMAIN-SCORES START 날짜:20261206 : 개편 전후 공개 평가영역을 추정 없이 원점수 막대로 표시 */
 const legacyDomains = renderReview({ ...base, ev: { criteriaVersion:'legacy', operation:96, safety:93, rights:95, process:94.5, result:97, operation2025:null, respect2025:null, service2025:null, result2025:null } }, 'daycare', { hideReview:true });

@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const context={window:{},document:{readyState:"loading",addEventListener(){}},navigator:{userAgent:'desktop'},URLSearchParams}; // SOFTM-DETAIL-SWIPE 날짜:20261005 : 순수 기능 검사에서는 실제 DOM 초기화를 대기시킴
 const detailLayoutCss=readFileSync(new URL('../care-detail-layout.css',import.meta.url),'utf8');
+const decisionSummaryCss=readFileSync(new URL('../care-decision-summary.css',import.meta.url),'utf8');
 const detailLayoutJs=readFileSync(new URL('../care-detail-layout.js',import.meta.url),'utf8');
 const mapHtml=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const facilityStateJs=readFileSync(new URL('../care-facility-state.js',import.meta.url),'utf8');
@@ -184,7 +185,7 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(partial, /준비 중/);
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-action-dock1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-reference-card3/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261205-mobile-detail1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
@@ -203,11 +204,11 @@ test('지도 팝업은 선택 급여·사진 위치를 대표사진 최상단의
  assert.match(mapHtml,/fullPage\.setAttribute\('aria-label',`\$\{c\.n\} 전체 상세 보기`\)/);
  assert.doesNotMatch(mapHtml,/사진과 전체 정보를 한 페이지에서 확인하세요|전체 상세 페이지에서 정보를 이어서 확인하세요/);
  assert.match(mapHtml,/void mountDetailPageEntry\(c\)/);
- assert.match(mapHtml,/care-detail-top-summary"><div class="care-detail-page-entry"[^>]*data-detail-page-entry><\/div><div id="detailDecision"><\/div><\/div>/);
+ assert.match(mapHtml,/care-detail-top-summary"><div id="detailDecision"><\/div><div class="care-detail-page-entry"[^>]*data-detail-page-entry><\/div><\/div>/);
  assert.equal((mapHtml.match(/class="care-detail-page-entry"/g)||[]).length,1);
- assert.match(detailLayoutCss,/SOFTM-DETAIL-TOP-SUMMARY START 날짜:20261206/);
+ assert.match(detailLayoutCss,/SOFTM-POPUP-REFERENCE-CARD START 날짜:20261206/);
  assert.match(detailLayoutCss,/\.care-detail-top-summary\{[\s\S]*?grid-template-columns:minmax\(0,1fr\)/);
- assert.match(detailLayoutCss,/\.care-detail-page-entry\{[\s\S]*?border-bottom:1px solid #d9e7df/);
+ assert.match(detailLayoutCss,/\.care-detail-page-entry\{[\s\S]*?border-top:1px solid #e7e0d6/);
  assert.match(detailLayoutCss,/\.care-detail-page-entry:empty\{display:none\}/);
  assert.match(detailLayoutCss,/\.care-popup-hero\{[^}]*aspect-ratio:16\/9/);
  assert.match(detailLayoutCss,/\.care-popup-hero-track img\{[^}]*object-fit:cover/);
@@ -222,9 +223,9 @@ test('상세 팝업을 연 채 지도 배율을 바꾸면 현재 팝업과 선�
 /** SOFTM-DETAIL-PAGE-ENTRY END */
 
 /** SOFTM-POPUP-CLEAN START 날짜:20261206 : 상단 중복 행동을 제거하고 기관명·핵심정보 순서를 고정 */
-test('상세 상단은 핵심 정보·기관명·판단 요약을 한 번씩 렌더링한다',()=>{
- const name=mapHtml.indexOf('id="detailName"'),decision=mapHtml.indexOf('id="detailDecision"'),action=mapHtml.indexOf('id="detailBasketAction"'),body=mapHtml.indexOf('id="detailBody"');
- assert.ok(name>=0&&name<decision&&decision<action&&action<body);
+test('상세 상단은 유형·기관명·주소·핵심지표 순으로 한 번씩 렌더링한다',()=>{
+ const service=mapHtml.indexOf('id="detailServiceRow"'),name=mapHtml.indexOf('id="detailName"'),location=mapHtml.indexOf('id="detailLocation"'),decision=mapHtml.indexOf('id="detailDecision"'),photo=mapHtml.indexOf('data-detail-page-entry'),action=mapHtml.indexOf('id="detailBasketAction"'),body=mapHtml.indexOf('id="detailBody"');
+ assert.ok(service>=0&&service<name&&name<location&&location<decision&&decision<photo&&photo<action&&action<body);
  assert.match(mapHtml,/care-detail-name-bar"><h3 class="care-detail-name-row" id="detailName"><\/h3><a class="care-detail-full-link" id="detailFullPage"[^>]*>전체 상세<\/a>/);
  assert.match(detailLayoutJs,/label\.textContent = '핵심 정보'/);
  assert.match(mapHtml,/id="detailBasketAction" hidden aria-hidden="true"/);
@@ -233,15 +234,24 @@ test('상세 상단은 핵심 정보·기관명·판단 요약을 한 번씩 렌
  assert.doesNotMatch(detailLayoutCss,/\.care-detail-name-row \{[^}]*text-overflow: ellipsis;/);
  assert.match(detailLayoutCss,/\.care-detail-name-bar \{[\s\S]*?display: flex;[\s\S]*?align-items: flex-start;/);
  assert.match(detailLayoutCss,/\.care-detail-full-link \{[\s\S]*?flex: none;[\s\S]*?white-space: nowrap;/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-action-dock1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-reference-card3/);
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261205-mobile-detail1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
- assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-badge-domain1/);
- assert.match(mapHtml,/care-decision-summary\.js\?v=20261206-badge-domain1/);
+ assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-badge-reference1/);
+ assert.match(mapHtml,/care-decision-summary\.js\?v=20261206-badge-reference1/);
  assert.match(mapHtml,/care-facility-badges\.js\?v=20261206-badge-unify1/);
  assert.match(mapHtml,/CareFacilityBadges\?\.typeLabel/);
- assert.match(mapHtml,/class="hc-facility-badge hc-facility-badge-type"/);
+ assert.match(mapHtml,/class="care-detail-service-single hc-facility-badge hc-facility-badge-type"/);
+ assert.match(mapHtml,/function carePopupNeighborhood\(address\)/);
+ assert.match(mapHtml,/function carePopupDistance\(value\)/);
+ assert.match(mapHtml,/detailLocation'\)\.textContent=\[c\.a\|\|'주소 확인 필요',carePopupDistance\(c\._distance\)\]/);
+ assert.match(detailLayoutCss,/\.care-detail-location-line\{[^}]*color:#7b7872;[^}]*font-size:12px;/);
+ assert.match(decisionSummaryCss,/\.care-decision-highlight-grid \{[\s\S]*?grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(decisionSummaryCss,/\.care-decision-highlight-vacancy \{ background: #fce8da; \}/);
+ assert.match(decisionSummaryCss,/\.care-decision-highlight-vacancy dd b \{ color: #b8431d; \}/);
+ assert.match(detailLayoutCss,/\.care-detail-top-summary:has\(\.care-decision-highlight-grid\) \.care-detail-page-entry\{order:2\}/);
+ assert.match(detailLayoutCss,/\.care-detail-top-summary:has\(\.care-decision-highlight-grid\) \.care-decision-summary>\.care-decision-grid\{order:3\}/);
 });
 /** SOFTM-POPUP-CLEAN END */
 
