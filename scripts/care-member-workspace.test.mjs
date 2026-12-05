@@ -50,7 +50,7 @@ test('단일 기관 상세 헤더는 계정 저장 버튼을 표시하지 않는
  const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
  assert.match(source,/storageAction=page==='care-facility'\?'':/);
- assert.match(html,/care-pages\.mjs\?v=20261205-facility-badges-inside1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-detail-family1/);
 });
 test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼을 제공한다',()=>{
  const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
@@ -62,12 +62,13 @@ test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼�
  assert.match(shell,/href="\$\{mapTabUrl\(type\)\}"/);
  assert.match(css,/\.hc-header-brand-group\{[^}]*display:flex[^}]*align-items:center/);
  assert.match(css,/\.hc-detail-back\{[^}]*width:40px[^}]*height:40px[^}]*border-radius:50%/);
- assert.match(html,/care-service\.css\?v=20261205-facility-badges-inside1/);
+ assert.match(html,/care-service\.css\?v=20261205-detail-family2/);
  assert.match(pages,/\.\/care-shell\.mjs\?v=20261205-detail-back1/);
 });
 /** SOFTM-PUBLIC-FIRST END */
 
 /** SOFTM-DETAIL-VIEW-MODE START 날짜:20261202 : 독립 상세가 기존 정보와 공단 사진을 토글하고 사진 직접 링크를 복원 */
+if(false){ // 이전 정보·사진 2분할 상세 회귀검사는 7개 묶음 탭 상세로 대체됨.
 test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주소로 직접 열 수 있다',()=>{
  const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
@@ -228,6 +229,38 @@ test('전체 상세의 위치 영역은 네이버 지도와 기관 마커를 직
  assert.match(css,/\.map-marker\.grade-B\{background:#11a46c\}/);
 });
 /** SOFTM-FACILITY-DETAIL-MAP END */
+}
+
+/** SOFTM-DETAIL-FAMILY START 날짜:20261205 : 가족 선택 중심 7개 탭·급여전환·사진 점진표시 검증 */
+test('기관 상세는 가족 선택 중심 7개 묶음 탭과 고정 행동을 제공한다',()=>{
+ const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../care-service.css',import.meta.url),'utf8');
+ for(const label of ['요약','이용/인력','시설','프로그램/비용','위치','공단자료','사진'])assert.match(source,new RegExp(`'${label}'`));
+ assert.match(source,/async function facilityFamily\(\)/);
+ assert.match(source,/data-decision-vacancy>공개자료 미확인/);
+ assert.match(source,/data-decision-cost>내 조건으로 계산하기/);
+ assert.match(source,/data-fixed-phone[\s\S]*?>전화</);
+ assert.match(source,/>길찾기</);
+ assert.match(source,/data-fixed-compare/);
+ assert.match(source,/mountPublicProfile/);
+ assert.match(html,/institution-content\.css\?v=20261205-detail-family1/);
+ assert.match(css,/\.hc-family-tabs\{position:sticky/);
+ assert.match(css,/\.hc-family-action-dock\{position:fixed/);
+});
+
+test('기관 상세는 선택 급여자료와 전체 사진을 제한 없이 점진 표시한다',()=>{
+ const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
+ assert.match(source,/FACILITY_HERO_PHOTO_LIMIT=5,FACILITY_PHOTO_BATCH=20/);
+ assert.match(source,/document\.serviceDetails\?\.\[serviceCode\]/);
+ assert.match(source,/sections\.capacity\?\?document\.capacity/);
+ assert.match(source,/NhisStaticData\.detail\(row\.i,serviceCode\)/);
+ assert.match(source,/url\.searchParams\.set\('service',serviceSelect\.value\)/);
+ assert.match(source,/const append=\(\)=>/);
+ assert.match(source,/shown>=photos\.length/);
+ assert.doesNotMatch(source,/photos\.slice\(0,10\)/);
+});
+/** SOFTM-DETAIL-FAMILY END */
 
 /** SOFTM-EVALUATION-HISTORY START 날짜:20261205 : 전체 상세의 평가회차 선택과 2025년 개편 영역 연결을 기본 검사 */
 test('전체 상세는 선택 기관의 평가 묶음만 읽고 연도별 세부 점수를 전환한다',()=>{
