@@ -14,7 +14,7 @@ test('목록·지도 전환은 오른쪽 로그인 버튼의 전용 공간을 �
     assert.match(styles, /@media \(min-width:1001px\)[\s\S]*?\.care-mode-toggle \{ right:66px; \}/);
     assert.match(styles, /data-care-mode="list"\] \.care-mode-toggle \{ top:2px; right:60px;/);
     const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    assert.match(index, /care-list-mode\.css\?v=20261204-inactive-visible2/);
+    assert.match(index, /care-list-mode\.css\?v=20261206-basket-highlight1/);
     assert.match(index, /stitch-desktop\.css\?v=20261205-objective-cost1/); // SOFTM-OBJECTIVE-COST 날짜:20261205 : 월 이용비용의 조건·비급여 안내가 분할 목록에서도 노출되는 자산 버전을 고정
     assert.match(index, /care-service\.css\?v=20261127-list-mode-top1/);
     assert.match(serviceStyles, /hc-integrated\[data-care-mode=list\] \.care-mode-toggle\{top:2px!important;right:60px!important;bottom:auto!important/);
