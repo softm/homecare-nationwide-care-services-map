@@ -30,7 +30,20 @@ test('단일 기관 상세 헤더는 계정 저장 버튼을 표시하지 않는
  const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
  assert.match(source,/storageAction=page==='care-facility'\?'':/);
- assert.match(html,/care-pages\.mjs\?v=20261205-facility-save-remove1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-detail-back1/);
+});
+test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼을 제공한다',()=>{
+ const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
+ const pages=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../care-service.css',import.meta.url),'utf8');
+ assert.match(shell,/file==='care-facility\.html'\?[\s\S]*?class="hc-detail-back"[\s\S]*?aria-label="이전 화면으로 돌아가기"/);
+ assert.match(shell,/document\.referrer[\s\S]*?new URL\(document\.referrer\)\.origin!==location\.origin[\s\S]*?history\.back\(\)/);
+ assert.match(shell,/href="\$\{mapTabUrl\(type\)\}"/);
+ assert.match(css,/\.hc-header-brand-group\{[^}]*display:flex[^}]*align-items:center/);
+ assert.match(css,/\.hc-detail-back\{[^}]*width:40px[^}]*height:40px[^}]*border-radius:50%/);
+ assert.match(html,/care-service\.css\?v=20261205-detail-back1/);
+ assert.match(pages,/\.\/care-shell\.mjs\?v=20261205-detail-back1/);
 });
 /** SOFTM-PUBLIC-FIRST END */
 
@@ -51,8 +64,8 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.doesNotMatch(source,/지도와 상세 공개정보/);
  assert.match(html,/nhis-static-data\.js\?v=20261205-evaluation-history1/);
  assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
- assert.match(html,/care-pages\.mjs\?v=20261205-facility-save-remove1/);
- assert.match(html,/care-service\.css\?v=20261205-evaluation-link2/); // SOFTM-EVALUATION-LINK 날짜:20261205 : 공단 평가 자세히 보기 강조 스타일의 캐시 버전을 검증
+ assert.match(html,/care-pages\.mjs\?v=20261205-detail-back1/);
+ assert.match(html,/care-service\.css\?v=20261205-detail-back1/); // SOFTM-DETAIL-BACK 날짜:20261205 : 평가 링크와 상세 뒤로가기 스타일을 포함한 캐시 버전을 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
 });
@@ -74,8 +87,8 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.match(comparison,/const omittedMetrics = new Set/);
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
- assert.match(html,/care-service\.css\?v=20261205-evaluation-link2/);
- assert.match(html,/care-pages\.mjs\?v=20261205-facility-save-remove1/);
+ assert.match(html,/care-service\.css\?v=20261205-detail-back1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-detail-back1/);
  assert.match(source,/data-facility-common-evaluation/);
  assert.match(source,/data-facility-evaluation-score/);
  assert.match(source,/data-facility-evaluation-toggle/);
@@ -132,7 +145,7 @@ test('전체 상세는 공단 정원과 남녀 현원이 모두 있을 때만 �
  assert.match(index,/\['대기',v\.reserved/);
  assert.match(index,/\['예상 빈자리'/);
  assert.doesNotMatch(index,/\['예약',v\.reserved/);
- assert.match(html,/care-pages\.mjs\?v=20261205-facility-save-remove1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-detail-back1/);
  assert.match(css,/\.hc-facility-common-vacancy\[data-known=true\] dd/);
  assert.match(css,/SOFTM-EXPECTED-VACANCY START 날짜:20261205/);
 });
