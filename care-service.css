@@ -194,6 +194,77 @@ body.stitch-desktop.hc-integrated.care-mobile-filters-open :is(.hc-nav,.hc-map-a
 .hc-facility-photo-empty p{max-width:620px;margin-inline:auto}
 @media(max-width:900px){.hc-facility-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hc-facility-photo:first-child{grid-column:span 2}.hc-facility-photo-hero{align-items:start;flex-direction:column}.hc-facility-photo-hero .hc-action{align-self:stretch}.hc-facility-photo button,.hc-facility-photo img{min-height:150px}.hc-facility-photo:first-child button,.hc-facility-photo:first-child img{min-height:300px}}
 @media(max-width:560px){.hc-detail-view-toggle{top:68px;width:100%;margin-bottom:16px}.hc-page .hc-detail-view-toggle button{min-height:48px;padding-inline:10px}.hc-facility-photo-grid{gap:8px}.hc-facility-photo{border-radius:12px}.hc-facility-photo:first-child button,.hc-facility-photo:first-child img{min-height:236px}.hc-facility-photo button,.hc-facility-photo img{min-height:132px}.hc-facility-photo figcaption{padding:28px 10px 9px}.hc-facility-photo-hero{padding:12px 2px 2px}.hc-facility-photo-hero h2{font-size:22px}}
+/** SOFTM-MOBILE-DETAIL-DENSITY START 날짜:20261205 : 모바일 상세의 중복 제목과 과도한 카드 여백을 줄이고 짧은 정보를 2열로 재배치 */
+@media(max-width:640px){
+ body.hc-page[data-page=care-facility]{line-height:1.5}
+ body.hc-page[data-page=care-facility] .hc-main{width:calc(100% - 20px);margin:14px auto}
+ body.hc-page[data-page=care-facility] .hc-intro{margin-bottom:12px}
+ body.hc-page[data-page=care-facility] .hc-intro .hc-kicker{margin-bottom:3px;font-size:11px}
+ body.hc-page[data-page=care-facility] .hc-intro h1{margin-bottom:5px;font-size:24px;line-height:1.25;letter-spacing:-.7px}
+ body.hc-page[data-page=care-facility] .hc-intro p{font-size:13px;line-height:1.45}
+ body.hc-page[data-page=care-facility] .hc-stack{gap:12px}
+ .hc-facility-common{margin-bottom:10px;padding:11px;border-radius:14px}
+ .hc-facility-common-head{align-items:center;flex-direction:row;justify-content:space-between;gap:8px;margin-bottom:8px}
+ .hc-facility-common-head .hc-kicker{margin:0;font-size:13px}
+ .hc-facility-code{font-size:11px;white-space:nowrap}
+ .hc-facility-common-grid{gap:6px}
+ .hc-facility-common-grid>div,.hc-facility-common-grid>div+div{flex-basis:calc(50% - 3px);padding:8px 9px;border-radius:9px}
+ .hc-facility-common-grid dt{font-size:11px}
+ .hc-facility-common-grid dd{font-size:16px}
+ .hc-facility-common-grid .hc-facility-common-vacancy dd{font-size:20px}
+ .hc-page button.hc-facility-evaluation-toggle{min-height:26px;margin:-4px;padding:4px;font-size:10px}
+ .hc-facility-common-evaluation-panel{margin-top:8px;padding:9px}
+ .hc-facility-common-source{margin:7px 1px 0;font-size:10.5px}
+ .hc-detail-view-toggle{top:60px;margin-bottom:10px;padding:4px;border-radius:12px;box-shadow:0 4px 12px #153e3410}
+ .hc-page .hc-detail-view-toggle button{min-height:38px;padding:5px 8px;border-radius:9px;font-size:13px}
+ .hc-facility-info-layout{gap:10px}
+ .hc-facility-side{gap:8px}
+ .hc-facility-page-nav{padding:5px!important;border-radius:11px!important;gap:3px!important}
+ .hc-facility-side .hc-facility-page-nav a{padding:6px 8px!important;border-radius:7px!important;font-size:11.5px!important}
+ .hc-facility-source-card{display:grid!important;grid-template-columns:auto 1fr auto;align-items:center;gap:8px!important;padding:10px 12px!important;border-radius:11px!important}
+ .hc-facility-source-card h2{margin:0!important;font-size:12px!important;white-space:nowrap}
+ .hc-facility-source-card p{margin:0!important;font-size:12px;text-align:center}
+ .hc-facility-source-card a{font-size:11.5px;white-space:nowrap}
+ .hc-facility-detail-card{padding:14px 11px}
+ .hc-facility-detail-title .hc-pill,.hc-facility-section-intro .hc-pill{padding:4px 8px;font-size:10px}
+ .hc-facility-detail-title h2,.hc-facility-section-intro h2{margin:7px 0 2px;font-size:20px}
+ .hc-facility-detail-title p,.hc-facility-section-intro p{font-size:12px;line-height:1.45}
+ .hc-facility-detail-nav{top:104px;gap:2px;margin:12px -2px 0;padding:4px;border-radius:10px}
+ .hc-facility-detail-nav a{padding:6px 8px;border-radius:6px;font-size:11.5px}
+ .hc-facility-detail-body{margin-top:4px}
+ .hc-facility-detail-section{padding:18px 0;scroll-margin-top:160px}
+ .hc-facility-detail-heading{margin-bottom:10px}
+ .hc-facility-detail-heading h3{font-size:18px}
+ .hc-facility-detail-heading p{margin-top:3px;font-size:11.5px;line-height:1.45}
+ .hc-facility-detail-list>div{grid-template-columns:84px minmax(0,1fr);gap:8px;padding:9px}
+ .hc-facility-detail-list dt,.hc-facility-detail-metrics dt{font-size:11.5px}
+ .hc-facility-detail-list dd,.hc-facility-detail-metrics dd{font-size:13px;line-height:1.55}
+ .hc-facility-detail-metrics{display:flex;flex-wrap:wrap;gap:6px;border:0;background:transparent;overflow:visible}
+ .hc-facility-detail-metrics>div,.hc-facility-detail-metrics>div:nth-child(odd):not(:last-child),.hc-facility-detail-metrics>div:nth-last-child(-n+2){display:grid;grid-template-columns:1fr;gap:2px;flex:1 1 calc(50% - 3px);padding:8px 9px;border:1px solid var(--hc-line);border-radius:9px;background:#fbfcfc}
+ .hc-facility-vacancy{margin-bottom:10px;padding:12px 13px}
+ .hc-facility-vacancy>span{font-size:11.5px}
+ .hc-facility-vacancy>strong{font-size:24px}
+ .hc-facility-vacancy>p{font-size:10.5px}
+ .hc-facility-detail-table{min-width:480px;font-size:11.5px}
+ .hc-facility-detail-table :is(th,td){padding:9px 8px}
+ .hc-facility-programs{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .hc-facility-programs article{padding:9px;border-radius:9px}
+ .hc-facility-programs span{font-size:9.5px}
+ .hc-facility-programs h4{margin:3px 0 2px;font-size:13px;line-height:1.4}
+ .hc-facility-programs p{font-size:10.5px;line-height:1.45}
+ .hc-facility-live-card,.hc-facility-verify-card,.hc-facility-cost-card,.hc-facility-location-card{padding:16px 13px}
+ .hc-facility-live-card>div:first-child h2,.hc-facility-verify-head h2{margin:8px 0 3px;font-size:19px}
+ .hc-facility-live-card>div:first-child p,.hc-facility-verify-head p{font-size:12px;line-height:1.5}
+ .hc-facility-verify-head>strong{margin-top:8px;padding:6px 9px;font-size:11px}
+ .hc-facility-verify-card ul{gap:5px;margin:12px 0}
+ .hc-facility-verify-card li{padding:8px 9px;font-size:12px;line-height:1.45}
+ .hc-facility-location-card>h2{font-size:20px}
+ .hc-facility-location-card>p{font-size:12px;line-height:1.5}
+ .hc-facility-map{margin-top:12px}
+ .hc-facility-map-canvas{height:220px}
+}
+@media(max-width:360px){.hc-facility-programs{grid-template-columns:1fr}.hc-facility-source-card{grid-template-columns:auto 1fr}.hc-facility-source-card a{grid-column:1 / -1}}
+/** SOFTM-MOBILE-DETAIL-DENSITY END */
 @media(prefers-reduced-motion:reduce){.hc-facility-photo img{transition:none}}
 /** SOFTM-DETAIL-VIEW-MODE END */
 @media(max-width:1000px){
