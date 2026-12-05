@@ -1,4 +1,4 @@
-/** SOFTM-FACILITY-BADGES START 날짜:20261205 : 전체 상세 상단에 실제 돌봄 유형과 공공자료로 확인된 특성만 구분해 표시 */
+/** SOFTM-FACILITY-BADGES START 날짜:20261205 : 전체 상세 상단에 실제 돌봄 유형과 공공자료로 확인된 특성을 한 뱃지 그룹으로 표시 */
 (function (root) {
     'use strict';
 
@@ -51,7 +51,7 @@
         const sourceType = row?.tn || label;
         const datedSource = sourceDate ? ` · 기준 ${sourceDate}` : '';
         const traitTitle = value => `${value} · 국민건강보험공단 공개자료${datedSource} · 현재 운영·근무·이용 가능 여부는 기관 확인 필요`;
-        host.innerHTML = `<section class="hc-facility-badges" aria-label="돌봄 유형 및 특성정보"><div class="hc-facility-badge-row" aria-label="돌봄 유형"><span class="hc-facility-badge-label" aria-hidden="true">돌봄 유형</span><span class="hc-facility-badge hc-facility-badge-type" title="공단 공개 급여종류: ${escape(sourceType)}">${escape(label)}</span></div><div class="hc-facility-badge-row hc-facility-characteristics" aria-label="공공자료에서 확인된 특성정보" ${items.length ? '' : 'hidden'}><span class="hc-facility-badge-label" aria-hidden="true">특성정보</span>${items.map(item => `<span class="hc-facility-badge hc-facility-badge-trait" title="${escape(traitTitle(item.label))}">${escape(item.label)}</span>`).join('')}</div></section>`;
+        host.innerHTML = `<section class="hc-facility-badges" aria-label="기관 돌봄 유형과 확인된 특성"><span class="hc-facility-badge hc-facility-badge-type" title="공단 공개 급여종류: ${escape(sourceType)}">${escape(label)}</span>${items.map(item => `<span class="hc-facility-badge hc-facility-badge-trait" title="${escape(traitTitle(item.label))}">${escape(item.label)}</span>`).join('')}</section>`;
     }
 
     async function mount({ host, row, type, sourceDate = '' }) {
