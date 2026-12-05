@@ -81,6 +81,18 @@
     font-weight: 700;
     line-height: 1.35;
 }
+/** SOFTM-POPUP-DOMAIN-SCORES START 날짜:20261206 : 영역별 평가를 짧은 막대와 우측 원점수로 표시 */
+#detailDecision .care-evaluation-domains { margin: 12px 0 0; padding: 12px 2px 0; border-top: 1px solid #e7e0d6; color: #292a27; }
+#detailDecision .care-evaluation-domains header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+#detailDecision .care-evaluation-domains header b { font-size: 13px; line-height: 1.4; }
+#detailDecision .care-evaluation-domains header span { color: #77736d; font-size: 11px; }
+#detailDecision .care-evaluation-domains > div { display: grid; gap: 7px; }
+#detailDecision .care-evaluation-domain-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 30px; align-items: center; gap: 7px; font-size: 12px; line-height: 1.25; }
+#detailDecision .care-evaluation-domain-row > span:first-child { white-space: nowrap; }
+#detailDecision .care-evaluation-domain-row > b { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+#detailDecision .care-evaluation-domain-track { display: block; height: 7px; overflow: hidden; border-radius: 999px; background: #ece7dd; }
+#detailDecision .care-evaluation-domain-track i { display: block; width: var(--care-evaluation-score); max-width: 100%; height: 100%; border-radius: inherit; background: #246e5b; }
+/** SOFTM-POPUP-DOMAIN-SCORES END */
 /** SOFTM-DETAIL-SPECIALTIES END */
 /** SOFTM-DETAIL-ESSENTIALS START 날짜:20261121 : 반복 상태 카드 대신 필요한 추가 정보와 접힌 상담 질문으로 본문 공간 확보 */
 #detailDecision .care-decision-review{margin:8px 0 12px;color:#203c35}
