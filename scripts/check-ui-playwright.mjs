@@ -27,7 +27,6 @@ const agreement={status:'accepted',version:'homecare-pilot-20261118-v1',confirma
 const institution={id:'manual:layout-institution',name:'화면 검증용 주간보호센터',status:'draft',contentRevision:1,profile:{displayName:'화면 검증용 주간보호센터',summary:'직접 등록한 운영 정보와 사진을 확인하는 검증용 자료입니다.',phone:'01000000000',email:'layout@example.invalid',website:'',address:'화면 검증용 주소 · 실제 기관 아님',operatingHours:{note:'평일 09:00–18:00'},transportation:'기관에 문의해 주세요.',capacity:30,availableSlots:2},programs:[{id:'p1',title:'인지 활동',schedule:'주 3회',description:'화면 검증용 프로그램',active:true}],photos:[{id:'photo-layout',altText:'화면 검증용 사진',caption:'검증용 이미지',isCover:true,published:true,previewPath:'/api/institutions/manual%3Alayout-institution/photos/photo-layout/content'}],pilotAgreement:agreement};
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=','base64');
 const cases=[
- {name:'signup-personal',url:'care-account.html?view=signup'},
  {name:'signup-institution',url:'care-account.html?view=signup&kind=institution'},
  {name:'login',url:'care-account.html'},
  {name:'password-recovery',url:'care-account.html?view=recover'},
@@ -99,7 +98,7 @@ let selected=cases.filter(c=>!process.env.AUDIT_FILTER||new RegExp(process.env.A
 const widths=(process.env.AUDIT_WIDTHS||'320,390,768,1024,1440').split(',').map(Number);
 const mime={'.html':'text/html;charset=utf-8','.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.gz':'application/gzip','.webmanifest':'application/manifest+json'};
 await mkdir(out,{recursive:true});
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH}:{})});
 const results=[];
 /** SOFTM-TYPE-GRID START 날짜:20261129 : 첫 화면과 지도·목록 버튼에서 같은 기관명·아이콘·링크의 2열 선택창을 검증 */
 async function verifyTypeGrid(page, selectedType) {
@@ -138,7 +137,7 @@ async function run(c,width){
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
    if(!c.user)return send(null,401);
    const inst=c.user.startsWith('institution');
-   if(u.pathname==='/api/auth/session')return send({user:{id:'layout-user',username:c.user==='social'?null:'layout_user',kind:inst?'institution':'personal',onboarding:['institution-pending','social'].includes(c.user)?'pending':'complete',name:'화면 검증용 회원',phone:'01000000000',province:'서울특별시',city:'마포구',notifications:true},csrf:'layout-only-not-a-token',isAdmin:c.user==='admin'});
+   if(u.pathname==='/api/auth/session')return send({user:{id:'layout-user',username:inst?'layout_user':null,kind:inst?'institution':'personal',onboarding:['institution-pending','social'].includes(c.user)?'pending':'complete',name:'화면 검증용 회원',phone:'01000000000',province:'서울특별시',city:'마포구',notifications:true},csrf:'layout-only-not-a-token',isAdmin:c.user==='admin'});
    if(u.pathname==='/api/me/care-recipient')return send({profile:c.recipient?{relationship:'parent',sex:'female',mobility:'unspecified',careNeeds:[],grade:'3',burden:'reduced60',authority:'subject-consent'}:null,revision:c.recipient?1:0,guardian:{userId:'layout-user',name:'화면 검증용 보호자',phone:'01000000000'}});
    if(u.pathname==='/api/me/workspace')return send({workspace:null,revision:0});
    if(u.pathname==='/api/registrations')return send(c.registration?[{...registration,status:c.registration}]:[]);
@@ -203,14 +202,19 @@ async function run(c,width){
    // SOFTM-TYPE-GRID END
   }
   /** SOFTM-FIRST-TYPE END */
-  if(c.name.startsWith('signup-')){
-   const initial=c.name==='signup-institution'?'institution':'personal';
-   assert.equal(await page.locator('[name=kind]:checked').inputValue(),initial);
-   await page.locator('label.hc-member-choice').filter({has:page.locator('[value=institution]')}).click();
-   assert.equal(await page.locator('[name=kind]:checked').inputValue(),'institution','기관회원 카드 클릭');
-   await page.locator('[name=kind][value=institution]').press('ArrowLeft');
-   assert.equal(await page.locator('[name=kind]:checked').inputValue(),'personal','키보드로 일반회원 선택');
-   await page.locator(`[name=kind][value=${initial}]`).check();
+  if(c.name==='signup-institution'){
+   assert.equal(await page.locator('input[name=kind][value=institution]').getAttribute('type'),'hidden','기관 가입 유형 고정');
+   assert.equal(await page.locator('input[name=kind][value=personal]').count(),0,'개인 아이디 가입 제거');
+   await page.getByRole('heading',{name:'기관·기업회원 가입'}).waitFor();
+  }
+  if(c.name==='login'){
+   assert.deepEqual(await page.locator('[data-social]').evaluateAll(nodes=>nodes.map(node=>node.dataset.social)),['google','kakao','naver'],'개인 SNS 로그인 우선 순서');
+   const institutionLogin=page.locator('.hc-institution-login');
+   assert.equal(await institutionLogin.getAttribute('open'),null,'기관 아이디 로그인 기본 접힘');
+   assert.equal(await institutionLogin.locator('input[name=username]').isVisible(),false,'기관 아이디 입력 기본 숨김');
+   await institutionLogin.locator('summary').click();
+   assert.equal(await institutionLogin.locator('input[name=username]').isVisible(),true,'기관 로그인 펼침');
+   assert.equal(await institutionLogin.locator('a[href*="view=signup"]').count(),1,'기관회원 가입 연결');
   }
   if(c.action==='map-detail-switch')result.markerDetail=await verifyMarkerDetail(page,{out,name:c.name,width}); // SOFTM-MARKER-DETAIL-SWITCH 날짜:20261121 : 별도 숨김 브라우저에서 즉시 교체와 지도 유지 검증
   if(c.action==='delete-dialog')await page.locator('[data-delete=account]').click();
