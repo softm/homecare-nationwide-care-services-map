@@ -90,20 +90,23 @@ test('전체 상세의 선택 기관은 같은 지역 기관과 함께 열리고
     const html=fs.readFileSync('index.html','utf8');
     const code=html.split('/** SOFTM-PHOTO-SELECT START')[1].split('*/')[1].split('/** SOFTM-PHOTO-SELECT END')[0];
     const fields={province:{value:''},city:{value:''},q:{value:''}}, rows=[{i:'1',n:'첫센터',p:'경기',c:'부천'},{i:'2',n:'선택센터',p:'경기',c:'부천'}];
-    let loaded=[],focused='',replaced='';
+    let loaded=[],focused='',replaced='',zoom=13;
     const params=new URLSearchParams('type=daycare&institution=2&p=경기&c=부천&browse=nearby');
-    const context=vm.createContext({params,DATA:rows,filtered:rows,$:id=>fields[id],updateCities(){},toast(){},beginCareQuery:()=>({current:()=>true}),clearTimeout(){},refreshTimer:null,skipIdleUntil:0,loadMarkers:async candidates=>{loaded=candidates;return{}},focusCenter:id=>{focused=id},showDataPreview(){},setStatus(){},Date,URL,location:{href:`https://example.test/index.html?${params}`},history:{state:null,replaceState(_state,_title,url){replaced=String(url)}}});
+    const map={getZoom:()=>zoom,setZoom:value=>{zoom=value}};
+    const context=vm.createContext({params,DATA:rows,filtered:rows,map,$:id=>fields[id],updateCities(){},toast(){},beginCareQuery:()=>({current:()=>true}),clearTimeout(){},refreshTimer:null,skipIdleUntil:0,loadMarkers:async candidates=>{loaded=candidates;return{}},focusCenter:id=>{focused=id},showDataPreview(){},setStatus(){},Date,URL,location:{href:`https://example.test/index.html?${params}`},history:{state:null,replaceState(_state,_title,url){replaced=String(url)}}});
     vm.runInContext(code,context);vm.runInContext('preparePhotoInstitution()',context);
     assert.equal(fields.q.value,'');assert.equal(fields.city.value,'부천');
     await vm.runInContext('openInitialPhotoInstitution()',context);
-    assert.deepEqual(loaded,rows);assert.equal(focused,'2');
+    assert.deepEqual(loaded,rows);assert.equal(focused,'2');assert.equal(zoom,16,'상세에서 이어진 지도는 점수 핀이 보이는 최소 배율이어야 한다');
     const after=new URL(replaced);assert.equal(after.searchParams.has('institution'),false);assert.equal(after.searchParams.has('browse'),false);assert.equal(after.searchParams.get('q'),null);
+    zoom=18;vm.runInContext("initialPhotoEntry=DATA[1];initialPhotoBrowse=true",context);await vm.runInContext('openInitialPhotoInstitution()',context);
+    assert.equal(zoom,18,'이미 점수가 보이는 더 큰 배율은 낮추지 않아야 한다');
 });
 test('지도 초기 선택은 사용자가 새 조회를 시작하면 늦은 응답으로 상세를 열지 않음', async () => {
     const html=fs.readFileSync('index.html','utf8');
     const code=html.split('/** SOFTM-PHOTO-SELECT START')[1].split('*/')[1].split('/** SOFTM-PHOTO-SELECT END')[0];
     let current=true, finish, focused=0;
-    const context=vm.createContext({beginCareQuery:()=>({current:()=>current}),clearTimeout(){},refreshTimer:null,skipIdleUntil:0,loadMarkers:()=>new Promise(resolve=>finish=resolve),focusCenter:()=>focused++,Date});
+    const context=vm.createContext({beginCareQuery:()=>({current:()=>current}),clearTimeout(){},refreshTimer:null,skipIdleUntil:0,map:{getZoom:()=>13,setZoom(){}},loadMarkers:()=>new Promise(resolve=>finish=resolve),focusCenter:()=>focused++,Date});
     vm.runInContext(code,context);vm.runInContext("initialPhotoEntry={i:'1'}",context);
     const task=vm.runInContext('openInitialPhotoInstitution()',context);current=false;finish({});await task;
     assert.equal(focused,0);
