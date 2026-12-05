@@ -39,6 +39,15 @@ test('담은 기관 표시·상세용 번호가 검색 체크와 무관하고 �
     assert.equal(h.mode.state().phase, 'success'); assert.equal(h.mode.state().result.origin.label, origin.label);
     h.mode.exit(); assert.equal(h.saved, h.original); assert.deepEqual(h.markers, ['search']); assert.deepEqual(h.saved.conditions, ['A', 'high']); assert.equal(h.route, null);
 });
+/** SOFTM-ROUTE-COLOCATED START 날짜:20261206 : 같은 건물의 복수 기관이 중복 경유지 오류 없이 한 번에 탐색되는지 검증 */
+test('같은 위치의 복수 기관은 한 이동 지점으로 요청하고 기관 방문 목록은 유지', async () => {
+    const h = harness(), sameBuilding = { lat: 37.468, lng: 126.816 }, list = [row('A', sameBuilding), row('B', sameBuilding)];
+    await h.mode.show(list, { route: true, origin, optimize: true });
+    assert.deepEqual(h.requests[0].body, { start: origin.point, goal: sameBuilding, waypoints: [], option: 'traoptimal' });
+    assert.deepEqual(h.mode.state().result.stops.map(item => item.id).sort(), ['A', 'B']);
+    assert.equal(h.mode.state().phase, 'success');
+});
+/** SOFTM-ROUTE-COLOCATED END */
 /** SOFTM-ROUTE-OPTIMIZE START 날짜:20260911 : 체크한 경우만 방문 배열을 최적화하고 변경 전후를 화면에 전달하는지 검증 */
 test('최적경로 선택 시 출발지 좌표거리 기준으로 요청·마커·알림 배열을 함께 변경', async () => {
     const h = harness(), list = [row('3'), row('1'), row('2')];
