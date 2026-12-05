@@ -150,8 +150,10 @@ export async function verifyDetailSpecialties(page, { expected, out, name, width
  await section.waitFor({state:'visible'});
  const badges = section.locator('.care-feature-badge');
  assert.equal(await badges.count(), expected.length, '확인된 서비스 수만큼 배지 표시');
- const titles = await badges.evaluateAll(nodes => nodes.map(node => node.getAttribute('title') || ''));
- expected.forEach(label => assert.ok(titles.some(title => title.includes(label)), `${label} 공식 명칭 유지`));
+ const labels = await badges.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label') || ''));
+ const titles = await badges.evaluateAll(nodes => nodes.map(node => node.getAttribute('title')));
+ expected.forEach(label => assert.ok(labels.some(value => value.includes(label)), `${label} 공식 명칭 유지`));
+ assert.ok(titles.every(value => value===null), '콘텐츠를 가리는 브라우저 기본 툴팁 제거');
  if (expected.includes('인지활동형 프로그램 제공기관')) assert.ok((await badges.allTextContents()).includes('인지활동형 프로그램 제공'));
  const metrics = await section.evaluate(element => {
   const badgeHeights = [...element.querySelectorAll('.care-feature-badge')].map(badge => badge.getBoundingClientRect().height);
@@ -165,6 +167,6 @@ export async function verifyDetailSpecialties(page, { expected, out, name, width
  assert.ok(metrics.maxBadgeHeight <= 36, '배지는 본문을 밀어내지 않는 압축 높이 유지');
  assert.equal(metrics.hasDetails, false, '넓은 펼침 영역 제거');
  await section.screenshot({ path: `${out}/${name}-${width}-features.png`, animations: 'disabled' });
- return { labels: titles, section: true, metrics };
+ return { labels, section: true, metrics };
 }
 /** SOFTM-DETAIL-SPECIALTIES END */

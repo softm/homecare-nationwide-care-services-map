@@ -146,6 +146,8 @@ const featuresHtml = renderReview(base, 'daycare', { features: featureReport, so
 assert.match(featuresHtml, /care-decision-grid.*care-detail-features.*care-decision-review/s, '핵심 수치 바로 뒤에 제공 서비스 배치');
 const multiple = featureBadges(featuresHtml);
 assert.equal((multiple.match(/class="care-feature-badge"/g)||[]).length,3);
+assert.doesNotMatch(multiple,/\stitle=/);
+assert.match(multiple,/aria-label="인지활동형 프로그램 제공기관/);
 assert.doesNotMatch(multiple, /외 2개|제공 서비스/);
 for (const item of featureReport.items) {
  assert.ok(multiple.includes(item.label), item.label);

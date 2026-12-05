@@ -31,9 +31,22 @@ try{
  await page.locator('#hannunStartup').waitFor({state:'detached',timeout:10000});
  await page.evaluate(value=>openDetail(DATA.find(row=>String(row.i)===value)),id);
  const sheet=page.locator('#detailSheet');await sheet.waitFor();
- assert.equal((await page.locator('#detailFullPage').textContent())?.trim(),'전체 상세 보기');
+ assert.equal((await page.locator('#detailFullPage').textContent())?.trim(),'전체 상세');
  const compact=await sheet.boundingBox();assert.ok(compact.height>450&&compact.height<590,`요약 높이 ${compact.height}`);
  assert.equal(await page.locator('#detailActionDock :is(a,button)').count(),3);
+ assert.equal(await page.locator('#detailBasketAction').isVisible(),false,'상단 중복 비교 행동 숨김');
+ assert.equal(await page.getByRole('button',{name:/비교에 담기|비교에서 빼기/}).count(),1,'비교 행동은 하단에 한 번만 표시');
+ assert.equal(await page.locator('.care-detail-evidence h3').count(),0,'평가·기관현황 중복 제목 제거');
+ assert.ok(await page.locator('.care-detail-fact-strip .metric').count()>=2,'보조 현황은 압축 카드로 표시');
+ const featureBadge=page.locator('#detailDecision .care-feature-badge').first();
+ if(await featureBadge.count())assert.equal(await featureBadge.getAttribute('title'),null,'배지 기본 툴팁 제거');
+ const compactGeometry=await page.evaluate(()=>{
+  const box=selector=>{const rect=document.querySelector(selector)?.getBoundingClientRect();return rect&&{top:rect.top,right:rect.right,bottom:rect.bottom,left:rect.left,width:rect.width,height:rect.height};};
+  return{viewport:innerWidth,toolbar:box('#detailSheet .care-detail-toolbar'),context:box('#detailSheet .care-detail-context'),name:box('#detailSheet .care-detail-name-bar'),summary:box('#detailSheet .care-detail-top-summary'),facts:box('#detailSheet .care-detail-fact-strip')};
+ });
+ assert.ok(compactGeometry.toolbar.right<=compactGeometry.viewport&&compactGeometry.context.right<compactGeometry.toolbar.right&&compactGeometry.toolbar.bottom<=compactGeometry.name.top+1,`상단 조작과 제목 겹침 ${JSON.stringify(compactGeometry)}`);
+ assert.ok(compactGeometry.name.bottom<=compactGeometry.summary.top+1,`기관명과 평가 카드 겹침 ${JSON.stringify(compactGeometry)}`);
+ assert.ok(compactGeometry.summary.bottom<=compactGeometry.facts.top+1,`평가 카드와 보조현황 겹침 ${JSON.stringify(compactGeometry)}`);
  assert.equal(await page.locator('.care-popup-family-tabs [data-popup-family-tab]').count(),7);
  assert.equal(await page.locator('.care-popup-family-tabs').evaluate(node=>getComputedStyle(node).display),'none');
  const resizeButton=page.getByRole('button',{name:'상세 크게'});const resizeBox=await resizeButton.boundingBox();
