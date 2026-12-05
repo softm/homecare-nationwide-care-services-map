@@ -148,7 +148,7 @@
         return Number.isFinite(c.es) && c.es >= 0 && c.es <= 100 ? c.es.toFixed(2) + '점' : null;
     }
     /** SOFTM-LIST-SCORE END */
-    /** SOFTM-DETAIL-EVALUATION START 날짜:20261129 : 상세에서는 공단 등급과 실제 평가총점을 먼저 읽고 정원·인력을 이어서 확인 */
+    /** SOFTM-DETAIL-EVALUATION START 날짜:20261205 : 좁은 팝업에서는 공단 등급과 총점을 한 평가 항목으로 합쳐 사진·정원 정보를 더 빠르게 확인 */
     function render(c, type, { showNote = true, showEvaluation = false, showListScore = false, vacancy = null } = {}) {
         const { cells, note } = summary(c, type);
         let evaluation = '';
@@ -156,9 +156,9 @@
             const grade = cells.shift();
             const score = evaluationScore(c); // SOFTM-LIST-SCORE 날짜:20261129 : 상세와 목록이 같은 총점 판정을 사용
             evaluation = `<dl class="care-decision-grid care-decision-evaluation">
-                <div><dt>공단 평가등급</dt><dd>${escape(grade.value)}</dd><span>${escape(grade.detail)}</span></div>
-                <div class="care-decision-score"><dt>평가총점 <small>(100점 만점)</small></dt>
-                    <dd>${score ?? '미공개'}</dd>
+                <div class="care-decision-evaluation-main"><dt>공단 평가</dt>
+                    <dd><b class="care-decision-grade">${escape(grade.value)}</b><span class="care-decision-evaluation-divider" aria-hidden="true">·</span><b class="care-decision-score-value">${score ?? '총점 미공개'}</b></dd>
+                    <span class="care-decision-evaluation-meta">${escape(grade.detail)}${score !== null ? ' · 100점 만점' : ''}</span>
                     ${score !== null ? `<meter min="0" max="100" value="${c.es}" aria-hidden="true"></meter>` : ''}
                 </div>
             </dl>`;
