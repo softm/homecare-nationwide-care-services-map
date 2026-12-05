@@ -40,7 +40,7 @@
 | 기관 이용 현황 | 브라우저→Worker→D1 | `POST /api/public/events`, `GET /api/institutions/:id/stats` | 세션 난수를 날짜·기관·행동별 HMAC으로 변환해 중복 제거 후 합계 제공 | IP·User-Agent·bearer·난수 원문을 D1에 저장하지 않음 |
 | 수집 현황 | 브라우저 | `data/nhis/manifest.json`, `changes.json`, `checkpoints/*.json`, `data/care/manifest.json` | 공개된 수집률·최근 변경·유형별 기준일·샤드 완료 경과 표시 | 원본 수집 파일이나 비밀키는 읽지 않음 | <!-- SOFTM-DATA-STATUS 날짜:20260910 : 화면에 공개할 운영 지표와 비공개 수집 자격정보의 경계를 고정 -->
 | 최근 Actions 실행 | 브라우저→GitHub 공개 API | `api.github.com/repos/softm/homecare-nationwide-care-services-map/actions/workflows/refresh-nhis-static.yml/runs` | 최근 8회와 진행 중 상태 표시, 실행 중일 때만 90초 후 재확인 | 인증 없이 공개 저장소의 실행 메타정보만 조회 | <!-- SOFTM-DATA-STATUS 날짜:20260910 : 정적 매니페스트 반영 전에도 현재 실행 여부를 확인 -->
-| 자동차 길찾기 | 브라우저→Firebase | `https://asia-northeast3-softm-hannun-api.cloudfunctions.net/directions` | 서울 리전 함수가 Secret을 붙여 네이버 Directions 15 호출 | 돌봄한눈·주유한눈 공용 런타임 API |
+| 자동차 길찾기 | 브라우저→Cloudflare Worker | `https://juyuhannun-directions.softm.workers.dev/directions` | Worker Secret을 붙여 경유지 0~5곳은 네이버 Directions 5, 6~15곳은 Directions 15 호출 | 돌봄한눈·주유한눈 공용 런타임 API, Firebase 결제 상태와 독립 |
 | 공단 원천 수집 | GitHub Actions→공공데이터 | 기관검색·시설상세 API, 시설현황·평가 파일 | Python 수집기가 재시도·호출 예산·샤드 체크포인트를 적용 | 키를 HTML·JSON·로그에 기록하지 않음 |
 | 공단 화면 보완 수집 | GitHub Actions→공단 공개 상세 페이지 | 기본정보(11)·인력/근속(14)·CCTV(19) 탭 | 공개 표의 항목·셀 구조를 상세 JSON에 병합 | 브라우저 실시간 호출 금지 |
 | 공단 사진 수집 | GitHub Actions→공단 공개 페이지 | `longtermcare.or.kr` 상세·썸네일 | 공개 페이지에서 사진 키와 메타데이터만 정규화 | 페이지 구조 변경 시 파서와 화면을 함께 검사 |
