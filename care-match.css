@@ -70,7 +70,7 @@
 .care-match-reasons { border-top:1px solid #e4ebf4; margin-top:8px; padding-top:8px; cursor:default; }
 .care-match-list-highlights { display:flex; align-items:center; flex-wrap:wrap; gap:5px; font-size:11px; line-height:1.35; }
 .care-match-list-highlights strong { color:#315d87; font-size:11px; }
-.care-match-list-highlights span { padding:3px 7px; border-radius:999px; background:#dcefe5; color:#185e40; font-weight:700; }
+.care-match-list-highlights span { display:inline-flex; align-items:center; min-height:26px; padding:4px 9px; border:1px solid #b9ddcf; border-radius:999px; background:#dcefe5; color:#185e40; font-size:12px; line-height:1.35; font-weight:750; }
 .care-match-list-highlights small { color:#5d7186; font-size:11px; }
 /** SOFTM-MATCH-LIST-COMPACT END */
 .care-match-conditions { padding:0; margin:8px 0; list-style:none; font-size:13px; line-height:1.6; overflow-wrap:anywhere; }

@@ -9,7 +9,7 @@ export function loadFacts(id){if(!/^\d{11}$/.test(String(id)))return Promise.res
 export function itemHTML(key,fact){const state=knownFact(key,fact)?factState(fact):'unknown';return `<span class="sf-tag" data-state="${state}">${state==='fresh'?'7일 이내 확인':state==='stale'?'재확인 필요':'미확인'}</span><p>${esc(factText(key,fact))}</p>${fact?`<small>${esc(SOURCE_LABELS[fact.source]||'출처 미확인')} · 확인 ${dateFact(fact.confirmedAt)}<br>다음 확인 ${dateFact(fact.expiresAt)}</small>${fact.conditions?`<details><summary>적용 조건</summary><p>${esc(fact.conditions)}</p></details>`:''}`:''}`;}
 export function factsHTML(data,{compact=false,actions=false}={}){
  if(!data)return '<p class="sf-empty">운영정보를 불러오지 못했습니다. 기존 공개자료를 확인하거나 기관에 전화해 주세요.</p>';
- if(!data.pilot)return '<p class="sf-empty">현재 이용 가능 여부·송영·비용은 기관에 확인해 주세요.</p>';
+ if(!data.pilot)return ''; // SOFTM-EMPTY-FACTS-REMOVE 날짜:20261206 : 공개 운영정보가 없는 카드의 반복 안내 문장을 표시하지 않음
  const count=FACT_KEYS.filter(k=>knownFact(k,data.facts[k])&&factState(data.facts[k])==='fresh').length;
  const items=keys=>keys.map(k=>`<article class="sf-item"><strong>${FACT_LABELS[k]}</strong>${itemHTML(k,data.facts[k])}</article>`).join('');
  return `<section class="sf-panel ${compact?'sf-compact':''}"><div class="sf-heading"><h3>최근 확인한 이용정보</h3><span class="sf-tag">${count} / 5항목 최근 확인</span></div><div class="sf-items">${items(compact?FACT_KEYS.slice(0,2):FACT_KEYS)}</div>${compact?`<details><summary>송영·비용·돌봄 조건 더 보기</summary><div class="sf-items">${items(FACT_KEYS.slice(2))}</div></details>`:''}<p class="sf-source">확인 시점의 정보입니다. 최종 이용 여부는 원하는 요일·시간·돌봄 조건으로 상담해 주세요. 송영 지역에 포함되어도 자택 픽업은 별도 확인이 필요합니다.</p>${actions?`<a class="sf-action" href="care-record.html?type=daycare&id=${esc(data.institutionId)}">전화 전 질문·확인 결과 기록 →</a>`:''}</section>`;

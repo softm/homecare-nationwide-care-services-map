@@ -891,8 +891,8 @@ dialog.care-location-notice .care-location-actions button { width:100%; }
 .care-map-page .care-mobile-active-marker .marker-name { border-color:#175cb5; color:#175cb5; }
 /** SOFTM-MARKER-NAME END */
 
-/** SOFTM-ROW-GROUP START 날짜:20261118 : 담기는 좁히고 담은 기관 보기 문구에는 남은 폭을 배정해 동작을 명확히 표시 */
-body.stitch-desktop.care-map-page .row .care-row-actions > .care-row-save-group { grid-column:1; grid-row:1; display:grid; grid-template-columns:minmax(0,1fr) 70px; min-width:0; border-radius:8px; background:#e6eeff; }
+/** SOFTM-ROW-GROUP START 날짜:20261206 : 카드 행동은 담기·빼기 하나만 같은 폭으로 표시 */
+body.stitch-desktop.care-map-page .row .care-row-actions > .care-row-save-group { grid-column:1; grid-row:1; display:grid; grid-template-columns:minmax(0,1fr); min-width:0; border-radius:8px; background:#e6eeff; }
 body.stitch-desktop.care-map-page .row .care-row-save-group > button { width:100%; min-width:0; min-height:44px; margin:0; padding:8px 3px; border:0; border-radius:0; background:#e6eeff; color:#004541; font-size:13px; font-weight:700; cursor:pointer; }
 body.stitch-desktop.care-map-page .row .care-row-save-group > button:first-child { border-radius:8px 0 0 8px; }
 body.stitch-desktop.care-map-page .row .care-row-save-group > button:last-child { border-left:1px solid #b8cfcf; border-radius:0 8px 8px 0; }
@@ -905,7 +905,4 @@ body.stitch-desktop.care-map-page .row .care-row-save-group > button { display:f
 body.stitch-desktop.care-map-page .row .care-row-save-group > button::before { content:""; width:15px; height:15px; flex:0 0 15px; background:currentColor; mask:center / contain no-repeat var(--care-row-icon); }
 body.stitch-desktop.care-map-page .row .care-row-save-group > .care-basket-button { --care-row-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14M12 5v14' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
 body.stitch-desktop.care-map-page .row .care-row-save-group > button[aria-pressed="true"] { --care-row-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 12 4 4L19 6' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-body.stitch-desktop.care-map-page .row .care-row-save-group > [data-popup-saved] { --care-row-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"); }
-/** SOFTM-ROW-SAVED-LABEL 날짜:20261127 : 담은기관 보기 문구를 두 줄로 고정해 좁은 행동 영역의 잘림 방지 */
-body.stitch-desktop.care-map-page .row .care-row-save-group > [data-popup-saved] > span { line-height:1.15; text-align:center; white-space:nowrap; }
 /** SOFTM-ROW-ICONS END */
