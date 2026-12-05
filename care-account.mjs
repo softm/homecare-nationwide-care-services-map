@@ -1,6 +1,6 @@
 // SOFTM-PERSONAL-COST 날짜:20261121 : SNS 일반회원 가입 뒤 선택 가능한 대상자 비용 정보 입력 제공
 /** SOFTM-ACCOUNT-SPLIT START 날짜:20261205 : 개인회원은 한눈형 SNS 로그인을 기본으로 하고 기관·기업회원만 아이디 인증 사용 */
-import { api, refreshSession, currentSession, acceptSession, login, signup, logout, startSocial, finishSocial, safeReturn } from './care-member-api.mjs';
+import { api, refreshSession, currentSession, acceptSession, login, signup, logout, startSocial, safeReturn } from './care-member-api.mjs';
 import { notice, task, finishLoading } from './care-shell.mjs';
 import { clearWorkspace } from './care-workspace.mjs';
 import {mountRecipientEditor} from './care-recipient.mjs'; // SOFTM-GUARDIAN 날짜:20261120 : 간편가입은 유지하고 대상자 정보는 별도 동의로 등록
@@ -40,7 +40,6 @@ function careSetupView(data){
 }
 /** SOFTM-PERSONAL-COST END */
 try {
- if(document.body.dataset.page==='auth-callback'){title('로그인을 연결하고 있습니다');location.replace(await finishSocial());}
- else {let data;try{data=await refreshSession();}catch(e){notice(e.message,true);}const view=params.get('view');if(view==='signup')signupView();else if(view==='recover')recoverView();else if(data?.user.onboarding==='pending'&&data.user.kind==='personal')completeView(data.user);else if(data?.user.kind==='institution'&&data.user.onboarding==='pending')location.replace('institution-signup.html');else if(data?.user.kind==='personal'&&view==='care-setup')careSetupView(data);else if(data?.user)accountView(data);else loginView();}
+ let data;try{data=await refreshSession();}catch(e){notice(e.message,true);}const view=params.get('view');if(view==='signup')signupView();else if(view==='recover')recoverView();else if(data?.user.onboarding==='pending'&&data.user.kind==='personal')completeView(data.user);else if(data?.user.kind==='institution'&&data.user.onboarding==='pending')location.replace('institution-signup.html');else if(data?.user.kind==='personal'&&view==='care-setup')careSetupView(data);else if(data?.user)accountView(data);else loginView();
 }catch(e){notice(e.message,true);content.innerHTML='<a class="hc-action" href="care-account.html">로그인으로 돌아가기</a>';}finally{finishLoading();}
 /** SOFTM-MEMBERS END */

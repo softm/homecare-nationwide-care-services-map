@@ -1,5 +1,6 @@
 /** SOFTM-MEMBERS START 날짜:20261120 : 브라우저에는 인증 토큰을 저장하지 않고 전용 계정 쿠키와 CSRF로 통신 */
 export const API_BASE=typeof location!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)?`${location.protocol}//${location.hostname}:8788`:'https://api.dolbomhannun.kr'; // SOFTM-DOMAIN-MIGRATION 날짜:20261124 : 새 공식 도메인에서 SameSite 회원 쿠키를 유지하도록 API도 같은 사이트로 이전
+export const ACCOUNT_BASE='https://softm-hannun-account.softm.workers.dev';
 let auth=null,sessionRevision=0,pendingSession=null;
 export const currentSession=()=>auth;
 export async function api(path,{method='GET',body,headers={},blob=false}={}) {
@@ -22,20 +23,20 @@ export async function login(body){return acceptSession(await api('/api/auth/logi
 export async function signup(body){const value=await api('/api/auth/signup',{method:'POST',body});acceptSession(value);return value;}
 export async function logout(){await api('/api/auth/logout',{method:'POST',body:{}});acceptSession(null);}
 export async function startSocial(provider,returnTo='care-account.html') {
- const bytes=crypto.getRandomValues(new Uint8Array(32));const encode=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
- const verifier=encode(bytes),challenge=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
- sessionStorage.setItem('careOAuthProof',JSON.stringify({verifier,returnTo,time:Date.now()}));
- const result=await api('/api/auth/oauth/start',{method:'POST',body:{provider,kind:'personal',challenge}});
- location.assign(result.url);
-}
-export async function finishSocial(){
- const params=new URLSearchParams(location.hash.slice(1)),proof=JSON.parse(sessionStorage.getItem('careOAuthProof')||'null');
- history.replaceState(null,'',location.pathname);
- if(params.has('error'))throw new Error('SNS 로그인을 완료하지 못했습니다. 로그인 화면에서 다시 시작해 주세요.');
- if(!proof||Date.now()-proof.time>12*60*1000)throw new Error('로그인을 시작한 기기와 화면에서 다시 시도해 주세요.');
- const result=await api('/api/auth/oauth/exchange',{method:'POST',body:{code:params.get('code'),verifier:proof.verifier}});
- sessionStorage.removeItem('careOAuthProof');acceptSession(result);
- return result.user.onboarding==='complete'?safeReturn(proof.returnTo):`care-account.html?view=complete&return=${encodeURIComponent(safeReturn(proof.returnTo))}`; // SOFTM-RECIPIENT-RETURN 날짜:20261121 : SNS 추가 정보 완료 후에도 사용자가 시작한 대상자 입력으로 복귀
+ if(!['google','kakao','naver'].includes(provider))throw new Error('지원하지 않는 SNS 로그인입니다.');
+ const popup=window.open('about:blank','_blank','popup,width=480,height=780');if(!popup)throw new Error('로그인 팝업을 허용해 주세요.');
+ const encode=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ try {
+  const verifier=encode(crypto.getRandomValues(new Uint8Array(32))),challenge=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))),requestId=encode(crypto.getRandomValues(new Uint8Array(32)));
+  const connect=new URL('/connect',ACCOUNT_BASE);connect.search=new URLSearchParams({site:'homecare',origin:location.origin,challenge,request:requestId,provider});
+  const code=await new Promise((resolve,reject)=>{let settled=false,timer,watch;const cleanup=()=>{removeEventListener('message',receive);clearTimeout(timer);clearInterval(watch);};const stop=error=>{if(settled)return;settled=true;cleanup();try{popup.close();}catch{}reject(error);};const receive=event=>{if(event.source!==popup||event.origin!==new URL(ACCOUNT_BASE).origin||event.data?.type!=='softm:authorization'||event.data?.requestId!==requestId)return;settled=true;cleanup();resolve(event.data.code);};addEventListener('message',receive);timer=setTimeout(()=>stop(new Error('로그인 시간이 만료됐습니다.')),300000);watch=setInterval(()=>{if(popup.closed)stop(new Error('로그인 창이 닫혔습니다.'));},700);popup.location.assign(connect.href);});
+  if(!/^[\w-]{43}$/.test(code))throw new Error('잘못된 인증 응답입니다.');
+  const exchanged=await fetch(`${ACCOUNT_BASE}/api/connect/exchange`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({site:'homecare',origin:location.origin,code,verifier}),cache:'no-store'}),value=await exchanged.json().catch(()=>({}));
+  if(!exchanged.ok||!/^[\w-]{43}$/.test(value.accessToken||''))throw new Error(value.message||'한눈 계정 로그인을 완료하지 못했습니다.');
+  const result=await api('/api/auth/common',{method:'POST',body:{accessToken:value.accessToken}});acceptSession(result);try{popup.close();}catch{}
+  location.href=result.user.onboarding==='complete'?safeReturn(returnTo):`care-account.html?view=complete&return=${encodeURIComponent(safeReturn(returnTo))}`;
+  return result;
+ } catch(error) {try{popup.close();}catch{}throw error;}
 }
 export function safeReturn(value){try{const url=new URL(value||'care-account.html',location.href);return url.origin===location.origin&&/\/(?:index|care-[\w-]+|institution-[\w-]+)\.html$/.test(url.pathname)?url.pathname+url.search+(url.pathname.endsWith('/care-account.html')&&url.hash==='#careRecipient'?'#careRecipient':''):'care-account.html';}catch{return 'care-account.html';}} // SOFTM-RECIPIENT-RETURN 날짜:20261121 : 로그인 뒤 명시적인 대상자 입력 위치만 보존하며 외부 주소와 기타 해시는 계속 차단
 export async function saveBlob(blob,name){
