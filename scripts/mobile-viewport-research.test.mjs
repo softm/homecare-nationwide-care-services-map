@@ -31,6 +31,14 @@ test('이 지역 재검색은 사용자 줌 없이 즉시 실행하고 예약된
     s.controller.gesture(); s.controller.zoom(); s.controller.research(); s.flush(); assert.equal(s.counts().searches, 2);
 });
 test('자동 확대 조회와 명시적인 이 지역 재검색 사유를 구분한다',()=>{const s=setup();s.controller.gesture();s.controller.zoom();s.flush();assert.deepEqual(s.counts().reasons,['prepare:zoom','prepare:zoom','search:zoom']);}); // SOFTM-REGION-SCOPE 날짜:20261128 : 지역 조건을 해제할 수 있는 명시 재검색을 자동 확대와 구분
+test('검색어를 비운 명시 조회는 지도 이동 대기를 해제하고 같은 요청으로 목록까지 갱신한다',()=>{
+    const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+    assert.match(html,/if\(explicit&&empty&&mapReady\)\{[\s\S]*?clearTimeout\(refreshTimer\);skipIdleUntil=0;[\s\S]*?const query=beginCareQuery\(\);outcome=await refreshFromMap\(query,\{force:true\}\)/);
+    assert.match(html,/async function refreshFromMap\(query,\{force=false\}=\{\}\)/);
+    assert.match(html,/\(!force&&Date\.now\(\)<skipIdleUntil\)/);
+    assert.match(html,/areaRows=rankedCandidates\.slice\(\);careMatchRows=areaRows\.slice\(\);resultCount=areaRows\.length;selected=new Set\(areaRows\.map\(c=>c\.i\)\);\s*await renderList\(query\)/);
+    assert.match(html,/await renderList\(query\);if\(!query\.current\(\)\)return \{cancelled:true\}/);
+}); // SOFTM-SEARCH-CLEAR-LIST 날짜:20261205 : 검색어 초기화 뒤 마커만 바뀌고 목록이 남는 회귀를 차단
 test('행정구역 조회는 자동 화면 조회를 막고 명시 재검색에서만 외곽선과 범위 잠금을 해제한다',()=>{
     const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
     assert.match(html,/careRegionSearchScope\)\{hideLoading\(\);setStatus/);
