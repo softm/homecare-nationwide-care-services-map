@@ -1,28 +1,25 @@
 /** SOFTM-LIST-COST START 날짜:20261206 : 지도·목록 카드에서는 예상 금액만 간결하게 비교 */
 .care-list-cost {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin: 4px 0;
-  padding: 7px 10px;
-  border: 1px solid #cfe2dc;
-  border-radius: 10px;
   background: #f1f8f6;
-  color: #234b43;
-  line-height: 1.35;
+  border-color: #cfe2dc;
 }
-.care-list-cost > strong {
+.care-list-cost > dt {
+  color: #52665c;
+}
+.care-list-cost > dd {
   color: #004541;
-  font-size: 13px;
-  font-weight: 800;
   white-space: nowrap;
 }
-.care-list-cost > strong b {
-  font-size: 18px;
+.care-list-cost > dd span {
+  font-size: 12px;
+  font-weight: 650;
+}
+.care-list-cost > dd b {
+  font-size: 17px;
+  font-weight: 850;
   letter-spacing: -.035em;
 }
 @media (max-width: 640px) {
-  .care-list-cost { padding: 7px 9px; }
-  .care-list-cost > strong b { font-size: 16px; }
+  .care-list-cost > dd b { font-size: 16px; }
 }
 /** SOFTM-LIST-COST END */

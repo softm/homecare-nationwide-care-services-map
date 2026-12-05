@@ -68,19 +68,6 @@
     gap: 6px;
     margin: 6px 0 10px;
 }
-#detailDecision .care-feature-badge {
-    display: inline-flex;
-    align-items: center;
-    min-height: 28px;
-    padding: 4px 9px;
-    border: 1px solid #9dcfc0;
-    border-radius: 999px;
-    background: #e9f8f2;
-    color: #155c4a;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.35;
-}
 /** SOFTM-POPUP-DOMAIN-SCORES START 날짜:20261206 : 영역별 평가를 짧은 막대와 우측 원점수로 표시 */
 #detailDecision .care-evaluation-domains { margin: 12px 0 0; padding: 12px 2px 0; border-top: 1px solid #e7e0d6; color: #292a27; }
 #detailDecision .care-evaluation-domains header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }

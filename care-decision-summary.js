@@ -99,13 +99,8 @@
     }
     /** SOFTM-DETAIL-SPECIALTIES START 날짜:20261204 : 공단 등록 여부만 의미하는 서비스를 실제 운영 상세처럼 넓게 펼치지 않고 확인된 항목만 배지로 표시 */
     function featureBadgeLabel(item) {
-        const labels = {
-            cognitive: '인지활동형 프로그램 제공',
-            dementia: '치매전담형',
-            respite: '가족휴가제 제공',
-            integrated: '통합재가서비스 제공'
-        };
-        return labels[item.id] || String(item.label || '').replace(/\s*제공기관$/, ' 제공').replace(/\s*장기요양기관$/, '');
+        return globalThis.CareFacilityBadges?.featureLabel(item)
+            || String(item.label || '').replace(/\s*제공기관$/, ' 제공').replace(/\s*장기요양기관$/, '');
     }
     function renderFeatures(report) {
         if (!report?.items?.length) return '';
@@ -113,7 +108,7 @@
         const badges = report.items.map(item => {
             const types = item.services.map(service => service.label).join(' · ');
             const guide = `${item.label}${types && types !== item.label ? ` · ${types}` : ''} · 공단 특화자료 기준 ${sourceDate || '미확인'} · 현재 운영은 기관 확인`;
-            return `<span class="care-feature-badge" data-feature-id="${escape(item.id || '')}" aria-label="${escape(guide)}">${escape(featureBadgeLabel(item))}</span>`;
+            return `<span class="hc-facility-badge hc-facility-badge-trait care-feature-badge" data-feature-id="${escape(item.id || '')}" aria-label="${escape(guide)}">${escape(featureBadgeLabel(item))}</span>`;
         }).join('');
         return `<div class="care-detail-features" aria-label="공단 등록 제공 서비스">${badges}</div>`;
     }
@@ -166,7 +161,7 @@
     }
     /** SOFTM-LIST-SCORE END */
     /** SOFTM-DETAIL-EVALUATION START 날짜:20261205 : 좁은 팝업에서는 공단 등급과 총점을 한 평가 항목으로 합쳐 사진·정원 정보를 더 빠르게 확인 */
-    function render(c, type, { showNote = true, showEvaluation = false, showListScore = false, vacancy = null } = {}) {
+    function render(c, type, { showNote = true, showEvaluation = false, showListScore = false, vacancy = null, cost = null } = {}) {
         const { cells, note } = summary(c, type);
         let evaluation = '';
         if (showEvaluation && type !== 'nursing-hospital') {
@@ -189,7 +184,8 @@
             return `<div class="care-decision-cell"><dt>${escape(label)}</dt><dd${vacancyHtml?' class="care-decision-capacity"':''}>${escape(value)}${score}${vacancyHtml}</dd>${detail ? `<span class="care-decision-context">${escape(detail)}</span>` : ''}</div>`;
         }).join('');
         /** SOFTM-LIST-SCORE END */
-        const facts = cells.length ? `<dl class="care-decision-grid" style="--care-decision-columns:${cells.length}">${html}</dl>` : '';
+        const costHtml = cost?.amount ? `<div class="care-decision-cell care-list-cost" aria-label="월 예상 본인부담금 약 ${escape(cost.amount)}"><dt>월 예상금액</dt><dd><span>약</span> <b>${escape(cost.amount)}</b></dd></div>` : '';
+        const facts = cells.length || costHtml ? `<dl class="care-decision-grid" style="--care-decision-columns:${cells.length + (costHtml ? 1 : 0)}">${html}${costHtml}</dl>` : '';
         return `<section class="care-decision-summary" aria-label="기관 판단 요약">${evaluation}${facts}${showNote && note ? `<p class="care-decision-note">${escape(note)}</p>` : ''}</section>`;
     }
     /** SOFTM-DETAIL-EVALUATION END */

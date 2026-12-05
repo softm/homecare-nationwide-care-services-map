@@ -8,9 +8,9 @@
         'welfare-equipment': '복지용구', dementia: '치매전담형', 'nursing-hospital': '요양병원'
     });
     const FEATURE_LABELS = Object.freeze({
-        dementia: '치매전담형', cognitive: '인지활동형 프로그램',
+        dementia: '치매전담형', cognitive: '인지활동형 프로그램 제공',
         first: '최초 치매수급자 방문간호', respite: '가족휴가제 급여 제공',
-        integrated: '통합재가서비스', pilot: '단기보호 시범사업'
+        integrated: '통합재가서비스 제공', pilot: '단기보호 시범사업'
     });
     const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
     const normalizedName = row => String(row?.tn || '').replace(/[\s·ㆍ]/g, '');
@@ -29,8 +29,12 @@
         return TYPE_FALLBACKS[type] || '돌봄기관';
     }
 
+    function featureLabel(item = {}) {
+        return FEATURE_LABELS[item.id] || String(item.label || '').replace(/\s*제공기관$/, ' 제공').replace(/\s*장기요양기관$/, '');
+    }
+
     function characteristics(row, type, confirmedItems = []) {
-        const items = confirmedItems.map(item => ({ key: `service-${item.id}`, label: FEATURE_LABELS[item.id] || item.label }));
+        const items = confirmedItems.map(item => ({ key: `service-${item.id}`, label: featureLabel(item) }));
         const name = normalizedName(row);
         if (/치매전담/.test(name)) items.unshift({ key: 'service-dementia', label: '치매전담형' });
         const residential = type === 'facility' || type === 'dementia' && !/주.?야간보호/.test(name);
@@ -67,6 +71,6 @@
         }
     }
 
-    root.CareFacilityBadges = Object.freeze({ typeLabel, characteristics, mount });
+    root.CareFacilityBadges = Object.freeze({ typeLabel, featureLabel, characteristics, mount });
 })(globalThis);
 /** SOFTM-FACILITY-BADGES END */
