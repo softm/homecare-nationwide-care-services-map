@@ -243,6 +243,17 @@
         beginInstitution(sheet);
         sheets.get(sheet)?.setExpanded(false);
     }
+    function isExpanded(sheet) { return sheet?.dataset.detailExpanded === 'true'; }
+    function setExpanded(sheet, expanded, {notify=false,source='program'}={}) {
+        const state = sheets.get(sheet);
+        if (!state || isExpanded(sheet) === Boolean(expanded)) return;
+        const scroll = scroller(sheet), before = scroll?.scrollTop || 0;
+        if (expanded) state.savedScroll = before;
+        state.setExpanded(Boolean(expanded));
+        if (scroll) scroll.scrollTop = expanded ? before : state.savedScroll ?? before;
+        if (!expanded) state.savedScroll = null;
+        if (notify) sheet.dispatchEvent(new CustomEvent('care:detail-expanded-change',{bubbles:true,detail:{expanded:Boolean(expanded),source}}));
+    }
     function focus(sheet) {
         const state = sheets.get(sheet);
         if (state && !document.querySelector('dialog[open]')) state.close.focus({ preventScroll: true });
@@ -289,15 +300,25 @@
             sheets.set(sheet, state);
             toggle.addEventListener('click', event => {
                 event.stopPropagation();
-                const scroll = scroller(sheet);
                 const expanded = sheet.dataset.detailExpanded !== 'true';
-                const before = scroll?.scrollTop || 0;
-                if (expanded) state.savedScroll = before;
-                state.setExpanded(expanded);
-                if (scroll) scroll.scrollTop = expanded ? before : state.savedScroll ?? before;
-                if (!expanded) state.savedScroll = null;
+                setExpanded(sheet,expanded,{notify:true,source:'button'});
             });
             bar.append(label, toggle, close);
+            /** SOFTM-MOBILE-DETAIL-DRAG START 날짜:20261205 : 버튼을 누르기 어려운 모바일에서도 상단 바를 위·아래로 밀어 두 단계 전환 */
+            let verticalDrag = null;
+            bar.addEventListener('pointerdown', event => {
+                if (event.isPrimary === false || event.button !== 0 || event.target.closest('button,a,input,select,textarea')) return;
+                verticalDrag = {id:event.pointerId,y:event.clientY};
+                bar.setPointerCapture?.(event.pointerId);
+            });
+            bar.addEventListener('pointerup', event => {
+                if (!verticalDrag || verticalDrag.id !== event.pointerId) return;
+                const dy = event.clientY - verticalDrag.y; verticalDrag = null;
+                if (Math.abs(dy) < 48) return;
+                setExpanded(sheet,dy < 0,{notify:true,source:'drag'});
+            });
+            bar.addEventListener('pointercancel',()=>{verticalDrag=null;});
+            /** SOFTM-MOBILE-DETAIL-DRAG END */
             sheet.prepend(bar);
             sheet.setAttribute('role', 'dialog');
             sheet.setAttribute('aria-modal', 'false');
@@ -320,6 +341,6 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installDetailResize, { once: true });
     else installDetailResize();
     /** SOFTM-POPUP-CONTEXT END */
-    window.CareDetailLayout = {swipeStep,scroller, refresh, reset, focus, beginInstitution, navigation, address, contactIcon, listButton, popupButton, shareButton, institutionUrl, links, externalMaps}; // SOFTM-DETAIL-SWIPE 날짜:20261005 : 제스처 판정과 상세 조작을 함께 제공해 회귀 검증
+    window.CareDetailLayout = {swipeStep,scroller, refresh, reset, focus, beginInstitution, navigation, setExpanded, isExpanded, address, contactIcon, listButton, popupButton, shareButton, institutionUrl, links, externalMaps}; // SOFTM-MOBILE-DETAIL 날짜:20261205 : 두 단계 상세 상태를 버튼·드래그·뒤로가기에서 같은 함수로 제어
 })();
 /** SOFTM-DETAIL-LAYOUT END */
