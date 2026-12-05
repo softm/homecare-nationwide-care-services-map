@@ -299,10 +299,24 @@ body.stitch-desktop.hc-integrated.care-mobile-filters-open :is(.hc-nav,.hc-map-a
 .hc-form label.hc-member-choice:has(input:checked){background:#eaf9f3;border-color:#15a985}
 .hc-form label.hc-member-choice:focus-within{outline:2px solid #0e8a6d;outline-offset:3px}
 @media(max-width:560px){.hc-form .hc-member-types{grid-template-columns:1fr;padding:12px;gap:10px}.hc-form label.hc-member-choice{min-height:78px;padding:12px 14px}}
-/** SOFTM-ACCOUNT-SPLIT START 날짜:20261205 : 개인회원 간편 로그인을 우선하고 기관 아이디 로그인을 보조 영역으로 분리 */
-.hc-login-card>p{max-width:640px}.hc-social-login{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0 12px}.hc-page button.hc-social-provider{min-width:0;padding-inline:12px;background:#fff;color:var(--hc-ink);border-color:#cfd9d5;border-radius:12px}.hc-page button.hc-social-provider:hover{background:#f0faf6;border-color:#15a985}.hc-institution-login{margin-top:24px;border:1px solid var(--hc-line);border-radius:14px;background:#f8faf9}.hc-institution-login summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;cursor:pointer;color:var(--hc-dark);font-weight:750;list-style:none}.hc-institution-login summary::-webkit-details-marker{display:none}.hc-institution-login summary:after{content:'+';font-size:22px;font-weight:500;line-height:1}.hc-institution-login[open] summary:after{content:'−'}.hc-institution-login>div{padding:0 16px 16px;border-top:1px solid var(--hc-line)}.hc-institution-login>div>p{margin-top:14px}.hc-institution-account-links{margin-top:16px;font-size:14px}.hc-login-legacy{margin-top:18px!important;font-size:13px}.hc-institution-login summary:focus-visible{outline:3px solid #0e8a6d;outline-offset:3px;border-radius:12px}
-@media(max-width:560px){.hc-social-login{grid-template-columns:1fr;gap:8px}.hc-page button.hc-social-provider{width:100%}.hc-institution-login>div{padding-inline:12px}.hc-institution-account-links{align-items:flex-start;flex-direction:column;gap:8px}}
-/** SOFTM-ACCOUNT-SPLIT END */
+/** SOFTM-MEMBER-TABS START 날짜:20261205 : 보호자 SNS와 기관 아이디 로그인을 접근 가능한 회원 유형 탭으로 분리 */
+.hc-login-card>p{max-width:640px}
+.hc-member-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:20px 0 0;padding:4px;border:1px solid var(--hc-line);border-radius:14px;background:#f2f6f4}
+.hc-page .hc-member-tabs>button{min-width:0;min-height:48px;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:#52645f;box-shadow:none;font-size:15px;font-weight:750}
+.hc-page .hc-member-tabs>button[aria-selected=true]{background:#fff;color:var(--hc-dark);box-shadow:0 1px 4px rgba(20,61,51,.12)}
+.hc-page .hc-member-tabs>button:focus-visible{outline:3px solid #0e8a6d;outline-offset:2px}
+.hc-login-panel{padding-top:22px}.hc-login-panel[hidden]{display:none}.hc-login-panel h3{margin:0 0 8px;color:var(--hc-dark);font-size:20px}.hc-login-panel>p{margin:0;color:var(--hc-muted)}
+.hc-social-login{display:grid;grid-template-columns:1fr;gap:10px;margin:18px 0 12px}
+.hc-page button.hc-social-provider{display:flex;align-items:center;gap:12px;width:100%;min-width:0;min-height:54px;padding:10px 14px;background:#fff;color:var(--hc-ink);border-color:#cfd9d5;border-radius:12px;text-align:left}
+.hc-page button.hc-social-provider:not(:disabled):hover{background:#f0faf6;border-color:#15a985}
+.hc-page button.hc-social-provider:disabled{cursor:not-allowed;opacity:1;background:#f7f8f8;color:#66736f;border-color:#dce3e0}
+.hc-provider-icon{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border-radius:50%;background:#fff;border:1px solid #dce3e0;font-size:16px;font-weight:800;line-height:1}
+.hc-social-provider[data-social=google] .hc-provider-icon{color:#4285f4}.hc-social-provider[data-social=kakao] .hc-provider-icon{background:#fee500;color:#3c1e1e;border-color:#fee500;font-size:10px}.hc-social-provider[data-social=naver] .hc-provider-icon{background:#03c75a;color:#fff;border-color:#03c75a}
+.hc-provider-copy{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0}.hc-provider-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}.hc-provider-copy small{flex:none;color:#64716d;font-size:13px;font-weight:650}.hc-social-provider[data-state=review] .hc-provider-copy small{color:#8a6711}.hc-social-provider[data-state=ready] .hc-provider-copy small{color:#18745f}
+.hc-institution-account-links{margin-top:16px;font-size:14px}.hc-login-legacy{margin-top:20px!important;padding-top:16px;border-top:1px solid var(--hc-line);font-size:13px}
+.hc-optional-region{min-width:0;margin:0;padding:14px;border:1px solid var(--hc-line);border-radius:12px}.hc-optional-region legend{padding:0 6px;color:var(--hc-dark);font-weight:750}.hc-optional-region legend span{margin-left:4px;color:var(--hc-muted);font-size:12px;font-weight:600}.hc-optional-region>.hc-help{margin:0 0 12px}
+@media(max-width:560px){.hc-member-tabs{margin-top:16px}.hc-page .hc-member-tabs>button{padding-inline:8px;font-size:14px}.hc-login-panel{padding-top:18px}.hc-provider-copy{align-items:flex-start;flex-direction:column;gap:2px}.hc-institution-account-links{align-items:flex-start;flex-direction:column;gap:8px}.hc-optional-region{padding:12px}}
+/** SOFTM-MEMBER-TABS END */
 /* SOFTM-FORM-CHOICE END */
 
 /* SOFTM-BRAND-CONSISTENCY START 날짜:20261121 : 지도와 맞춤·회원·기관·상담의 공용 헤더 아이콘을 같은 원본과 크기로 유지 */
