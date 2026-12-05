@@ -978,6 +978,10 @@ async function loadMarkers(candidates,{fit=false,regionText='',query=beginCareQu
  sortRows(rankedCandidates);
  const initialRanks=new Map(rankedCandidates.map((c,i)=>[c.i,i+1]));
  /** SOFTM-MARKER-RANK END */
+ /** SOFTM-SEARCH-CLEAR-LIST START 날짜:20261205 : 좌표 확인이 오래 걸려도 직전 검색 목록을 남기지 않고 현재 지도 후보를 먼저 표시 */
+ areaRows=rankedCandidates.slice();careMatchRows=areaRows.slice();resultCount=areaRows.length;selected=new Set(areaRows.map(c=>c.i));
+ await renderList(query);if(!query.current())return {cancelled:true};
+ /** SOFTM-SEARCH-CLEAR-LIST END */
  let resolvedCount=0;
  if(!query.feedback)showLoading('기관 위치를 표시하는 중',`위치 확인 · 0 / ${list.length}`);
  query.feedback?.progress({current:0,total:list.length,message:'지도 위치 확인 중'});
@@ -1056,7 +1060,10 @@ async function searchByControls(explicit=false,fromUser=true){
  applyFilters();
  const empty=!$('q').value.trim()&&!$('province').value&&!$('city').value;
  let outcome;
- if(explicit&&empty&&mapReady){clearRegionSearchScope();outcome=await refreshFromMap()} // SOFTM-TYPE-ENTRY 날짜:20260911 : 위치 권한은 내 주변 버튼에서만 요청하고 빈 조회는 현재 지도 기준으로 처리
+ if(explicit&&empty&&mapReady){
+  clearRegionSearchScope();clearTimeout(refreshTimer);skipIdleUntil=0;
+  const query=beginCareQuery();outcome=await refreshFromMap(query,{force:true});
+ } // SOFTM-SEARCH-CLEAR-LIST 날짜:20261205 : 직전 검색의 지도 이동 대기와 무관하게 검색어를 비운 명시 조회는 같은 새 요청으로 마커와 목록을 함께 갱신 // SOFTM-TYPE-ENTRY 날짜:20260911 : 위치 권한은 내 주변 버튼에서만 요청하고 빈 조회는 현재 지도 기준으로 처리
  else{
   const query=beginCareQuery();
   if(empty){clearRegionSearchScope();outcome=showDataPreview(filtered,'전국 데이터',query);if(explicit)toast('지도를 연결하는 중입니다. 연결되면 현재 지도에서 조회합니다.');}
@@ -1069,11 +1076,11 @@ async function searchByControls(explicit=false,fromUser=true){
  return outcome;
 }
 /** SOFTM-SEARCH-MAP-SCROLL END */
-async function refreshFromMap(query){
+async function refreshFromMap(query,{force=false}={}){
  if(CareListMode.isList())return {cancelled:true}; // SOFTM-LIST-MODE 날짜:20260930 : 숨긴 지도의 늦은 응답이 목록을 덮지 않도록 차단
  if(careRegionSearchScope){hideLoading();setStatus(`${careRegionSearchScope.label} 기관만 표시 중`,'현재 지도 영역으로 바꾸려면 이 지역 재검색을 눌러 주세요.');return {cancelled:true,scope:'region'}} // SOFTM-REGION-SCOPE 날짜:20261128 : 지도 이동·확대의 자동 조회가 선택 행정구역 결과를 덮지 않도록 보호
  if(globalThis.CareRegionEntry?.waiting())return {cancelled:true}; // SOFTM-REGION-ENTRY 날짜:20260913 : 지역 미선택 동안 resize·idle의 전국 자동 조회를 차단
- if(CareMapExperience.isBasketMap()||!mapReady||Date.now()<skipIdleUntil)return {cancelled:true}; // SOFTM-BASKET-MAP 날짜:20260904 : 비교함을 화면영역 검색 결과로 덮지 않도록 보호
+ if(CareMapExperience.isBasketMap()||!mapReady||(!force&&Date.now()<skipIdleUntil))return {cancelled:true}; // SOFTM-SEARCH-CLEAR-LIST 날짜:20261205 : 사용자가 누른 빈 검색 조회는 내부 지도 이동 대기를 우회하고 자동 idle 조회만 대기 // SOFTM-BASKET-MAP 날짜:20260904 : 비교함을 화면영역 검색 결과로 덮지 않도록 보호
  query=query||beginCareQuery();
  if(!query.current())return {cancelled:true};
  try{
