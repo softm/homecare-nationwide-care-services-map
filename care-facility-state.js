@@ -1,8 +1,8 @@
 /** SOFTM-FACILITY-STATE START 날짜:20261205 : 지도 팝업과 독립 상세의 기관·급여·섹션·사진 상태를 같은 URL 계약으로 유지 */
 (() => {
-    const sections = ['summary-content','care','facility','program-cost','location','public','photos'];
+    const sections = ['top','summary-content','care','facility','program-cost','location','public','photos'];
     const clean = value => String(value ?? '').trim();
-    const section = value => sections.includes(clean(value).replace(/^facility-/,'')) ? clean(value).replace(/^facility-/,'') : 'summary-content';
+    const section = value => { const normalized=clean(value).replace(/^#/,'').replace(/^facility-/,'');return sections.includes(normalized)?normalized:'summary-content'; };
     const photo = value => Math.max(0, Number.parseInt(value,10) || 0);
     function serviceChoices(row = {}) {
         const codes = clean(row.t).split(',').map(clean).filter(Boolean);

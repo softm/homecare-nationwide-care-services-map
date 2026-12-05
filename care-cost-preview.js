@@ -56,7 +56,7 @@
   function render(service, row) {
     const preview = build(service, row);
     if (!preview) return '';
-    return `<section class="care-list-cost" aria-label="${preview.title}. 급여 본인부담 약 ${preview.amount}. ${preview.conditions}. ${preview.note}"><div class="care-list-cost-copy"><span>${preview.title}</span><small>${preview.conditions}</small></div><strong><small>급여</small> 약 <b>${preview.amount}</b></strong><p><b>급여 본인부담 ${preview.exactAmount}</b><span>${preview.note}</span></p></section>`;
+    return `<section class="care-list-cost" aria-label="월 예상 본인부담금 약 ${preview.amount}"><strong>약 <b>${preview.amount}</b></strong></section>`;
   }
   root.CareCostPreview = Object.freeze({ build, render });
 })(typeof window !== 'undefined' ? window : globalThis);
