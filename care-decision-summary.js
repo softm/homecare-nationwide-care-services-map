@@ -113,7 +113,7 @@
         const badges = report.items.map(item => {
             const types = item.services.map(service => service.label).join(' · ');
             const guide = `${item.label}${types && types !== item.label ? ` · ${types}` : ''} · 공단 특화자료 기준 ${sourceDate || '미확인'} · 현재 운영은 기관 확인`;
-            return `<span class="care-feature-badge" data-feature-id="${escape(item.id || '')}" title="${escape(guide)}" aria-label="${escape(guide)}">${escape(featureBadgeLabel(item))}</span>`;
+            return `<span class="care-feature-badge" data-feature-id="${escape(item.id || '')}" aria-label="${escape(guide)}">${escape(featureBadgeLabel(item))}</span>`;
         }).join('');
         return `<div class="care-detail-features" aria-label="공단 등록 제공 서비스">${badges}</div>`;
     }
