@@ -30,6 +30,11 @@
         const value = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
         return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(value)));
     }
+    /** SOFTM-ROUTE-COLOCATED START 날짜:20261206 : 같은 건물의 기관 좌표를 중복 경유지로 보내 Directions가 거부하지 않도록 실제 이동 지점만 요청 */
+    function distinctRoutePoints(points) {
+        return points.filter((point, index) => !points.slice(0, index).some(previous => distance(previous, point) < 10));
+    }
+    /** SOFTM-ROUTE-COLOCATED END */
     function optimizeVisitOrder(origin, items) {
         const count = items.length;
         if (count < 2 || !validPoint(origin)) return [...items];
@@ -110,7 +115,8 @@
                 const requestController = new AbortController(); controller = requestController;
                 timer = setTimeout(() => { timedOut = true; requestController.abort(); }, 20000);
                 publish('routing');
-                const response = await adapter.fetch({ start: origin.point, goal: points.at(-1), waypoints: points.slice(0, -1), option: 'traoptimal' }, requestController.signal);
+                const routePoints = distinctRoutePoints(points);
+                const response = await adapter.fetch({ start: origin.point, goal: routePoints.at(-1), waypoints: routePoints.slice(0, -1), option: 'traoptimal' }, requestController.signal);
                 if (!current()) return state;
                 const data = await response.json();
                 if (!current()) return state;
@@ -134,6 +140,6 @@
         }
         return Object.freeze({ active, has: id => ids.includes(String(id)), show, exit, fit() { if (active() && fitted.length) adapter.fit(fitted); }, state: () => state });
     }
-    root.CareBasketMap = Object.freeze({ create, orderedStops, optimizeVisitOrder }); // SOFTM-ROUTE-OPTIMIZE 날짜:20260911 : 방문 배열 최적화와 응답 순서 연결을 회귀검사에서 직접 확인
+    root.CareBasketMap = Object.freeze({ create, orderedStops, optimizeVisitOrder, distinctRoutePoints }); // SOFTM-ROUTE-COLOCATED 날짜:20261206 : 같은 위치의 복수 기관은 한 이동 지점으로 요청하되 기관 목록은 유지
 })(typeof window === 'undefined' ? globalThis : window);
 /** SOFTM-WORKSPACE-ROUTE END */
