@@ -118,7 +118,7 @@
                 }
                 const link = document.createElement('a');
                 link.className = button.className; link.dataset.stitchPhoneLink = button.dataset.stitchPhone;
-                link.href = `tel:${number}`; link.textContent = `${phone} 전화하기`;
+                link.href = `tel:${number}`; link.textContent = phone;
                 link.setAttribute('aria-label', `${phone}로 전화하기`); link.title = `${phone}로 전화하기`;
                 if (output) { output.hidden = true; output.replaceChildren(); }
                 button.replaceWith(link); return link;
