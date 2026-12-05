@@ -23,7 +23,8 @@ assert.equal(traits.some(item => /자리|이용 가능/.test(item.label)), false
 assert.deepEqual(Array.from(badges.characteristics({ staffMissing: true }, 'facility')), []);
 
 const html = readFileSync(new URL('../care-facility.html', import.meta.url), 'utf8');
-assert.ok(html.indexOf('advanced-search.js?v=20261205-facility-badges1') < html.indexOf('care-facility-badges.js?v=20261205-facility-badges1'));
+assert.ok(html.indexOf('advanced-search.js?v=20261205-facility-badges1') < html.indexOf('care-facility-badges.js?v=20261205-facility-badges2'));
+assert.match(html, /care-service\.css\?v=20261205-facility-badges2/);
 assert.match(html, /care-pages\.mjs\?v=20261205-facility-badges1/);
 const pages = readFileSync(new URL('../care-pages.mjs', import.meta.url), 'utf8');
 assert.match(pages, /data-facility-badges/);
@@ -31,5 +32,19 @@ assert.match(pages, /CareFacilityBadges\?\.mount/);
 const css = readFileSync(new URL('../care-service.css', import.meta.url), 'utf8');
 assert.match(css, /\.hc-facility-badge-type/);
 assert.match(css, /\.hc-facility-badge-trait/);
+assert.doesNotMatch(css, /\.hc-facility-badge-label/);
+
+const host = { innerHTML: '' };
+await badges.mount({
+    host,
+    row: { tn: '재가노인복지시설 주야간보호' },
+    type: 'daycare',
+    sourceDate: '2026-09-30'
+});
+assert.match(host.innerHTML, /주·야간보호/);
+assert.doesNotMatch(host.innerHTML, />돌봄 유형</);
+assert.doesNotMatch(host.innerHTML, />특성정보</);
+assert.equal((host.innerHTML.match(/hc-facility-badges/g) || []).length, 1);
+assert.equal((host.innerHTML.match(/hc-facility-badge-row/g) || []).length, 0);
 
 console.log('care facility badges tests passed');

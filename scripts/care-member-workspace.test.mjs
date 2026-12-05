@@ -58,7 +58,7 @@ test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼�
  assert.match(shell,/href="\$\{mapTabUrl\(type\)\}"/);
  assert.match(css,/\.hc-header-brand-group\{[^}]*display:flex[^}]*align-items:center/);
  assert.match(css,/\.hc-detail-back\{[^}]*width:40px[^}]*height:40px[^}]*border-radius:50%/);
- assert.match(html,/care-service\.css\?v=20261205-facility-badges1/);
+ assert.match(html,/care-service\.css\?v=20261205-facility-badges2/);
  assert.match(pages,/\.\/care-shell\.mjs\?v=20261205-detail-back1/);
 });
 /** SOFTM-PUBLIC-FIRST END */
@@ -81,7 +81,7 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.match(html,/nhis-static-data\.js\?v=20261205-evaluation-history1/);
  assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
  assert.match(html,/care-pages\.mjs\?v=20261205-facility-badges1/);
- assert.match(html,/care-service\.css\?v=20261205-facility-badges1/); // SOFTM-FACILITY-BADGES 날짜:20261205 : 유형·특성 뱃지와 기존 빈자리 배치를 함께 갱신한 캐시 버전 검증
+ assert.match(html,/care-service\.css\?v=20261205-facility-badges2/); // SOFTM-FACILITY-BADGES 날짜:20261205 : 유형·특성 뱃지 한 행 표시와 기존 빈자리 배치를 함께 갱신한 캐시 버전 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
 });
@@ -103,7 +103,7 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.match(comparison,/const omittedMetrics = new Set/);
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
- assert.match(html,/care-service\.css\?v=20261205-facility-badges1/);
+ assert.match(html,/care-service\.css\?v=20261205-facility-badges2/);
  assert.match(html,/care-pages\.mjs\?v=20261205-facility-badges1/);
  assert.match(source,/data-facility-common-evaluation/);
  assert.match(source,/data-facility-evaluation-score/);
@@ -154,7 +154,7 @@ test('모바일 기관 상세는 중복 기본정보 제목 없이 핵심 정보
  assert.match(css,/SOFTM-MOBILE-DETAIL-DENSITY START 날짜:20261205/);
  assert.match(css,/\.hc-facility-programs\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(css,/\.hc-facility-detail-metrics\{display:flex;flex-wrap:wrap/);
- assert.match(html,/care-service\.css\?v=20261205-facility-badges1/);
+ assert.match(html,/care-service\.css\?v=20261205-facility-badges2/);
  assert.match(html,/care-pages\.mjs\?v=20261205-facility-badges1/);
 });
 /** SOFTM-MOBILE-DETAIL-DENSITY END */
