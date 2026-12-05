@@ -293,6 +293,20 @@ body.stitch-desktop.care-map-page[data-care-mode="list"] #list > .care-results-m
 body.stitch-desktop.care-map-page[data-care-mode="list"] .care-basket-items { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 /** SOFTM-LIST-MODE-CARDS END */
 
+/** SOFTM-BASKET-HIGHLIGHT START 날짜:20261206 : 목록의 담기·빼기를 글자색·카드 배경·더하기/체크 상태로 한눈에 구분 */
+body.stitch-desktop.care-map-page #list .row:has(.care-basket-button[aria-pressed="true"]),
+body.stitch-desktop.care-map-page #list .row:has(.care-basket-button[aria-pressed="true"]):hover {
+ background:#f5f1e9;
+ border-color:#d9cdbb;
+ box-shadow:inset 3px 0 #1f745f,0 3px 10px #49391f12;
+}
+body.stitch-desktop.care-map-page #list .row:has(.care-basket-button[aria-pressed="true"]) :is(.care-result-heading h3,.row-score) { color:#175f50; }
+body.stitch-desktop.care-map-page #list .row:has(.care-basket-button[aria-pressed="true"]) :is(.stitch-card-address,.care-result-summary,.care-list-evidence-meta) { color:#6f675d; }
+body.stitch-desktop.care-map-page #list .row .care-row-save-group > .care-basket-button { background:#fff; color:#176854; }
+body.stitch-desktop.care-map-page #list .row .care-row-save-group > .care-basket-button[aria-pressed="true"] { background:#1f745f; color:#fff; }
+body.stitch-desktop.care-map-page #list .row .care-row-save-group > .care-basket-button:focus-visible { outline:3px solid #1b66dc; outline-offset:2px; }
+/** SOFTM-BASKET-HIGHLIGHT END */
+
 /** SOFTM-LIST-MODE-DETAIL START 날짜:20260930 : 목록에서 연 상세를 중앙에 배치해 지도 없이도 본문과 닫기 동작을 분명하게 제공 */
 body.stitch-desktop.care-map-page[data-care-mode="list"] #detailSheet {
     left:50%;
