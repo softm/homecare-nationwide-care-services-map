@@ -7,7 +7,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../care-facility-map.js', import.meta.url), 'utf8');
 
 function environment({ cachedPoint = null, geocodedPoint = null } = {}) {
-  const maps = [], markers = [], values = new Map();
+  const maps = [], markers = [], events = [], values = new Map(), location = { href: '' };
   if (cachedPoint) values.set('careCoord:1', JSON.stringify(cachedPoint));
   const canvas = { hidden: false, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } };
   const status = { textContent: '' };
@@ -29,12 +29,13 @@ function environment({ cachedPoint = null, geocodedPoint = null } = {}) {
   const context = vm.createContext({
     document: { querySelector: () => null, createElement: () => ({}), head: { append() {} } },
     localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) },
-    naver: { maps: { Map: MapView, Marker, Service: service, LatLng, Point, MapTypeId: { NORMAL: 'normal' }, Position: { RIGHT_BOTTOM: 'right-bottom' } } },
+    naver: { maps: { Map: MapView, Marker, Service: service, LatLng, Point, Event: { addListener(target, name, handler) { events.push({ target, name, handler }); } }, MapTypeId: { NORMAL: 'normal' }, Position: { RIGHT_BOTTOM: 'right-bottom' } } },
+    location,
     CareDecisionSummary: { markerLines: row => [`공단 ${row.g || '평가 미확인'}등급 · 평가총점 ${Number.isFinite(row.es) ? row.es.toFixed(2) + '점' : '미공개'}`, '등록 정원 40명 · 요양보호사 5명'] },
     setTimeout: callback => callback(), console
   });
   vm.runInContext(source, context);
-  return { api: context.CareFacilityMap, host, canvas, status, maps, markers, values };
+  return { api: context.CareFacilityMap, host, canvas, status, maps, markers, events, location, values };
 }
 
 test('저장된 기관 좌표에 검색 지도와 같은 등급색·평가점수·기관명 마커를 표시한다', async () => {
@@ -64,6 +65,21 @@ test('평가 미확인 마커는 낮은 등급으로 만들지 않고 지도 화
   assert.match(recent.content, /&lt;신설센터&gt;/);
   assert.match(unknown.content, />—</);
   assert.doesNotMatch(unknown.content, /grade-[A-E]/);
+});
+
+test('기관 마커를 누르면 같은 기관이 선택된 전체 지도로 이동한다', async () => {
+  const env = environment({ cachedPoint: { lat: 37.5, lng: 127.03 } });
+  const mapUrl = 'index.html?type=daycare&institution=1&browse=nearby';
+  await env.api.mount({ host: env.host, row: { i: '1', n: '한눈센터', a: '서울시' }, type: 'daycare', mapUrl });
+  assert.equal(env.markers[0].clickable, true);
+  assert.equal(env.markers[0].cursor, 'pointer');
+  assert.equal(env.events.length, 1);
+  assert.equal(env.events[0].name, 'click');
+  env.events[0].handler();
+  assert.equal(env.location.href, mapUrl);
+  assert.equal(env.host.dataset.mapLink, mapUrl);
+  assert.match(env.canvas.attributes['aria-label'], /마커를 누르면 전체 지도/);
+  assert.match(env.status.textContent, /마커를 누르면 전체 지도/);
 });
 
 test('저장 좌표가 없으면 주소를 좌표로 변환하고 실패 시 외부 지도 안내를 유지한다', async () => {
