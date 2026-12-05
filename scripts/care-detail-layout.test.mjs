@@ -138,7 +138,7 @@ test('기관 상세 공통 상태는 대표사진 최상단과 선택 급여·�
  const url=state.detailUrl({base:'care-facility.html',type:'daycare',id:'24119000037',service:'home-care',section:'photos',photoIndex:3});
  assert.equal(url.pathname,'/care-facility.html');assert.equal(url.searchParams.get('service'),'home-care');assert.equal(url.searchParams.get('section'),'photos');assert.equal(url.searchParams.get('photo'),'3');assert.equal(url.hash,'#facility-photos');
  const read=state.read(url);assert.equal(read.section,'photos');assert.equal(read.photoIndex,3);
- const top=state.detailUrl({base:'care-facility.html',type:'daycare',id:'24119000037',section:'top'});assert.equal(top.searchParams.get('section'),'top');assert.equal(top.hash,'#facility-top');assert.equal(state.read(top).section,'top');
+ const top=state.detailUrl({base:'care-facility.html',type:'daycare',id:'24119000037',section:'top'});assert.equal(top.searchParams.get('section'),'top');assert.equal(top.hash,'');assert.equal(state.read(top).section,'top');
  assert.equal(state.section('#facility-top'),'top');
  state.replace({section:'facility',photoIndex:2});assert.match(replaced[0].url,/section=facility/);assert.match(replaced[0].url,/photo=2/);
 });

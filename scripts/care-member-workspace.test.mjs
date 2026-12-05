@@ -70,7 +70,7 @@ test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼�
  assert.match(shell,/href="\$\{mapTabUrl\(type\)\}"/);
  assert.match(css,/\.hc-header-brand-group\{[^}]*display:flex[^}]*align-items:center/);
  assert.match(css,/\.hc-detail-back\{[^}]*width:40px[^}]*height:40px[^}]*border-radius:50%/);
- assert.match(html,/care-service\.css\?v=20261205-mobile-detail1/);
+ assert.match(html,/care-service\.css\?v=20261206-detail-top1/);
  assert.match(pages,/\.\/care-shell\.mjs\?v=20261205-detail-back1/);
 });
 /** SOFTM-PUBLIC-FIRST END */
@@ -270,6 +270,7 @@ test('기관 상세는 가족 선택 중심 7개 묶음 탭과 고정 행동을 
  assert.match(css,/\.hc-family-hero-track\{[^}]*touch-action:pan-y/);
  assert.match(css,/\.hc-family-detail\{[^}]*grid-template-columns:minmax\(0,1fr\)[^}]*min-width:0/);
  assert.match(css,/\.hc-family-hero\{[^}]*min-width:0/);
+ assert.match(css,/\.hc-family-hero#facility-top\{scroll-margin-top:72px\}/);
  assert.match(css,/\.hc-family-hero\.is-controls-dimmed[^}]*opacity:\.24/);
 });
 
