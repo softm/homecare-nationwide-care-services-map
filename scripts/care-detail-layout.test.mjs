@@ -194,10 +194,10 @@ test('지도 팝업은 선택 급여·섹션·사진 위치를 전체 상세 주
  assert.match(mapHtml,/CareFacilityState\?\.detailUrl\(\{base:'care-facility\.html',type:TYPE,id:String\(c\.i\),service:officialType\(c\),section,photoIndex:detailPhotoIndex\}\)/);
  assert.match(mapHtml,/view==='photos'\?'photos'/);
  assert.match(mapHtml,/data-detail-page-entry/);
- assert.match(mapHtml,/새 페이지로 보기/);
- assert.match(mapHtml,/id="detailFullPage" href="care-facility\.html">새 페이지로 보기<\/a>/);
+ assert.match(mapHtml,/전체 상세 보기/);
+ assert.match(mapHtml,/id="detailFullPage" href="care-facility\.html">전체 상세 보기<\/a>/);
  assert.match(mapHtml,/fullPage\.href=fullDetailUrl\(c\)/);
- assert.match(mapHtml,/fullPage\.setAttribute\('aria-label',`\$\{c\.n\} 새 페이지에서 전체 상세 보기`\)/);
+ assert.match(mapHtml,/fullPage\.setAttribute\('aria-label',`\$\{c\.n\} 전체 상세 보기`\)/);
  assert.doesNotMatch(mapHtml,/사진과 전체 정보를 한 페이지에서 확인하세요|전체 상세 페이지에서 정보를 이어서 확인하세요/);
  assert.match(mapHtml,/void mountDetailPageEntry\(c\)/);
  assert.match(mapHtml,/care-detail-top-summary"><div class="care-detail-page-entry"[^>]*data-detail-page-entry><\/div><div id="detailDecision"><\/div><\/div>/);

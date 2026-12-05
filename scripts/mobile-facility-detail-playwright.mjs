@@ -31,6 +31,7 @@ try{
  await page.locator('#hannunStartup').waitFor({state:'detached',timeout:10000});
  await page.evaluate(value=>openDetail(DATA.find(row=>String(row.i)===value)),id);
  const sheet=page.locator('#detailSheet');await sheet.waitFor();
+ assert.equal((await page.locator('#detailFullPage').textContent())?.trim(),'전체 상세 보기');
  const compact=await sheet.boundingBox();assert.ok(compact.height>450&&compact.height<590,`요약 높이 ${compact.height}`);
  assert.equal(await page.locator('#detailActionDock :is(a,button)').count(),3);
  assert.equal(await page.locator('.care-popup-family-tabs [data-popup-family-tab]').count(),7);
