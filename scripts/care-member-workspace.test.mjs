@@ -45,8 +45,8 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.doesNotMatch(source,/지도와 상세 공개정보/);
  assert.match(html,/nhis-static-data\.js\?v=20261205-evaluation-history1/);
  assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
- assert.match(html,/care-pages\.mjs\?v=20261205-detail-map-browse2/);
- assert.match(html,/care-service\.css\?v=20261205-detail-map-marker1/); // SOFTM-DETAIL-MAP-MARKER 날짜:20261205 : 검색 지도 기준 마커 스타일 캐시 버전을 검증
+ assert.match(html,/care-pages\.mjs\?v=20261205-evaluation-disclosure1/);
+ assert.match(html,/care-service\.css\?v=20261205-evaluation-disclosure1/); // SOFTM-EVALUATION-DISCLOSURE 날짜:20261205 : 상단 평가 상세 펼침 스타일과 동작의 캐시 버전을 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
 });
@@ -68,15 +68,22 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.match(comparison,/const omittedMetrics = new Set/);
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
- assert.match(html,/care-service\.css\?v=20261205-detail-map-marker1/);
- assert.match(html,/care-pages\.mjs\?v=20261205-detail-map-browse2/);
+ assert.match(html,/care-service\.css\?v=20261205-evaluation-disclosure1/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-evaluation-disclosure1/);
  assert.match(source,/data-facility-common-evaluation/);
  assert.match(source,/data-facility-evaluation-score/);
+ assert.match(source,/data-facility-evaluation-toggle/);
+ assert.match(source,/aria-controls="facilityEvaluationDetails"/);
+ assert.match(source,/data-facility-evaluation-panel/);
+ assert.match(source,/function bindFacilityEvaluationDisclosure\(scope=content\)/);
+ assert.match(source,/function mountFacilityEvaluationDetails\(host,row,payload\)/);
  assert.match(source,/updateFacilityCommonEvaluation\(host,evaluation,row\)/);
  assert.match(source,/const apply=evaluation=>\{detail\.innerHTML=evaluationDetailHtml\(evaluation,row\);updateFacilityCommonEvaluation/);
  assert.match(source,/rawScore=hasEvaluation\?current\.score:row\.es/);
  assert.doesNotMatch(source,/current\.score\?\?row\.es/);
  assert.match(css,/\.hc-facility-common-evaluation dd/);
+ assert.match(css,/\.hc-facility-evaluation-toggle/);
+ assert.match(css,/\.hc-facility-common-evaluation-panel/);
  assert.match(css,/@media\(max-width:760px\)[^\n]*\.hc-facility-common-grid dd span\{display:inline\}/);
  assert.match(css,/SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204/);
 });
@@ -88,7 +95,9 @@ test('전체 상세는 공단 상세정보를 항목별로 표시하고 방문 �
  const css=readFileSync(new URL('../care-service.css',import.meta.url),'utf8');
  assert.match(source,/globalThis\.NhisStaticData\.detail\(row\.i/);
  for(const text of ['기관 상세정보','연락·운영·방문','정원·현원','평가','인력','시설','비급여','프로그램','방문·상담 전 확인','공개자료만으로 확정할 수 없는 내용'])assert.match(source,new RegExp(text));
- for(const id of ['contact','capacity','evaluation','staff','facility','fees','programs'])assert.match(source,new RegExp(`href="#facility-detail-${id}"`));
+ for(const id of ['contact','capacity','staff','facility','fees','programs'])assert.match(source,new RegExp(`href="#facility-detail-${id}"`));
+ assert.doesNotMatch(source,/href="#facility-detail-evaluation"/);
+ assert.doesNotMatch(source,/detailSection\('evaluation'/);
  assert.match(source,/data-cost-index="0"/);
  assert.doesNotMatch(source,/선택하기 전에 확인할 근거/);
  assert.match(css,/SOFTM-FULL-DETAIL-INFO START 날짜:20261205/);
@@ -115,7 +124,7 @@ test('전체 상세는 공단 정원과 남녀 현원이 모두 있을 때만 �
  assert.match(index,/\['대기',v\.reserved/);
  assert.match(index,/\['예상 빈자리'/);
  assert.doesNotMatch(index,/\['예약',v\.reserved/);
- assert.match(html,/care-pages\.mjs\?v=20261205-detail-map-browse2/);
+ assert.match(html,/care-pages\.mjs\?v=20261205-evaluation-disclosure1/);
  assert.match(css,/\.hc-facility-common-vacancy\[data-known=true\] dd/);
  assert.match(css,/SOFTM-EXPECTED-VACANCY START 날짜:20261205/);
 });
@@ -155,6 +164,8 @@ test('전체 상세는 선택 기관의 평가 묶음만 읽고 연도별 세부
  assert.match(loader,/evaluation-history\/\$\{key\.slice\(0,2\)\}\.json\.gz/);
  assert.match(source,/globalThis\.NhisStaticData\.evaluations\(row\.i\)/);
  assert.match(source,/data-evaluation-select/);
+ assert.match(source,/mountFacilityEvaluationDetails\(host,row,payload\)/);
+ assert.match(source,/id="facilityEvaluationDetails"/);
  assert.match(source,/const revised=evaluation\.criteriaVersion==='2025',domainItems=/);
  assert.doesNotMatch(source,/criteriaVersion==='2025'\|\|Number\(evaluation\.year\)>=2025/);
  assert.doesNotMatch(source,/evaluation\.score\?\?row\.es/);
