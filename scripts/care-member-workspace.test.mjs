@@ -58,7 +58,7 @@ test('담은 기관 화면은 별도 계정 저장 버튼을 요구하지 않는
  const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
  assert.doesNotMatch(source,/function heading[^\n]+data-storage-open/);
- assert.match(html,/care-pages\.mjs\?v=20261206-vacancy-label1/);
+ assert.match(html,/care-pages\.mjs\?v=20261206-detail-top1/);
 });
 test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼을 제공한다',()=>{
  const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
@@ -246,6 +246,8 @@ test('기관 상세는 가족 선택 중심 7개 묶음 탭과 고정 행동을 
  const css=readFileSync(new URL('../care-service.css',import.meta.url),'utf8');
  for(const label of ['요약','이용/인력','시설','프로그램/비용','위치','공단자료','사진'])assert.match(source,new RegExp(`'${label}'`));
  assert.match(source,/async function facilityFamily\(\)/);
+ assert.match(source,/id="facility-top" class="hc-family-hero"/);
+ assert.match(source,/requested==='top'\?document\.getElementById\('facility-top'\)/);
  assert.match(source,/data-decision-vacancy>공개자료 미확인/);
  assert.match(source,/data-decision-cost>내 조건으로 계산하기/);
  assert.match(source,/data-fixed-phone[\s\S]*?>전화</);
