@@ -58,7 +58,7 @@ test('담은 기관 화면은 별도 계정 저장 버튼을 요구하지 않는
  const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
  assert.doesNotMatch(source,/function heading[^\n]+data-storage-open/);
- assert.match(html,/care-pages\.mjs\?v=20261206-detail-top1/);
+ assert.match(html,/care-pages\.mjs\?v=20261206-provider-visibility2/);
 });
 test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼을 제공한다',()=>{
  const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
@@ -255,6 +255,13 @@ test('기관 상세는 가족 선택 중심 7개 묶음 탭과 고정 행동을 
  assert.match(source,/data-fixed-compare/);
  assert.match(source,/mountPublicProfile/);
  assert.match(source,/function applyInstitutionFreshness/);
+ assert.match(source,/id="facility-summary-content" class="hc-family-section hc-family-summary"/);
+ assert.match(source,/data-institution-summary hidden/);
+ assert.match(source,/function syncInstitutionSummary\(section,profileHost,factsHost\)/);
+ assert.match(source,/profileHost\?\.dataset\.profileActive==='true'/);
+ assert.match(source,/\.sf-item \[data-state="fresh"\],\.sf-item \[data-state="stale"\]/);
+ assert.match(source,/addEventListener\('care:facts-loaded',syncSummary\)/);
+ assert.match(html,/care-pages\.mjs\?v=20261206-provider-visibility2/);
  assert.match(source,/label==='기관 확인 가능 인원'&&ageDays>7/);
  assert.match(source,/\['운영시간','교통·방문 안내'\]\.includes\(label\)&&ageDays>90/);
  assert.match(html,/institution-content\.css\?v=20261205-detail-family1/);
