@@ -52,7 +52,7 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.match(html,/nhis-static-data\.js\?v=20261205-evaluation-history1/);
  assert.match(html,/photo-viewer\.js\?v=20260910-photos1/);
  assert.match(html,/care-pages\.mjs\?v=20261205-facility-save-remove1/);
- assert.match(html,/care-service\.css\?v=20261205-evaluation-disclosure1/); // SOFTM-EVALUATION-DISCLOSURE 날짜:20261205 : 상단 평가 상세 펼침 스타일과 동작의 캐시 버전을 검증
+ assert.match(html,/care-service\.css\?v=20261205-evaluation-link2/); // SOFTM-EVALUATION-LINK 날짜:20261205 : 공단 평가 자세히 보기 강조 스타일의 캐시 버전을 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
 });
@@ -74,7 +74,7 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.match(comparison,/const omittedMetrics = new Set/);
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
- assert.match(html,/care-service\.css\?v=20261205-evaluation-disclosure1/);
+ assert.match(html,/care-service\.css\?v=20261205-evaluation-link2/);
  assert.match(html,/care-pages\.mjs\?v=20261205-facility-save-remove1/);
  assert.match(source,/data-facility-common-evaluation/);
  assert.match(source,/data-facility-evaluation-score/);
@@ -89,6 +89,8 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.doesNotMatch(source,/current\.score\?\?row\.es/);
  assert.match(css,/\.hc-facility-common-evaluation dd/);
  assert.match(css,/\.hc-facility-evaluation-toggle/);
+ assert.match(css,/button\.hc-facility-evaluation-toggle\{[^}]*border:1px solid #83c9b8[^}]*background:#eff9f5/);
+ assert.match(css,/button\.hc-facility-evaluation-toggle\[aria-expanded=true\]\{[^}]*background:#08745b[^}]*color:#fff/);
  assert.match(css,/\.hc-facility-common-evaluation-panel/);
  assert.match(css,/@media\(max-width:760px\)[^\n]*\.hc-facility-common-grid dd span\{display:inline\}/);
  assert.match(css,/SOFTM-DETAIL-COMMON-SUMMARY START 날짜:20261204/);
