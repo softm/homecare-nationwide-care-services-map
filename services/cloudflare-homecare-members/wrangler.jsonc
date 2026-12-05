@@ -23,6 +23,9 @@
     "WEB_ORIGIN": "https://dolbomhannun.kr",
     "API_ORIGIN": "https://api.dolbomhannun.kr",
     "LEGACY_ORIGINS": "https://homecare.designboard.net,https://api.homecare.designboard.net",
+    "GOOGLE_PUBLIC_STATUS": "preparing",
+    "KAKAO_PUBLIC_STATUS": "preparing",
+    "NAVER_PUBLIC_STATUS": "review",
     "NAVER_PUBLIC_ENABLED": "false"
   },
   "triggers": { "crons": ["31 18 * * *"] }

@@ -14,7 +14,7 @@ Node 22.13 이상에서 이 디렉토리의 `npm install`, `npm test`를 실행�
 2. 기존 전용 D1을 재사용하고 Supabase의 비공개 `homecare-documents`를 사용한다. 버킷과 `SUPABASE_SECRET_KEY` 연결·실제 Worker 배포 및 가상 기관 API 시험을 완료했다. `INSTITUTIONS_DB`는 기관 Worker의 DB와 같은 리소스다. `npm run deploy`의 preflight는 예시 ID를 거부하지만 실제 저장소 권한·DNS·SNS 연결까지 검증하지 않는다. <!-- SOFTM-LIVE-D1 날짜:20261121 : 서버 연결 완료와 운영 화면 검증을 구분 -->
 3. 회원 DB에 `migrations/0001_members.sql`과 `0002_care_recipient.sql`을 순서대로, 기관 DB에 기존 마이그레이션과 `0006_member_registration.sql`을 적용한다. 원격 적용 전 백업과 현재 스키마를 확인한다.
 4. `api.dolbomhannun.kr`은 [Pages 게이트웨이](../cloudflare-homecare-gateway/README.md)의 `MEMBERS` 서비스 바인딩으로 전용 Worker에 연결한다. 기존 GitHub Pages 웹과 전체 네임서버는 유지한다. 기관 Worker의 `ACCOUNT` 바인딩은 `softm-homecare-members`, 회원 Worker의 `INSTITUTIONS` 바인딩은 `softm-homecare-pilot`이다. 이전 API 주소는 새 주소 검증 전까지 한시 허용한다. <!-- SOFTM-DOMAIN-MIGRATION 날짜:20261124 : 외부 DNS를 유지하는 새 API 연결 경로 기록 -->
-5. 각 제공자에 `https://api.dolbomhannun.kr/api/auth/oauth/{google|kakao|naver}/callback`을 등록한다. 이전 콜백은 제공자 전환 완료 전까지 삭제하지 않는다. `GOOGLE_CLIENT_ID/SECRET`, `KAKAO_CLIENT_ID/SECRET`, `NAVER_CLIENT_ID/SECRET`을 Wrangler secrets로 설정한다. 네이버 공개 검수 완료 후 `NAVER_PUBLIC_ENABLED=true`로 바꾼다. 비밀키는 파일·Git·로그에 넣지 않는다. <!-- SOFTM-DOMAIN-MIGRATION 날짜:20261124 : SNS 콜백도 새 API 주소로 전환하되 기존 로그인을 갑자기 끊지 않음 -->
+5. 각 제공자에 `https://api.dolbomhannun.kr/api/auth/oauth/{google|kakao|naver}/callback`을 등록한다. 이전 콜백은 제공자 전환 완료 전까지 삭제하지 않는다. `GOOGLE_CLIENT_ID/SECRET`, `KAKAO_CLIENT_ID/SECRET`, `NAVER_CLIENT_ID/SECRET`을 Wrangler secrets로 설정한다. 공개 UI 상태는 `GOOGLE_PUBLIC_STATUS`, `KAKAO_PUBLIC_STATUS`, `NAVER_PUBLIC_STATUS`를 `preparing | review | ready` 중 하나로 지정한다. `ready`여도 실제 비밀키 구성이 없으면 API가 `preparing`으로 낮춰 비활성화한다. 네이버는 공개 검수 완료 후 `NAVER_PUBLIC_ENABLED=true`와 `NAVER_PUBLIC_STATUS=ready`를 함께 적용한다. 비밀키는 파일·Git·로그에 넣지 않는다. <!-- SOFTM-MEMBER-TABS 날짜:20261205 : 표시 상태와 실제 연결 가능 여부가 어긋나지 않게 공개 상태 코드를 추가 -->
 6. 운영자도 일반 가입 후 본인 확인을 거쳐 D1 `administrators`에 해당 전용 계정의 UUID를 등록한다. 공개 가입 화면으로 운영자 권한을 받을 수 없다. 승인 작업은 최근 10분 내 인증이 필요하다.
 7. 기존 기관 담당자는 새 기관회원 가입 후 운영자가 기존 권한과 증빙을 대조한다. 이메일 일치만으로 UID를 합치지 않는다. 이미 소유자가 있는 기관은 자동 승인되지 않으며 기존 소유권 이전을 별도 기록·트랜잭션으로 처리한다. 기존 공통 보관소는 `?legacyAccount=1`에서 명시적으로 복원한다.
 
@@ -24,7 +24,7 @@ Node 22.13 이상에서 이 디렉토리의 `npm install`, `npm test`를 실행�
 
 ## 저장과 권한
 
-- 개인회원은 Google·카카오·네이버 SNS로만 가입하며 이름·휴대폰·시도·시군구와 약관이 필수다. 휴대폰 입력은 본인인증이 아니다.
+- 개인회원은 Google·카카오·네이버 SNS로만 가입하며 이름·휴대전화·약관이 필수다. 관심지역의 시도·시군구는 선택이며 둘 중 하나만 저장하지 않는다. 휴대전화 입력은 본인인증이 아니다.
 - 기관 계정은 SNS를 사용하지 않는다. 증빙 제출로 가입을 마치고 승인된 기관에만 운영정보 수정 권한을 받는다. 승인과 멤버십 부여, 심사 이력은 같은 기관 D1의 트리거로 원자 처리한다.
 - 증빙은 PDF/JPG/PNG, 최대 10MiB이며 Supabase 공개 URL을 만들지 않는다. 기관 공개사진 버킷과 별개다. 심사·파일 변경은 revision으로 충돌을 검사한다.
 - 개인 작업공간은 `If-Match` revision이 일치해야 저장된다. 첫 연결에서 기기/서버 자료를 자동 덮어쓰지 않는다. 상담 공유는 선택한 질문·확인 상태만 기본 포함하며 답변/메모는 명시 선택, 주소/연락처는 제외한다.
