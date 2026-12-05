@@ -1,4 +1,6 @@
-# Softm Hannun Firebase API
+# 이전 Softm Hannun Firebase 길찾기 호환 API
+
+> 현재 돌봄한눈 운영 프런트는 Firebase 결제 중단과 독립적인 `https://juyuhannun-directions.softm.workers.dev/directions`를 사용합니다. 이 디렉터리는 응답 계약을 보존하는 호환 구현이며 운영 프런트의 기본 호출 대상이 아닙니다.
 
 돌봄한눈과 주유한눈에서 공통으로 사용하는 네이버 자동차 길찾기 API입니다. 브라우저에는 공개 Firebase 함수 URL만 전달하고, 네이버 API Secret은 Google Secret Manager에만 저장합니다.
 
