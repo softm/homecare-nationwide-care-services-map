@@ -12,6 +12,7 @@ page.on('pageerror',error=>errors.push(error.stack||String(error)));
 try{
  await page.goto(`${site}/care-facility.html?type=daycare&id=${id}`,{waitUntil:'domcontentloaded'});
  await page.locator('.hc-family-detail').waitFor({timeout:20000});
+ assert.equal((await page.locator('.hc-family-decision-grid article').nth(1).locator('span').textContent())?.trim(),'공석');
  assert.equal(await page.locator('.hc-family-tabs [data-family-tab]').count(),7);
  assert.equal(await page.locator('.hc-family-action-dock :is(a,button)').count(),3);
  await page.locator('[data-family-hero]').waitFor();

@@ -13,7 +13,7 @@ const index = JSON.parse(gunzipSync(fs.readFileSync(new URL('../data/nhis/vacanc
 test('top map-all checkbox is replaced with a vacancy search switch', () => {
   assert.doesNotMatch(html, /id="selectAll"|지도 모두 표시/);
   assert.match(html, /id="vacancyOnly"[^>]*role="switch"/);
-  assert.match(html, /공단 공개자료 기준 예상 빈자리/);
+  assert.match(html, /공단 공개자료 기준 공석/);
   assert.doesNotMatch(mapExperience, /results > \.select-tools,[^\n]+route-note/);
   assert.match(mapFocus, /:not\(#vacancyTools\):not\(#list\)/);
 });

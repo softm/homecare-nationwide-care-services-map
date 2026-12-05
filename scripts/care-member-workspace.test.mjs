@@ -51,7 +51,7 @@ test('단일 기관 상세 헤더는 계정 저장 버튼을 표시하지 않는
  const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
  assert.match(source,/storageAction=page==='care-facility'\?'':/);
- assert.match(html,/care-pages\.mjs\?v=20261205-mobile-detail1/);
+ assert.match(html,/care-pages\.mjs\?v=20261206-vacancy-label1/);
 });
 test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼을 제공한다',()=>{
  const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
@@ -172,7 +172,7 @@ test('모바일 기관 상세는 중복 기본정보 제목 없이 핵심 정보
 /** SOFTM-MOBILE-DETAIL-DENSITY END */
 
 /** SOFTM-EXPECTED-VACANCY START 날짜:20261205 : 남녀 현원을 모두 합산하고 실제 이용 가능 여부와 구분하는지 검사 */
-test('전체 상세는 공단 정원과 남녀 현원이 모두 있을 때만 예상 빈자리를 표시한다',()=>{
+test('전체 상세는 공단 정원과 남녀 현원이 모두 있을 때만 공석을 표시한다',()=>{
  const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
  const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
@@ -183,8 +183,8 @@ test('전체 상세는 공단 정원과 남녀 현원이 모두 있을 때만 �
  assert.match(source,/Math\.max\(0,total-current\)/);
  assert.match(source,/공단 공개자료 기준 · 정원/);
  assert.match(source,/className=''/);
- assert.match(source,/\['예상 빈자리',`\$\{vacancy\.value\.toLocaleString\(\)\}명`/);
- assert.ok(source.indexOf("['공개 정원'")<source.indexOf("['현재 이용인원'")&&source.indexOf("['현재 이용인원'")<source.indexOf('...(vacancyMetric?[vacancyMetric]:[])'),'예상 빈자리는 공개 정원의 다음 줄에 배치');
+ assert.match(source,/\['공석',`\$\{vacancy\.value\.toLocaleString\(\)\}명`/);
+ assert.ok(source.indexOf("['공개 정원'")<source.indexOf("['현재 이용인원'")&&source.indexOf("['현재 이용인원'")<source.indexOf('...(vacancyMetric?[vacancyMetric]:[])'),'공석은 공개 정원의 다음 줄에 배치');
  assert.doesNotMatch(source,/<div class="hc-facility-vacancy" role="status">/);
  assert.match(source,/data-facility-common-vacancy/);
  assert.match(source,/facilityVacancyMetric\(null\)/);
@@ -192,7 +192,7 @@ test('전체 상세는 공단 정원과 남녀 현원이 모두 있을 때만 �
  assert.match(source,/정원 \$\{vacancy\.total\.toLocaleString\(\)\}명 − 현원 \$\{vacancy\.current\.toLocaleString\(\)\}명 · 기관 확인 필요/);
  assert.match(source,/실제 이용 가능 여부와 대기 순서는 기관에 확인/);
  assert.match(index,/\['대기',v\.reserved/);
- assert.match(index,/\['예상 빈자리'/);
+ assert.match(index,/\['공석'/);
  assert.doesNotMatch(index,/\['예약',v\.reserved/);
  assert.match(html,/care-pages\.mjs\?v=20261205-facility-badges-inside1/);
  assert.match(css,/\.hc-facility-common-vacancy\[data-known=true\] dd/);
@@ -213,7 +213,7 @@ test('전체 상세의 위치 영역은 네이버 지도와 기관 마커를 직
  assert.match(source,/전체 지도에서 이 기관 보기/);
  assert.match(source,/mapBrowseUrl\(type,row\)/);
  assert.match(source,/care-photos-common\.js\?v=20261205-detail-map-browse2/);
- assert.match(html,/care-decision-summary\.js\?v=20261205-popup-vacancy1/);
+ assert.match(html,/care-decision-summary\.js\?v=20261206-vacancy-label1/);
  assert.match(html,/care-facility-map\.js\?v=20261205-detail-map-link1/);
  assert.match(html,/care-pages\.mjs\?v=20261205-facility-badges-inside1/);
  assert.match(mapSource,/ncpKeyId=etfcybk8vf&submodules=geocoder/);
