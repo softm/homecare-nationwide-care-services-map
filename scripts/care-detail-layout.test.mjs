@@ -185,8 +185,8 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(partial, /준비 중/);
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-reference-card3/);
- assert.match(mapHtml,/care-detail-layout\.js\?v=20261205-mobile-detail1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-category-tabs1/);
+ assert.match(mapHtml,/care-detail-layout\.js\?v=20261206-category-tabs1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
 /** SOFTM-CONTACT-INFO END */
@@ -234,8 +234,8 @@ test('상세 상단은 유형·기관명·주소·핵심지표 순으로 한 번
  assert.doesNotMatch(detailLayoutCss,/\.care-detail-name-row \{[^}]*text-overflow: ellipsis;/);
  assert.match(detailLayoutCss,/\.care-detail-name-bar \{[\s\S]*?display: flex;[\s\S]*?align-items: flex-start;/);
  assert.match(detailLayoutCss,/\.care-detail-full-link \{[\s\S]*?flex: none;[\s\S]*?white-space: nowrap;/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-reference-card3/);
- assert.match(mapHtml,/care-detail-layout\.js\?v=20261205-mobile-detail1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-category-tabs1/);
+ assert.match(mapHtml,/care-detail-layout\.js\?v=20261206-category-tabs1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
  assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-badge-reference3/);
@@ -334,6 +334,9 @@ test('확장 상세는 7개 가로 섹션과 공단 세부자료를 연결한다
  assert.match(mapHtml,/requestIdleCallback/);
  assert.match(detailLayoutCss,/\.care-popup-family-tabs\{[^}]*overflow-x:auto/);
  assert.match(detailLayoutCss,/\.care-popup-family-tabs button\[aria-current="true"\]/);
+ assert.doesNotMatch(detailLayoutCss,/data-detail-expanded="false"\][^\n]*care-popup-family-tabs[^\n]*display:none/);
+ assert.match(detailLayoutJs,/resizeText\.textContent = '상세'/);
+ assert.match(detailLayoutJs,/expanded \? '지도 넓게 보기' : '상세 크게 보기'/);
  assert.match(detailLayoutCss,/SOFTM-DETAIL-INFO-TABS START 날짜:20261204/);
  assert.match(detailLayoutCss,/\.detail-main-tab\.active \{[\s\S]*?background: #00594f;/);
  assert.match(detailLayoutCss,/\.official-tab\.active::after \{ background: #00675c; \}/);
