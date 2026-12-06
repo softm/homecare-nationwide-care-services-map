@@ -18,6 +18,14 @@ function bindDetailBack(link) {
   event.preventDefault();history.back();
  });
 } // SOFTM-DETAIL-BACK 날짜:20261205 : 서비스 내부에서 연 상세는 실제 이전 화면으로, 직접 진입은 링크의 유형별 지도로 복귀
+function mountMapNavToggle(nav) {
+ nav.id='hcPrimaryNav';
+ const button=document.createElement('button');button.type='button';button.className='hc-nav-toggle';button.hidden=true;button.setAttribute('aria-controls',nav.id);button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>메뉴 보기</span>';document.body.append(button);
+ let listOpen=false;
+ const sync=()=>{const next=document.body.dataset.careSheet==='list'||document.body.dataset.careMode==='list';if(!next||next&&!listOpen)document.body.classList.remove('hc-nav-peek');listOpen=next;button.hidden=!next;const expanded=next&&document.body.classList.contains('hc-nav-peek');button.setAttribute('aria-expanded',String(expanded));button.setAttribute('aria-label',expanded?'하단 메뉴 접기':'하단 메뉴 열기');button.querySelector('span').textContent=expanded?'메뉴 접기':'메뉴 보기';};
+ button.addEventListener('click',()=>{document.body.classList.toggle('hc-nav-peek');sync();});
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-care-sheet','data-care-mode']});sync();
+} // SOFTM-MOBILE-LIST-NAV 날짜:20261206 : 목록을 읽을 때 하단 주 메뉴를 접고 작은 버튼으로 다시 열거나 닫기
 let workspaceOwner='',workspaceRevision=0,workspaceReady=false,workspaceSyncing=null,workspaceQueued=false,workspaceScheduled=false,applyingWorkspace=false,retryTimer=0;
 const syncableSession=()=>{const session=currentSession();return session?.user?.onboarding==='complete'?session:null;};
 function resetWorkspaceSync(owner=''){clearTimeout(retryTimer);workspaceOwner=owner;workspaceRevision=0;workspaceReady=false;workspaceSyncing=null;workspaceQueued=false;workspaceScheduled=false;}
@@ -58,7 +66,7 @@ function renderShell(){
  const nav=document.createElement('nav');nav.className='hc-nav';nav.setAttribute('aria-label','주요 서비스');
  nav.innerHTML=[['map',mapTabUrl(type),'지도 찾기'],['match',`care-analysis.html?type=${encodeURIComponent(type||'daycare')}`,'맞춤 찾기'],['saved','care-saved.html','담은 기관'],['records','care-records.html','상담 기록']].map(([key,url,label])=>`<a href="${url}" ${selected===key&&!file?.includes('account')&&!file?.includes('institution')?'aria-current="page"':''}>${icon(key)}<span>${label}</span></a>`).join('');
  document.body.append(nav);
- if(map){const account=document.createElement('a');account.className='hc-account-link hc-map-account';account.href='care-account.html';account.dataset.hcAccount='';account.textContent='로그인';document.body.append(account);}
+ if(map){mountMapNavToggle(nav);const account=document.createElement('a');account.className='hc-account-link hc-map-account';account.href='care-account.html';account.dataset.hcAccount='';account.textContent='로그인';document.body.append(account);}
  // SOFTM-BRAND-CONSISTENCY 날짜:20261121 : 지도와 회원·맞춤·상담 화면에서 동일한 대표 아이콘 사용
  else {const header=document.createElement('header');header.className='hc-header';const brand=`<a class="hc-brand" href="index.html"><img class="hc-brand-icon" src="assets/brand/dolbom-hannun-icon-20261122-tight.png" width="36" height="36" alt="">돌봄한눈</a>`;const detailBack=file==='care-facility.html'?`<a class="hc-detail-back" data-hc-detail-back href="${mapTabUrl(type)}" aria-label="이전 화면으로 돌아가기" title="이전 화면으로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>`:'';header.innerHTML=`${detailBack?`<div class="hc-header-brand-group">${detailBack}${brand}</div>`:brand}<a class="hc-account-link" data-hc-account href="care-account.html">로그인</a>`;document.body.prepend(header);const back=header.querySelector('[data-hc-detail-back]');if(back)bindDetailBack(back);} // SOFTM-DETAIL-BACK 날짜:20261205 : 단일 기관 상세에서 로고 왼쪽에 이전 화면 복귀 버튼 제공
  if(document.body.classList.contains('hc-page')){const footer=document.createElement('footer');footer.className='hc-footer';footer.innerHTML='<span>가족의 선택에 필요한 근거, 돌봄한눈</span><a href="service-guide.html">이용 안내</a><a href="about.html">자료 출처</a><a href="privacy.html">개인정보처리방침</a><a href="institution-signup.html">기관회원</a>';document.body.append(footer);}

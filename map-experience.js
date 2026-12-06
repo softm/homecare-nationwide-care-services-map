@@ -132,19 +132,33 @@
     /** SOFTM-VIEWPORT-RESEARCH END */
     function createBasket(storage, type) {
         const key = `careCompare:v1:${type}`;
-        let ids = [];
-        try { const saved = JSON.parse(storage?.getItem(key) || '[]'); if (Array.isArray(saved)) ids = [...new Set(saved.filter(id => typeof id === 'string'))]; } catch {}
-        const save = () => { try { storage?.setItem(key, JSON.stringify(ids)); } catch {} };
+        const removedKey = `careCompareRemoved:v1:${type}`;
+        let ids = [], removed = new Set();
+        try {
+            const saved = JSON.parse(storage?.getItem(key) || '[]');
+            const savedRemoved = JSON.parse(storage?.getItem(removedKey) || '[]');
+            if (Array.isArray(savedRemoved)) removed = new Set(savedRemoved.map(String));
+            if (Array.isArray(saved)) ids = [...new Set(saved.filter(id => typeof id === 'string'))].filter(id => !removed.has(id));
+        } catch {}
+        const save = (next = ids, trackRemoval = true) => {
+            const normalized = [...new Set(next.map(String))];
+            if (trackRemoval) {
+                ids.filter(id => !normalized.includes(id)).forEach(id => removed.add(id));
+                normalized.forEach(id => removed.delete(id));
+            }
+            ids = normalized;
+            try { storage?.setItem(key, JSON.stringify(ids)); storage?.setItem(removedKey, JSON.stringify([...removed])); } catch {}
+        };
         return {
             has: id => ids.includes(String(id)),
             ids: () => [...ids],
-            toggle(id) { id = String(id); ids = ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]; save(); },
-            clear() { ids = []; save(); },
-            replace(values) { ids = [...new Set(values.map(String))]; save(); }, // SOFTM-BASKET-SHARE 날짜:20260911 : 확인한 공유 목록을 방문 순서대로 한 번에 저장
+            toggle(id) { id = String(id); save(ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]); },
+            clear() { save([]); },
+            replace(values) { save(values); }, // SOFTM-BASKET-SHARE 날짜:20260911 : 확인한 공유 목록을 방문 순서대로 한 번에 저장
             /** SOFTM-BASKET-ORDER START 날짜:20260904 : 사용자가 정한 방문 순서를 세션에 보존하고 없는 기관이나 범위를 벗어난 이동을 차단 */
-            move(id, index) { id = String(id); const from = ids.indexOf(id); if (from < 0 || !Number.isInteger(index) || index < 0 || index >= ids.length) return; ids.splice(from, 1); ids.splice(index, 0, id); save(); },
+            move(id, index) { id = String(id); const from = ids.indexOf(id); if (from < 0 || !Number.isInteger(index) || index < 0 || index >= ids.length) return; const next = [...ids]; next.splice(from, 1); next.splice(index, 0, id); save(next, false); },
             /** SOFTM-BASKET-ORDER END */
-            retain(valid) { ids = ids.filter(id => valid.has(id)); save(); }
+            retain(valid) { save(ids.filter(id => valid.has(id)), false); }
         };
     }
     /** SOFTM-WORKSPACE START 날짜:20260905 : 검색·담은 기관·방문 계획을 독립 상태로 관리해 목록과 지도의 대상을 일치 */
