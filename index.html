@@ -268,7 +268,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <script src="viewport-regions.js?v=20261129-region-fill1"></script> <!-- SOFTM-REGION-FILL 날짜:20261129 : 지역 조회에서 남는 여백이 충분할 때 경계를 한 단계 더 크게 표시 -->
 <!-- SOFTM-VIEWPORT-REGIONS END -->
 <!-- SOFTM-LOCATION-HELP 날짜:20260913 : 읽기 쉽게 나눈 권한 안내를 캐시 갱신으로 적용 -->
-<script src="care-location.js?v=20261202-permission1"></script> <!-- SOFTM-LOCATION-PERMISSION 날짜:20261202 : 기존 허용의 빠른 확인과 첫 Android 권한창 대기를 분리 -->
+<script src="care-location.js?v=20261206-fast1"></script> <!-- SOFTM-LOCATION-FAST 날짜:20261206 : 자동 확인은 허용된 저정밀 위치만 5초 기다리고 수동 요청도 최대 대기를 단축 -->
 <script src="naver-geocoder.js?v=20260905-3"></script> <!-- SOFTM-INSTITUTION-ADDRESS 날짜:20260905 : 두 지도에 법정동 상세주소 보완을 함께 적용 -->
 <script src="nhis-static-data.js?v=20261206-remaining-slots1"></script><!-- SOFTM-VACANCY-FILTER 날짜:20261205 : 남은자리 검색 인덱스 로더를 캐시 없이 적용 -->
 <script src="photo-viewer.js?v=20260910-photos1"></script> <!-- SOFTM-PHOTO-VIEWER 날짜:20260910 : 공용 확대창에서 비교 중인 사진의 소속 기관도 표시 -->
@@ -1170,7 +1170,7 @@ async function useCurrentLocation(initial=false,fallbackToMap=false,grantedPoint
  if(initial){initialLocationViewport=careViewportKey();clearTimeout(refreshTimer);showLoading('현재 위치를 확인하는 중','위치를 확인한 뒤 주변 기관을 조회합니다.',true);setStatus('현재 위치 확인 중','지도에서 지역을 이동하거나 바로 검색할 수 있습니다.')}else showLoading('현재 위치를 확인하는 중','공식 데이터 목록은 이미 사용할 수 있습니다.');
  /** SOFTM-INITIAL-LOADING END */
  try{
-  const point=grantedPoint||await CareLocation.request({isCurrent:()=>query.current(),quick:initial}); // SOFTM-QUICK-LOCATION 날짜:20261124 : 자동 첫 위치 확인만 6.5초로 제한하고 내 위치 버튼은 기존 정밀 재시도 유지
+  const point=grantedPoint||await CareLocation.request({isCurrent:()=>query.current(),quick:initial}); // SOFTM-LOCATION-FAST 날짜:20261206 : 자동 확인은 권한이 이미 허용된 저정밀 위치만 5초 기다림
   if(!query.current())return;
   if(initial)showLoading('현재 위치를 찾았습니다','주변 기관을 조회하고 있습니다.',true);else hideLoading(); // SOFTM-INITIAL-LOADING 날짜:20261026 : 위치 성공 직후 0건 화면이 다시 보이지 않도록 기관 조회 단계로 이어서 표시
   globalThis.CareRegionEntry?.hide();globalThis.CareRegionEntry?.automatic();initialLocationViewport=null;setBase(point,'현재 위치',true,true); // SOFTM-LOCATION-PREVIEW 날짜:20260913 : 위치 성공 시 주변 조회를 정상 재개
