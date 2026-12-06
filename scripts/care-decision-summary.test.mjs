@@ -91,7 +91,7 @@ const hiddenReviewHtml = renderReview(base, 'daycare', { hideReview: true });
 assert.doesNotMatch(hiddenReviewHtml, /care-decision-review|상담할 때 확인하기|검색자료 기준/);
 assert.match(hiddenReviewHtml, /care-decision-grid/);
 assert.match(renderReview(base, 'daycare', { hideReview: true, vacancy: 2 }), /예상 빈자리[\s\S]*?>2<\/b><span>\/ 49명/);
-assert.match(renderReview(base, 'daycare', { hideReview: true, vacancy: 0 }), /예상 빈자리[\s\S]*?기관 확인/);
+assert.match(renderReview(base, 'daycare', { hideReview: true, vacancy: 0 }), /등록 정원[\s\S]*?>49<\/b><span>명/);
 const missingReview = renderReview({ ...base, staffMissing: true, ey: null }, 'daycare');
 assert.match(missingReview, /care-review-missing.*공개자료 미확인.*평가연도 · 요양보호사/s);
 assert.doesNotMatch(renderReview({ ...base, cw: 0, rn: 0, pt: 0, ot: 0 }, 'home-care'), /care-review-missing|추가 등록 인력/);
@@ -127,12 +127,17 @@ for (const score of [0, 86.35, 100]) {
 }
 for (const score of [null, undefined, -1, 101, NaN]) {
  const html = renderReview({ ...base, es: score }, 'daycare');
- assert.match(html, /공단 평가[\s\S]*?총점 미공개/);
+ assert.match(html, /공단 평가[\s\S]*?aria-label="A등급"/);
+ assert.doesNotMatch(html, /총점 미공개/);
  assert.doesNotMatch(html, /<meter/);
 }
-const unknownVacancy = renderReview(base, 'daycare', { vacancy:null });
-assert.match(unknownVacancy, /예상 빈자리[\s\S]*?기관 확인[\s\S]*?\/ 49명/);
-assert.doesNotMatch(unknownVacancy, /예상 빈자리[\s\S]*?>0<\/b>/);
+const unknownVacancy = renderReview(base, 'daycare', { vacancy:null, hideReview:true });
+assert.match(unknownVacancy, /등록 정원[\s\S]*?>49<\/b><span>명/);
+assert.doesNotMatch(unknownVacancy, /예상 빈자리|기관 확인|미확인/);
+const confirmedOnly = renderReview({ z:28, cw:4 }, 'daycare', { vacancy:null, hideReview:true });
+assert.match(confirmedOnly, /care-decision-highlight-single[\s\S]*?<dt>등록 정원<\/dt>[\s\S]*?>28<\/b><span>명/);
+assert.doesNotMatch(confirmedOnly, /공단 평가|예상 빈자리|기관 확인|총점 미공개|수집 자료 기준/);
+assert.doesNotMatch(renderReview({ cw:4 }, 'home-care', { hideReview:true }), /care-decision-highlight-grid|공단 평가|미확인/);
 assert.doesNotMatch(renderReview({ ...base, es: 86.35 }, 'nursing-hospital'), /공단 평가|평가총점|<meter/);
 /** SOFTM-POPUP-REFERENCE-CARD END */
 
