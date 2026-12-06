@@ -153,6 +153,7 @@ body.care-map-page.care-initial-location-loading #mapLoading small { display:blo
  body.care-mobile-focus-active:is(.care-focus-list,.care-focus-saved) .care-mobile-focus-dock button[aria-expanded="true"] { background:#dceae4b3; color:#245a50; }
  body.care-mobile-focus-active:is(.care-focus-list,.care-focus-saved) .care-mobile-focus-dock [aria-expanded="true"] svg { color:inherit; }
  body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"].care-focus-list .layout #list { padding-bottom:6px!important; scroll-padding-bottom:64px; }
+ body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"].care-focus-list[data-care-sheet="list"] .layout #list { padding-bottom:74px!important; scroll-padding-bottom:74px; } /* SOFTM-LIST-DOCK-CLEARANCE 날짜:20261206 : 전체 목록 마지막 카드도 하단 메뉴 위까지 스크롤되게 함 */
  body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"].care-focus-list[data-care-sheet="split"] #list > .row { padding-bottom:68px; align-self:stretch; height:100%; max-height:100%; box-sizing:border-box; }
  body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"].care-focus-list[data-care-sheet="split"] .layout #list { padding-bottom:6px!important; }
  body.care-mobile-focus-active.care-focus-list:is([data-care-sheet="map"],[data-care-sheet="focus"]) .care-mobile-focus-dock { bottom:calc(var(--care-focus-bottom) + 68px); }
@@ -189,7 +190,7 @@ body.care-map-page.care-initial-location-loading #mapLoading small { display:blo
 
 /** SOFTM-LIST-OVERLAY START 날짜:20261007 : 메뉴용 바깥 여백 없이 카드 위에 겹치고 광고는 기관 카드와 같은 높이 안에서 표시 */
 @media(max-width:1000px) {
- body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"].care-focus-list[data-care-workspace][data-care-sheet="split"]:not(.care-sheet-dragging) .layout>.results { height:360px!important; }
+ body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"].care-focus-list[data-care-workspace][data-care-sheet="split"]:not(.care-sheet-dragging) .layout>.results { bottom:calc(var(--care-focus-bottom) + 74px)!important; height:360px!important; } /* SOFTM-LIST-DOCK-CLEARANCE 날짜:20261206 : 분할 목록 패널을 하단 메뉴 위로 올려 카드 핵심정보가 메뉴 뒤에 가려지지 않게 함 */
  body.care-mobile-focus-active.care-focus-list .care-mobile-focus-dock { bottom:calc(var(--care-focus-bottom) + 8px); }
  body.care-mobile-focus-active.care-focus-list:is([data-care-sheet="map"],[data-care-sheet="focus"]) .care-mobile-focus-dock { bottom:calc(var(--care-focus-bottom) + 68px); }
  body.stitch-desktop.care-map-page[data-care-mode="map"][data-care-workspace="search"][data-care-sheet="split"] #list > :is(.list-ad-slot,.partner-list-ad) { box-sizing:border-box; align-self:stretch; height:100%; min-height:0; max-height:100%; padding:10px 10px 68px; overflow-y:auto; justify-content:flex-start; }
