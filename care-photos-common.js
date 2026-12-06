@@ -63,7 +63,7 @@ export function thumbnail(photo, { viewer = false } = {}) {
     return figure;
 }
 let compareDialog, compareToken = 0;
-export function openComparison({ rows, type, opener, title = '담은 기관 사진 비교' }) {
+export function openComparison({ rows, type, opener, onList, title = '담은 기관 사진 비교' }) {
     if (!rows.length) return;
     if (compareDialog?.open) compareDialog.close();
     compareDialog?.remove();
@@ -73,6 +73,11 @@ export function openComparison({ rows, type, opener, title = '담은 기관 사�
     dialog.setAttribute('aria-labelledby', 'carePhotoCompareTitle');
     dialog.innerHTML = `<header class="care-photo-dialog-head"><div><h2 id="carePhotoCompareTitle">${escapeHtml(title)}</h2><p>공단 등록사진 · 제목 기준 분류 · 등록일은 촬영일과 다를 수 있습니다.</p></div><button type="button" data-photo-close autofocus>닫기</button></header><div class="care-photo-categories" role="group" aria-label="사진 공간 분류">${groups.map((group, i) => `<button type="button" aria-pressed="${i === 0}" data-photo-group="${escapeHtml(group)}">${group}</button>`).join('')}</div><div class="care-photo-columns" tabindex="0" aria-label="기관별 사진 비교, 좌우로 이동"></div>`;
     document.body.append(dialog);
+    if(onList){
+        const toggle=document.createElement('button');toggle.type='button';toggle.textContent='목록비교';toggle.dataset.photoListToggle='';
+        toggle.onclick=()=>{dialog.close();onList();};
+        dialog.querySelector('[data-photo-close]').before(toggle);
+    }
     const columns = dialog.querySelector('.care-photo-columns');
     let group = '전체';
     const entries = rows.map(row => {

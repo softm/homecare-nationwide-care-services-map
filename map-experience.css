@@ -919,3 +919,6 @@ body.stitch-desktop.care-map-page .row .care-row-save-group > button[aria-presse
  body.care-map-page[data-care-workspace="search"] .care-sheet-action { font-size:11px; }
  body.care-map-page.care-map-focus.care-focus-list .results .care-sheet-handle { display:grid!important; }
 }
+
+/* SOFTM-ROUTE-COMPARE 날짜:20261206 : 경로 편집 중에도 비교로 이동 */
+.care-route-actions:not([hidden]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }

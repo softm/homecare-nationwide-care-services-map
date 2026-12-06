@@ -255,7 +255,7 @@
         tabs.querySelector('[data-saved-count]').textContent = selected.length;
         document.querySelectorAll('[data-popup-saved-count]').forEach(node => { node.textContent = selected.length; }); // SOFTM-INFO-SHEET 날짜:20260917 : 팝업에서 담은 결과와 바로가기 기관 수를 즉시 연결
         bar.querySelector('.care-basket-count').textContent = `${selected.length}곳`;
-        bar.querySelector('[data-basket-open]').disabled = selected.length < 2; // SOFTM-GUIDED-COMPARE 날짜:20261119 : 비교가 의미 있는 두 곳부터 세 곳 선택 화면을 열도록 안내
+        bar.querySelectorAll('[data-basket-open]').forEach(button=>{button.disabled=selected.length<2;}); // SOFTM-GUIDED-COMPARE 날짜:20261119 : 비교가 의미 있는 두 곳부터 세 곳 선택 화면을 열도록 안내
         bar.querySelector('[data-route-edit]').disabled = !selected.length;
         bar.querySelector('[data-basket-clear]').hidden = !selected.length;
         bar.querySelector('.care-saved-empty').hidden = !!selected.length;
@@ -1129,7 +1129,7 @@
         <!-- SOFTM-ORIGIN-COMPACT END -->
         <div class="care-saved-empty"><span aria-hidden="true">♡</span><h3>관심 있는 기관을 먼저 담아 주세요</h3><p>기관 찾기에서 ‘비교에 담기’를 누르면 여기에 모입니다.</p><button type="button" data-workspace="search">기관 찾기</button></div>
         <p class="care-order-help">⠿ 손잡이를 끌어 방문 순서를 바꿀 수 있습니다.</p><span class="care-drag-help" id="careBasketDragHelp">손잡이를 끌거나 방향키로 순서를 바꿉니다. Esc를 누르면 이동을 취소합니다.</span><ol class="care-basket-items" aria-label="담은 기관 방문 순서"></ol><p class="care-order-status" role="status"></p>
-        <div class="care-saved-footer"><div class="care-saved-actions"><button type="button" class="care-primary" data-basket-open>비교하기</button><button type="button" data-route-edit>경로탐색</button></div><div class="care-route-actions" hidden><button type="button" class="care-primary" data-route-run>경로탐색</button></div></div>`;
+        <div class="care-saved-footer"><div class="care-saved-actions"><button type="button" class="care-primary" data-basket-open>비교하기</button><button type="button" data-route-edit>경로탐색</button></div><div class="care-route-actions" hidden><button type="button" class="care-primary" data-basket-open>비교하기</button><button type="button" data-route-run>경로탐색</button></div></div>`;
         /** SOFTM-CARE-INSIGHTS START 날짜:20260910 : 두 지도의 담은 기관에서 설명과 상담 질문으로 바로 진입 */
         const insightsPanel = document.createElement('details');
         insightsPanel.className = 'care-insights';

@@ -1,6 +1,6 @@
 import { searchTools } from './search-tools.js?v=20260911-mapfirst1'; // SOFTM-SEARCH-TOOLS 날짜:20260911 : 검색 보조 기능의 배치 위치를 공유
 /** SOFTM-PHOTO-MAP START 날짜:20260910 : 두 지도의 현재 검색조건과 담은 기관 순서를 공용 사진 탐색·비교에 전달 */
-import { openComparison } from './care-photos-common.js?v=20260910-1';
+import { openComparison } from './care-photos-common.js?v=20261206-compare-toggle1';
 import { saveScope, captureScope } from './care-photo-scope.js?v=20260930-direct1'; // SOFTM-PHOTO-DIRECT 날짜:20260930 : 지도와 목록의 사진 범위 전달을 공용 처리
 function mount() {
     const actions = document.querySelector('.care-saved-actions');
@@ -39,10 +39,17 @@ function mount() {
     if (heading) searchTools(heading).append(link); // SOFTM-SEARCH-TOOLS 날짜:20260911 : 사진 찾기를 목록을 가리지 않는 공용 도구로 이동
     else document.querySelector('.results').prepend(link);
     link.after(status);
-    const button = document.createElement('button'); button.type = 'button'; button.textContent = '사진 비교';
-    button.dataset.photoCompare = '';
-    button.addEventListener('click', () => openComparison({ rows: window.CareMapExperience.rows(), type, opener: button }));
-    actions.append(button);
+    const button=document.createElement('button');button.type='button';button.textContent='사진비교';button.dataset.photoCompare='';
+    button.addEventListener('click',()=>{
+        const layer=document.getElementById('compareLayer');
+        const inComparison=layer&&!layer.hidden;
+        const rows=inComparison?window.CareComparePhotoRows?.()||[]:window.CareMapExperience.rows();
+        openComparison({rows,type,opener:button,onList:()=>{
+            if(!inComparison)document.querySelector('#careSavedPanel [data-basket-open]')?.click();
+            else button.focus({preventScroll:true});
+        }});
+    });
+    document.querySelector('#compareLayer .compare-actions').prepend(button);
     return true;
 }
 if (!mount()) {
