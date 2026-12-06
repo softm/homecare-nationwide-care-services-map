@@ -13,9 +13,9 @@ const index = JSON.parse(gunzipSync(fs.readFileSync(new URL('../data/nhis/vacanc
 test('top map-all checkbox is replaced with a capacity headroom switch', () => {
   assert.doesNotMatch(html, /id="selectAll"|지도 모두 표시/);
   assert.match(html, /id="vacancyOnly"[^>]*role="switch"/);
-  assert.match(html, /정원 여유/);
-  assert.match(html, /정원 대비 인원차 기준/);
-  assert.match(html, /실제 공석 여부는 기관에 확인/);
+  assert.match(html, /남은자리/);
+  assert.match(html, /공개 정원−현원 기준/);
+  assert.match(html, /이용 가능 여부는 기관에 확인/);
   assert.doesNotMatch(mapExperience, /results > \.select-tools,[^\n]+route-note/);
   assert.match(mapFocus, /:not\(#vacancyTools\):not\(#list\)/);
 });
@@ -46,7 +46,7 @@ test('map and list cards distinguish calculated headroom from actual vacancies',
   assert.match(html, /await prepareVacancyCards\(\)/);
   assert.match(decisionSummary, /\.care-decision-vacancy/);
   assert.match(decisionSummary, /\.care-decision-capacity/);
-  assert.match(fs.readFileSync(new URL('../care-decision-summary.js', import.meta.url), 'utf8'), /정원 대비 인원차[\s\S]*실제 공석 아님/);
+  assert.match(fs.readFileSync(new URL('../care-decision-summary.js', import.meta.url), 'utf8'), /남은자리[\s\S]*이용 가능 여부는 기관 확인/);
   assert.doesNotMatch(mapExperience, /\.care-result-vacancy/);
 });
 
@@ -58,5 +58,6 @@ test('Hyomyeong public figures keep occupants, headroom, and staff totals separa
   assert.deepEqual({ capacity: detail.capacity.capacity, current, male: detail.capacity.current.male, female: detail.capacity.current.female, headroom, staffTotal }, { capacity: 33, current: 25, male: 11, female: 14, headroom: 8, staffTotal: 11 });
   const pages = fs.readFileSync(new URL('../care-pages.mjs', import.meta.url), 'utf8');
   assert.match(pages, /공개 총인원[\s\S]*공단 인력현황 종사자 합계/);
-  assert.match(pages, /정원 대비 인원차[\s\S]*실제 공석 아님/);
+  assert.match(pages, /남은자리[\s\S]*이용 가능 여부는 기관 확인/);
 });
+// SOFTM-REMAINING-SLOTS 날짜:20261206 : 공개자료의 남은자리 명칭과 최신 자산을 화면 전반에서 일치
