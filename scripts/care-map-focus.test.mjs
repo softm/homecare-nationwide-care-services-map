@@ -70,6 +70,11 @@ test('모바일 전체 지도 필터 칩은 짧은 문구와 작은 아이콘을
  assert.match(mobileFocusCss,/care-mobile-focus-chips button \{ min-height:38px; padding:4px 10px 4px 5px/);
  assert.match(mobileFocusCss,/care-mobile-focus-chips svg \{ width:20px; height:20px; padding:5px/);
 });
+test('분할 목록 패널은 하단 메뉴 위에 배치해 카드 정보를 가리지 않는다',()=>{
+ assert.match(mobileFocusCss,/care-focus-list\[data-care-workspace\]\[data-care-sheet="split"\]:not\(\.care-sheet-dragging\) \.layout>\.results \{[^}]*bottom:calc\(var\(--care-focus-bottom\) \+ 74px\)!important;[^}]*height:360px!important/);
+ assert.match(mobileFocusCss,/care-focus-list\[data-care-sheet="list"\] \.layout #list \{[^}]*padding-bottom:74px!important;[^}]*scroll-padding-bottom:74px/);
+ assert.match(mapHtml,/care-mobile-focus\.css\?v=20261206-dock-clearance1/);
+});
 /** SOFTM-RESET-VISIBILITY START 날짜:20261118 : 비활성 초기화가 빈 화면에서 계속 보이는 회귀를 방지 */
 test('조건 초기화는 적용 조건이 있을 때만 표시한다',()=>{
  assert.match(stitchControlsSource,/reset\.hidden = true/);
