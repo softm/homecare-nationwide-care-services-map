@@ -56,7 +56,7 @@
         metrics.push({ key: 'designated', label: type === 'nursing-hospital' ? '개설일' : '지정·개설일', help: '공개자료 기준' });
         if (type === 'welfare-equipment') metrics.push({ key: 'availability', label: '품목·배송', help: '재고와 배송지역' });
         else if (type === 'nursing-hospital') metrics.push({ key: 'availability', label: '입원 가능 여부', help: '병실·진료 확인' });
-        else metrics.push({ key: 'availability', label: '이용 가능 여부', help: '빈자리·대기기간' });
+        else metrics.push({ key: 'availability', label: '이용 가능 여부', help: '실제 공석·대기기간은 기관 확인' });
         metrics.unshift({ key: 'cost', label: '월 예상 본인부담금', help: '이용 조건에 따른 비용 예측' });
         return metrics;
     }

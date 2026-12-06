@@ -176,7 +176,7 @@
             const evaluationCard = gradeValue || score ? `<div class="care-decision-highlight care-decision-highlight-evaluation"><dt>공단 평가</dt><dd>${gradeValue ? `<b class="care-decision-grade" aria-label="${escape(gradeValue)}등급">${escape(gradeValue)}</b>` : ''}${score ? `<span class="care-decision-score-value">${score}</span>` : ''}</dd>${evaluationMeta ? `<span class="care-decision-highlight-meta">${escape(evaluationMeta)}</span>` : ''}</div>` : '';
             const vacancyCard = capacityCell && capacity > 0 ? vacancyValue === null
                 ? `<div class="care-decision-highlight care-decision-highlight-capacity"><dt>등록 정원</dt><dd><b>${capacity.toLocaleString()}</b><span>명</span></dd></div>`
-                : `<div class="care-decision-highlight care-decision-highlight-vacancy"><dt>예상 빈자리</dt><dd><b>${vacancyValue.toLocaleString()}</b><span>/ ${capacity.toLocaleString()}명</span></dd></div>` : '';
+                : `<div class="care-decision-highlight care-decision-highlight-vacancy"><dt>정원 대비 인원차</dt><dd><b>${vacancyValue.toLocaleString()}</b><span>/ 정원 ${capacity.toLocaleString()}명</span></dd><span class="care-decision-highlight-meta">공개 정원−현원 · 실제 공석 아님</span></div>` : '';
             const highlightCards = `${evaluationCard}${vacancyCard}`;
             evaluation = highlightCards ? `<dl class="care-decision-highlight-grid${evaluationCard && vacancyCard ? '' : ' care-decision-highlight-single'}">${highlightCards}</dl>` : '';
         }
@@ -185,7 +185,7 @@
             const score = showListScore && label === '공단 평가'
                 ? `<span class="care-list-evaluation-score"> · ${evaluationScore(c) ?? '총점 미공개'}</span>` : '';
             const vacancyValue = label === '등록 정원' && Number.isFinite(Number(vacancy)) && Number(vacancy) > 0 ? Math.trunc(Number(vacancy)) : null;
-            const vacancyHtml = vacancyValue === null ? '' : `<span class="care-decision-vacancy" title="공단 공개 정원·현원 기준이며 실제 이용 가능 여부는 기관 확인이 필요합니다." aria-label="공단 공개자료 기준 공석 ${vacancyValue.toLocaleString()}명. 실제 이용 가능 여부는 기관 확인 필요"><span>공석</span><b>${vacancyValue.toLocaleString()}명</b></span>`;
+            const vacancyHtml = vacancyValue === null ? '' : `<span class="care-decision-vacancy" title="공단 공개 정원에서 공개 현원을 뺀 산술 차이이며 실제 공석이 아닙니다." aria-label="공단 공개 정원 대비 인원차 ${vacancyValue.toLocaleString()}명. 실제 공석 아님"><span>정원 대비</span><b>${vacancyValue.toLocaleString()}명</b></span>`;
             return `<div class="care-decision-cell"><dt>${escape(label)}</dt><dd${vacancyHtml?' class="care-decision-capacity"':''}>${escape(value)}${score}${vacancyHtml}</dd>${detail ? `<span class="care-decision-context">${escape(detail)}</span>` : ''}</div>`;
         }).join('');
         /** SOFTM-LIST-SCORE END */
