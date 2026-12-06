@@ -906,3 +906,16 @@ body.stitch-desktop.care-map-page .row .care-row-save-group > button::before { c
 body.stitch-desktop.care-map-page .row .care-row-save-group > .care-basket-button { --care-row-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14M12 5v14' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
 body.stitch-desktop.care-map-page .row .care-row-save-group > button[aria-pressed="true"] { --care-row-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 12 4 4L19 6' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 /** SOFTM-ROW-ICONS END */
+/* SOFTM-SHEET-FILTER 날짜:20261206 : 남은자리 필터를 전체 목록 행동과 같은 헤더에 배치 */
+@media(max-width:1000px) and (orientation:portrait) {
+ body.stitch-desktop.care-map-page:not([data-care-mode="list"])[data-care-workspace="search"] #vacancyTools:not([hidden]) { position:absolute; top:12px; right:110px; z-index:2; padding:0; width:auto; min-height:38px; background:transparent; border:0; }
+ body.care-map-page #vacancyTools .vacancy-switch { gap:4px; min-height:38px; }
+ body.care-map-page #vacancyTools .vacancy-switch-track { flex-basis:32px; width:32px; height:20px; }
+ body.care-map-page #vacancyTools .vacancy-switch-track::after { width:14px; height:14px; }
+ body.care-map-page #vacancyTools input:checked + .vacancy-switch-track::after { transform:translateX(12px); }
+ body.care-map-page #vacancyTools .vacancy-switch-copy b { font-size:11px; white-space:nowrap; }
+ body.care-map-page[data-care-workspace="search"] .care-sheet-summary { max-width:calc(100% - 90px); gap:3px; white-space:nowrap; font-size:12px; }
+ body.care-map-page[data-care-workspace="search"] .care-sheet-count { font-size:16px; padding:2px 5px; }
+ body.care-map-page[data-care-workspace="search"] .care-sheet-action { font-size:11px; }
+ body.care-map-page.care-map-focus.care-focus-list .results .care-sheet-handle { display:grid!important; }
+}

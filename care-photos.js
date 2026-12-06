@@ -55,12 +55,12 @@ function syncBasket() {
         if (tile) {
             button.removeAttribute('aria-pressed'); button.disabled = saved;
             button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4Z" fill="${saved ? 'currentColor' : 'none'}"/></svg>`; // SOFTM-PHOTO-OVERLAY 날짜:20260911 : 담기 상태는 작은 북마크 아이콘으로 표시해 사진을 가리지 않음
-            button.setAttribute('aria-label', `${name} ${saved ? '이미 비교함에 담은 기관' : '기관 비교함에 담기'}`);
+            button.setAttribute('aria-label', `${name} ${saved ? '이미 비교함에 담은 기관' : '기관 비교함 담기'}`);
             button.title = saved ? '같은 기관은 비교함에 한 번만 담깁니다. 기관별 보기에서 뺄 수 있습니다.' : '이 사진의 기관 1곳을 비교함에 담습니다.';
         } else {
             button.disabled = false; button.setAttribute('aria-pressed', String(saved));
             button.textContent = saved ? '기관 빼기' : '+ 기관 담기';
-            button.setAttribute('aria-label', `${name} ${saved ? '비교함에서 빼기' : '비교함에 담기'}`);
+            button.setAttribute('aria-label', `${name} ${saved ? '비교함에서 빼기' : '비교함 담기'}`);
         }
     });
     /** SOFTM-PHOTO-SAVE-UNIT END */
@@ -126,7 +126,7 @@ function renderGallery() {
         const body = document.createElement('div'); body.className = 'care-photo-card-body';
         /** SOFTM-PHOTO-OVERLAY START 날짜:20260911 : 사진벽을 유지하고 기관명과 행동을 위아래로 분리해 겹침을 방지 */
         figure.querySelector('figcaption').classList.add('care-photo-caption-hidden');
-        body.innerHTML = `<h3 title="${escapeHtml(row.n)}">${escapeHtml(row.n)}</h3><div class="care-photo-card-actions"><a href="${escapeHtml(mapUrl(type, row))}" rel="nofollow" aria-label="${escapeHtml(row.n)} 지도 보기" title="지도 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></a><button type="button" data-photo-save="${escapeHtml(row.i)}" data-photo-compact aria-label="${escapeHtml(row.n)} 기관 비교함에 담기"></button></div>`;
+        body.innerHTML = `<h3 title="${escapeHtml(row.n)}">${escapeHtml(row.n)}</h3><div class="care-photo-card-actions"><a href="${escapeHtml(mapUrl(type, row))}" rel="nofollow" aria-label="${escapeHtml(row.n)} 지도 보기" title="지도 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></a><button type="button" data-photo-save="${escapeHtml(row.i)}" data-photo-compact aria-label="${escapeHtml(row.n)} 기관 비교함 담기"></button></div>`;
         card.append(figure, body); host.append(card);
         /** SOFTM-PHOTO-OVERLAY END */
     }

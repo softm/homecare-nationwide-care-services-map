@@ -23,3 +23,13 @@
   .care-list-cost > dd b { font-size: 16px; }
 }
 /** SOFTM-LIST-COST END */
+/* SOFTM-MAP-CARD-FIT 날짜:20261206 : 좁은 지도 카드의 금액과 남은자리 줄바꿈 공간 확보 */
+body:not([data-care-mode="list"]) #list .row { container-type:inline-size; }
+body.stitch-desktop.care-map-page:not([data-care-mode="list"])[data-care-workspace="search"] #list .row .care-row-actions { display:grid; grid-template-columns:minmax(70px,1fr) minmax(140px,1.5fr); }
+body.stitch-desktop.care-map-page:not([data-care-mode="list"]) #list .row .stitch-phone { grid-column:2; white-space:nowrap; }
+@container (max-width: 480px) {
+  body.stitch-desktop.care-map-page:not([data-care-mode="list"])[data-care-workspace="search"] #list .care-list-evidence-nhis .care-decision-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #list .care-decision-vacancy { max-width:100%; box-sizing:border-box; flex-wrap:wrap; white-space:normal; }
+  #list .care-list-cost > dd { white-space:normal; }
+  #list .care-list-cost > dd b { display:inline-block; max-width:100%; overflow-wrap:anywhere; }
+}
