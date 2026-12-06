@@ -171,10 +171,14 @@
             const capacityCell = capacityIndex >= 0 ? cells.splice(capacityIndex, 1)[0] : null;
             const capacity = count(c.z);
             const vacancyValue = Number.isFinite(Number(vacancy)) && Number(vacancy) > 0 ? Math.trunc(Number(vacancy)) : null;
-            const gradeValue = /^[A-E]$/.test(String(c.g || '')) ? String(c.g) : grade.value;
-            const vacancyCard = capacityCell ? `<div class="care-decision-highlight care-decision-highlight-vacancy"><dt>예상 빈자리</dt><dd><b>${vacancyValue === null ? '기관 확인' : vacancyValue.toLocaleString()}</b><span>${capacity > 0 ? `/ ${capacity.toLocaleString()}명` : ''}</span></dd>${vacancyValue === null ? '<span class="care-decision-highlight-meta">공개 현원 기준 미확인</span>' : ''}</div>` : '';
-            const evaluationCard = `<div class="care-decision-highlight care-decision-highlight-evaluation"><dt>공단 평가</dt><dd><b class="care-decision-grade" aria-label="${escape(grade.value)}">${escape(gradeValue)}</b><span class="care-decision-score-value">${score ?? '총점 미공개'}</span></dd><span class="care-decision-highlight-meta">${escape(grade.detail)}</span></div>`;
-            evaluation = `<dl class="care-decision-highlight-grid${vacancyCard ? '' : ' care-decision-highlight-single'}">${evaluationCard}${vacancyCard}</dl>`;
+            const gradeValue = /^[A-E]$/.test(String(c.g || '')) ? String(c.g) : null;
+            const evaluationMeta = /^\d{4}$/.test(String(c.ey || c.ev?.year || '')) ? `${c.ey || c.ev.year}년 평가` : '';
+            const evaluationCard = gradeValue || score ? `<div class="care-decision-highlight care-decision-highlight-evaluation"><dt>공단 평가</dt><dd>${gradeValue ? `<b class="care-decision-grade" aria-label="${escape(gradeValue)}등급">${escape(gradeValue)}</b>` : ''}${score ? `<span class="care-decision-score-value">${score}</span>` : ''}</dd>${evaluationMeta ? `<span class="care-decision-highlight-meta">${escape(evaluationMeta)}</span>` : ''}</div>` : '';
+            const vacancyCard = capacityCell && capacity > 0 ? vacancyValue === null
+                ? `<div class="care-decision-highlight care-decision-highlight-capacity"><dt>등록 정원</dt><dd><b>${capacity.toLocaleString()}</b><span>명</span></dd></div>`
+                : `<div class="care-decision-highlight care-decision-highlight-vacancy"><dt>예상 빈자리</dt><dd><b>${vacancyValue.toLocaleString()}</b><span>/ ${capacity.toLocaleString()}명</span></dd></div>` : '';
+            const highlightCards = `${evaluationCard}${vacancyCard}`;
+            evaluation = highlightCards ? `<dl class="care-decision-highlight-grid${evaluationCard && vacancyCard ? '' : ' care-decision-highlight-single'}">${highlightCards}</dl>` : '';
         }
         /** SOFTM-LIST-SCORE START 날짜:20261129 : 독립 목록의 등급 셀에 총점을 두고 요양병원·상세·기타 요약 지표에는 추가하지 않음 */
         const html = cells.map(({ label, value, detail }) => {
