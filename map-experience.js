@@ -243,7 +243,7 @@
     /** SOFTM-ROW-GROUP START 날짜:20261007 : 목록에서 담기와 보기를 같은 높이에 두기 위해 짧은 버튼을 지원 */
     function button(row, compact = false) {
         const active = basket?.has(row.i) || false;
-        return `<button type="button" class="care-basket-button" data-care-basket="${escape(row.i)}" ${compact ? 'data-care-basket-compact' : ''} aria-pressed="${active}" aria-label="${escape(row.n)} ${active ? '비교함에서 빼기' : '비교에 담기'}">${compact ? (active ? '빼기' : '담기') : (active ? '✓ 비교에서 빼기' : '+ 비교에 담기')}</button>`;
+        return `<button type="button" class="care-basket-button" data-care-basket="${escape(row.i)}" ${compact ? 'data-care-basket-compact' : ''} aria-pressed="${active}" aria-label="${escape(row.n)} ${active ? '비교함에서 빼기' : '비교에 담기'}">${compact ? (active ? '✓' : '+') : (active ? '✓ 비교에서 빼기' : '+ 비교에 담기')}</button>`;
     }
     /** SOFTM-ROW-GROUP END */
     function evaluationLabel(row) { if(options?.source==='hira'||options?.type==='nursing-hospital')return '심평원 의료기관 개설현황';const grade=row.g||row.ev?.grade,year=row.ey||row.ev?.year,yearText=year?`${year}년`:'평가연도 미확인';return ['A','B','C','D','E'].includes(grade)?`기관 평가 ${grade}등급 · ${yearText}`:grade==='N'?'신설·미평가':'기관 평가 미확인'; } // SOFTM-COMPARE-EVIDENCE 날짜:20261118 : 비교함 목록에서도 평가연도와 심평원 자료 구분을 유지
@@ -275,7 +275,7 @@
             const active = basket.has(node.dataset.careBasket), row = rowById.get(node.dataset.careBasket);
             node.setAttribute('aria-pressed', String(active));
             node.setAttribute('aria-label', `${row?.n || '기관'} ${active ? '비교함에서 빼기' : '비교에 담기'}`);
-            node.textContent = node.hasAttribute('data-care-basket-compact') ? (active ? '빼기' : '담기') : (active ? '✓ 비교에서 빼기' : '+ 비교에 담기'); // SOFTM-BASKET-HIGHLIGHT 날짜:20261206 : 목록 버튼은 현재 상태보다 누르면 실행될 담기·빼기 행동을 표시
+            node.textContent = node.hasAttribute('data-care-basket-compact') ? (active ? '✓' : '+') : (active ? '✓ 비교에서 빼기' : '+ 비교에 담기'); // SOFTM-BASKET-HIGHLIGHT 날짜:20261206 : 목록 버튼은 현재 상태보다 누르면 실행될 담기·빼기 행동을 표시
         });
     }
     function remember() { return { top: root.scrollY, list: document.getElementById('list')?.scrollTop || 0, saved: bar?.scrollTop || 0, listLeft: document.getElementById('list')?.scrollLeft || 0, listViewport: root.CareListSticky?.capture() }; } // SOFTM-MOBILE-CAROUSEL 날짜:20261004 : 상세·담은 기관 복귀에 목록의 가로 위치도 보관

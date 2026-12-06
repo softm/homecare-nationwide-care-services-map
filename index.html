@@ -192,6 +192,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-service.css?v=20261206-map-card-fit1"><!-- SOFTM-MOBILE-LIST-NAV 날짜:20261206 : 펼친 메뉴를 5칸으로 정리한 하단 메뉴 스타일 캐시 갱신 --><script type="module" src="care-shell.mjs?v=20261206-map-card-fit1"></script><!-- SOFTM-MOBILE-LIST-NAV 날짜:20261206 : 목록 하단 메뉴 복원 버튼 적용 -->
 <!-- SOFTM-KEY 날짜:20261121 : 운영정보·상담 확인 공통 스타일 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-service-facts.css?v=20261121-facts1">
+<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-basket-tray.css?v=20261206-icon-tray1">
 </head>
 <body class="stitch-desktop care-map-page care-region-pending" data-care-workspace="search" data-care-view="list">
   <div class="hannun-startup" id="hannunStartup" role="status" aria-live="polite" aria-label="돌봄한눈 시작 화면"><div class="hannun-startup__card"><span class="hannun-startup__mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="m6 13 14-7 14 7-14 7Z"/><path d="m6 20 14 7 14-7M6 27l14 7 14-7"/></svg></span><strong>돌봄한눈</strong><p>서비스를 준비하고 있어요</p><span class="hannun-startup__track" aria-hidden="true"><i></i></span></div></div><script>(()=>{const e=document.getElementById('hannunStartup'),s=performance.now();let d=false;const r=()=>[...document.querySelectorAll('link[data-hannun-style]')].every(l=>l.rel==='stylesheet'&&l.sheet);const f=(force=false)=>{if(d)return;if(!force&&!r()){setTimeout(f,50);return}d=true;setTimeout(()=>{e.classList.add('is-ready');setTimeout(()=>e.remove(),320)},Math.max(0,360-(performance.now()-s)))};if(document.readyState==='complete')f();else addEventListener('load',()=>f(),{once:true});setTimeout(()=>f(true),8000)})();</script> <!-- SOFTM-REGION-ENTRY 날짜:20260913 : 자료 로딩 중에도 임의 전국 지도를 노출하지 않고 지역 진입 화면을 준비 -->
@@ -296,10 +297,10 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-basket-share.css?v=20260911"> <!-- SOFTM-BASKET-SHARE 날짜:20260911 : 모바일에서도 공유 링크와 확인 조작을 제공 -->
 <script src="map-share-state.js?v=20260916-view1"></script> <!-- SOFTM-SHARE-VIEW 날짜:20260916 : 초기 좌표 해석 전에 기존 공유 주소의 안내 문구를 분리 -->
 <script src="care-basket-share.js?v=20260915-text1"></script> <!-- SOFTM-SHARE-URL 날짜:20260915 : 안내 문구가 섞인 기존 공유 링크 복원을 즉시 적용 -->
-<script src="stitch-controls.js?v=20261205-phone-number-only1"></script> <!-- SOFTM-PHONE-ONE-TAP 날짜:20261205 : 전화 링크에는 번호만 표시하고 동작 안내는 접근성 이름으로 유지 -->
+<script src="stitch-controls.js?v=20261206-icon-tray1"></script> <!-- SOFTM-PHONE-ONE-TAP 날짜:20261205 : 전화 링크에는 번호만 표시하고 동작 안내는 접근성 이름으로 유지 -->
 <script src="map-marker-placement.js?v=20260930-1"></script> <!-- SOFTM-MARKER-PLACEMENT 날짜:20260930 : 이름표가 위쪽 충돌만으로 숨지 않도록 주변 배치 계산을 먼저 연결 -->
 <script src="map-marker-labels.js?v=20261121-saved1"></script> <!-- SOFTM-SAVED-MARKER 날짜:20261121 : 마커 생성·선택·복원 시 담기 배지 동기화 -->
-<script src="map-experience.js?v=20261206-basket-remove1"></script> <!-- SOFTM-BASKET-REMOVE 날짜:20261206 : 비교함에서 제거한 기관이 계정 저장본 병합 후 다시 나타나지 않도록 삭제 상태 보존 -->
+<script src="map-experience.js?v=20261206-icon-tray1"></script> <!-- SOFTM-BASKET-REMOVE 날짜:20261206 : 비교함에서 제거한 기관이 계정 저장본 병합 후 다시 나타나지 않도록 삭제 상태 보존 -->
 <!-- SOFTM-MAP-EXPERIENCE END -->
 <!-- SOFTM-LIST-MODE START 날짜:20260930 : 기존 지도와 별개인 목록 탐색 모드를 공용 상태에 연결 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-list-mode.css?v=20261206-cost-stat1"> <!-- SOFTM-LIST-COST-STAT 날짜:20261206 : 독립 목록 카드의 정원·인력·예상금액을 한 비교행으로 배치 -->
@@ -812,8 +813,8 @@ async function renderList(query=null,visibleLimit=PAGE_LIMIT){
   ${careListEvidenceHtml(c)}
   ${TYPE==='daycare'?`<div data-service-facts-id="${esc(c.i)}" data-service-facts-compact="true"></div>`:''}
   <!-- SOFTM-LIST-MODE END -->
-  <div class="care-row-actions"><div class="care-row-save-group">${CareMapExperience.button(c,true)}</div><!-- SOFTM-ROW-SAVED-REMOVE 날짜:20261206 : 카드마다 반복되던 담은기관 보기 버튼을 제거하고 담기·빼기만 유지 -->${CONFIG.source==='nhis'?`<button type="button" class="stitch-phone" data-stitch-phone="${esc(c.i)}" aria-label="${esc(c.n)} 전화번호 불러오는 중">전화번호 확인 중…</button>`:''}${CareListMode.isList()?`<button type="button" class="stitch-detail" data-saved-detail="${esc(c.i)}" aria-label="${esc(c.n)} ${careListDetailLabel()}">ⓘ ${careListDetailLabel()}</button>`:``}</div><!-- SOFTM-ROW-ACTIONS-TRIM 날짜:20261128 : 목록 카드의 중복 길안내와 개별 지도 표시 조작 제거 -->
-  <p class="stitch-phone-result" data-phone-result hidden role="status"></p>
+  ${CareMapExperience.button(c,true)}
+  ${CareListMode.isList()?`<div class="care-row-actions"><button type="button" class="stitch-detail" data-saved-detail="${esc(c.i)}" aria-label="${esc(c.n)} 전체 상세">ⓘ 전체 상세</button></div>`:''}
   <!-- SOFTM-STITCH-CARD END -->
  </article>${listAdHtml(i,rows.length)}`}).join('');
  const template=document.createElement('template');template.innerHTML=html;
