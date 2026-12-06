@@ -57,7 +57,7 @@ test('Hyomyeong public figures keep occupants, headroom, and staff totals separa
   const staffTotal = Object.values(detail.staff).reduce((sum, value) => sum + (Number(value) || 0), 0);
   assert.deepEqual({ capacity: detail.capacity.capacity, current, male: detail.capacity.current.male, female: detail.capacity.current.female, headroom, staffTotal }, { capacity: 33, current: 25, male: 11, female: 14, headroom: 8, staffTotal: 11 });
   const pages = fs.readFileSync(new URL('../care-pages.mjs', import.meta.url), 'utf8');
-  assert.match(pages, /공개 총인원[\s\S]*공단 인력현황 종사자 합계/);
+  assert.match(pages, /종사자 수[\s\S]*공단 인력현황 종사자 합계/);
   assert.match(pages, /남은자리[\s\S]*이용 가능 여부는 기관 확인/);
 });
 // SOFTM-REMAINING-SLOTS 날짜:20261206 : 공개자료의 남은자리 명칭과 최신 자산을 화면 전반에서 일치
