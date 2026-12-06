@@ -38,6 +38,22 @@ async function verifyDetailOrder(page, { hospital, scored, out, name, width }) {
  });
  assert.ok(topMetrics.decisionFirst, '예상 빈자리·공단 평가를 대표사진보다 먼저 배치');
  assert.equal(topMetrics.fits, true, '상단 통합 카드가 가로로 넘치지 않음');
+ const vacancyTotal = summary.locator('.care-decision-highlight-vacancy dd span');
+ if (await vacancyTotal.count()) {
+  const totalMetrics = await vacancyTotal.evaluate(element => {
+   const style = getComputedStyle(element), card = element.closest('.care-decision-highlight');
+   return {
+    fontSize: parseFloat(style.fontSize),
+    fontWeight: parseInt(style.fontWeight, 10),
+    color: style.color,
+    fits: card.scrollWidth <= card.clientWidth + 1
+   };
+  });
+  assert.ok(totalMetrics.fontSize >= 16, '총인원을 16px 이상으로 표시');
+  assert.ok(totalMetrics.fontWeight >= 700, '총인원을 굵게 표시');
+  assert.equal(totalMetrics.color, 'rgb(79, 72, 66)', '총인원을 짙은 색으로 표시');
+  assert.equal(totalMetrics.fits, true, '총인원 강조 뒤에도 빈자리 카드가 넘치지 않음');
+ }
  /** SOFTM-POPUP-REFERENCE-CARD END */
  /** SOFTM-DETAIL-NAME-FULL-LINK START 날짜:20261204 : 기관명과 전체 상세 보기가 한 행 안에서 넘치지 않는지 검증 */
  const titleRow = sheet.locator('.care-detail-name-bar');
