@@ -12,7 +12,7 @@ import './care-cost-preview.js?v=20261118-1';
 /** SOFTM-CANDIDATE-FACTS END */
 
 import { conditions as sharedConditions, saveConditions, ensureRecord, records as consultationRecords, saveRecord, questionId } from './care-workspace.mjs'; // SOFTM-MEMBERS 날짜:20261120 : 기존 조건·체크를 회원 작업공간과 연결
-import './care-shell.mjs';
+import './care-shell.mjs?v=20261206-nav-order1';
 import {recipientContext,recipientSummary,mountGuardianContact} from './care-recipient.mjs'; // SOFTM-GUARDIAN 날짜:20261120 : 대상자 조건과 보호자 연락처를 같은 상담 흐름에 연결
 import {recipientMatching} from './care-recipient-model.mjs';
 
@@ -96,16 +96,7 @@ function setStep(next, { push = false, focus = true } = {}) {
         next = current ? 'candidates' : 'conditions';
     }
     currentStep = next; document.body.dataset.analysisStep = next;
-    /** SOFTM-ANALYSIS-GUIDE START 날짜:20261121 : 단계와 선택 수에 맞춰 바로 다음 행동을 안내 */
-    const candidateCount = candidateEntries().length; // SOFTM-BULK-CANDIDATES 날짜:20261122 : 현재 필터의 후보 수에 맞춰 다음 행동 안내
-    const nextAction = {conditions:'아래에서 돌봄 유형을 고르고 위치·조건을 확인한 뒤, ‘추천 후보 보기’를 누르세요.',candidates:candidateCount>=2?`후보 전체를 한 번에 담거나, ‘가까운 ${Math.min(candidateCount,3)}곳 바로 비교’로 시작하세요.`:selected.length>=2?`아래 ‘${selected.length}곳 비교하기’로 담아둔 기관을 비교하세요.`:'비교하려면 후보가 2곳 이상 필요해요. 조건 수정에서 거리 범위를 넓혀보세요.',compare:'기관별 차이와 확인할 항목을 살펴본 뒤, ‘상담 질문 준비’를 누르세요.',prepare:'질문을 확인하고 기관별 ‘답변·방문 기록 이어가기’를 눌러 기록하세요. 저장한 기록은 가족과 공유할 수 있어요.'}; // SOFTM-BULK-CANDIDATES 날짜:20261122 : 개별 담기 없이도 바로 비교할 수 있는 다음 행동 안내
-    $('analysisNextAction').querySelector('span').textContent = nextAction[next];
-    /** SOFTM-ANALYSIS-GUIDE END */
-    document.querySelectorAll('button[data-analysis-step]').forEach(button => {
-        const step = button.dataset.analysisStep;
-        button.disabled = step === 'candidates' ? !current : step === 'compare' ? !current || selected.length < 2 : step === 'prepare' ? !current || !selected.length : false;
-        if (step === next) button.setAttribute('aria-current', 'step'); else button.removeAttribute('aria-current');
-    });
+    // SOFTM-ANALYSIS-SIMPLE 날짜:20261206 : 단계 진행표 없이 실제 입력·후보·비교 화면만 전환
     document.querySelectorAll('[data-analysis-panel]').forEach(panel => { panel.hidden = panel.dataset.analysisPanel !== next; });
     if (next === 'compare') renderComparison();
     if (next === 'prepare') renderConsultation();
@@ -136,11 +127,10 @@ function criteriaFor(type) {
 function renderCriteria() {
     const type = $('analysisType').value;
     $('analysisCriteria').innerHTML = '<legend class="analysis-sr">희망 조건</legend>' + criteriaFor(type).map(item => `<label><input type="checkbox" value="${esc(item.id)}"><span>${esc(item.label)}</span></label>`).join('');
-    /** SOFTM-ANALYSIS-GUIDE START 날짜:20261121 : 유형을 바꾸면 관련 조건을 펼치고 자료가 없는 유형도 이유를 안내 */
+    /** SOFTM-ANALYSIS-SIMPLE START 날짜:20261206 : 유형에 맞는 실제 조건만 즉시 갱신 */
     $('analysisCriteria').closest('details').open = true;
-    $('analysisPreferencesHelp').textContent = type === 'nursing-hospital' ? '요양병원에는 아래 돌봄기관 조건을 적용하지 않아요. 위치로 후보를 확인하고 진료과·간병·비용은 병원에 문의해 주세요.' : '함께 확인하고 싶은 조건을 여러 개 선택할 수 있어요. 선택하지 않아도 후보를 볼 수 있습니다.';
     syncTypeChoices();
-    /** SOFTM-ANALYSIS-GUIDE END */
+    /** SOFTM-ANALYSIS-SIMPLE END */
     $('analysisPreferenceCount').textContent = type === 'nursing-hospital' ? '위치로 확인' : '선택 안 함'; // SOFTM-ANALYSIS-GUIDE 날짜:20261121 : 추가 조건이 없는 유형의 상태를 구분
     $('analysisMap').href = `index.html?type=${encodeURIComponent(type)}`;
     updateConditionSummary(); // SOFTM-GUIDED-COMPARE 날짜:20261119 : 유형 변경 즉시 오른쪽 조건 요약을 같은 값으로 갱신
@@ -344,7 +334,7 @@ function mapBasketLink() {
 function render() {
     const { report, chosen, input, address, featureError, photoError } = current;
     const size = report.nearby.length, selectedLabels = input.criteria.filter(item => input.selected.has(item.id)).map(item => item.label);
-    $('analysisResults').innerHTML = `<section class="analysis-stage-panel" data-analysis-panel="candidates"><header class="analysis-stage-heading"><div><span>시설 찾기 · 2단계</span><h2 tabindex="-1">조건에 맞춰 살펴볼 후보입니다</h2><p>거리순으로 표시하며 확인된 항목 수는 기관의 품질 순위가 아닙니다.</p></div><button type="button" data-analysis-go="conditions">조건 수정</button></header>
+    $('analysisResults').innerHTML = `<section class="analysis-stage-panel" data-analysis-panel="candidates"><header class="analysis-stage-heading"><div><h2 tabindex="-1">조건에 맞춰 살펴볼 후보입니다</h2></div><button type="button" data-analysis-go="conditions">조건 수정</button></header>
         <section class="analysis-summary"><div class="analysis-summary-main"><h2>이 주소에서 시작하는 기관 선택</h2><p>${esc(address.label)} · ${esc(labels[input.type])} · 직선 ${input.radiusKm}km</p><p>${selectedLabels.length ? `확인 조건: ${selectedLabels.map(esc).join(' · ')}` : '별도 희망조건 없이 거리와 공개정보를 함께 확인합니다.'}</p></div><div class="analysis-summary-stat"><span>위치 확인 후보</span><strong>${size.toLocaleString()}곳</strong><small>선택 반경 안</small></div><div class="analysis-summary-stat"><span>${input.selected.size ? '모든 조건 확인' : '표시 기준'}</span><strong>${input.selected.size ? `${chosen.allConfirmed.length.toLocaleString()}곳` : '거리순'}</strong><small>${input.selected.size ? '공개정보 기준' : '가까운 곳부터'}</small></div><div class="analysis-summary-stat"><span>위치 추가 확인</span><strong>${report.unknownLocation.length.toLocaleString()}곳</strong><small>반경 포함 여부 미확인</small></div></section>
         ${featureError || photoError ? `<div class="analysis-warning" role="status">${featureError ? '특화서비스' : ''}${featureError && photoError ? '·' : ''}${photoError ? '사진' : ''} 자료를 불러오지 못해 해당 항목을 미확인으로 표시했습니다. <button type="button" data-analysis-retry>자료 다시 확인</button></div>` : ''}
         ${!size ? '<p class="analysis-empty">확인된 위치 중 선택한 범위 안의 기관이 없습니다. 조건 수정에서 범위를 넓히거나 아래 위치 미확인 기관을 살펴보세요.</p>' : ''}
@@ -457,7 +447,7 @@ function renderFullDataTable(rows) {
 function renderComparison() {
     const host = document.querySelector('[data-analysis-panel="compare"]'); if (!host || !current) return;
     const rows = activeRows(), allRows = comparisonRows(), selectedCriteria = current.input.criteria.filter(item => current.input.selected.has(item.id)).map(item => item.label);
-    host.innerHTML = `<header class="analysis-stage-heading"><div><span>시설 찾기 · 3단계</span><h2 tabindex="-1">선택한 시설을 같은 기준으로 비교합니다</h2><p>평가연도와 미확인 상태를 함께 읽고 실제 이용 가능 여부는 상담에서 확인하세요.</p></div><button type="button" data-analysis-go="candidates">후보 다시 보기</button></header>${CareComparisonWorkspace.render({ rows, allRows, activeIds: rows.map(row => row.i), type: current.input.type, source: current.input.type === 'nursing-hospital' ? 'hira' : 'nhis', sourceDate: current.report.sourceDate, selectedCriteria })}<details class="analysis-full-data"><summary>전체 공개자료 표 보기</summary><div>${renderFullDataTable(rows)}<p><a href="${esc(mapBasketLink())}" rel="nofollow">지도 비교함에서 정렬·엑셀 다운로드 이용</a></p></div></details><div class="analysis-compare-actions"><button type="button" data-analysis-go="candidates">후보 추가·교체</button><button type="button" data-analysis-family-share ${rows.length ? '' : 'disabled'}>가족에게 비교 공유</button><button type="button" class="analysis-primary" data-analysis-go="prepare" ${rows.length ? '' : 'disabled'}>상담 질문 준비</button></div>`;
+    host.innerHTML = `<header class="analysis-stage-heading"><div><h2 tabindex="-1">선택한 시설을 같은 기준으로 비교합니다</h2></div><button type="button" data-analysis-go="candidates">후보 다시 보기</button></header>${CareComparisonWorkspace.render({ rows, allRows, activeIds: rows.map(row => row.i), type: current.input.type, source: current.input.type === 'nursing-hospital' ? 'hira' : 'nhis', sourceDate: current.report.sourceDate, selectedCriteria })}<details class="analysis-full-data"><summary>전체 공개자료 표 보기</summary><div>${renderFullDataTable(rows)}<p><a href="${esc(mapBasketLink())}" rel="nofollow">지도 비교함에서 정렬·엑셀 다운로드 이용</a></p></div></details><div class="analysis-compare-actions"><button type="button" data-analysis-go="candidates">후보 추가·교체</button><button type="button" data-analysis-family-share ${rows.length ? '' : 'disabled'}>가족에게 비교 공유</button><button type="button" class="analysis-primary" data-analysis-go="prepare" ${rows.length ? '' : 'disabled'}>상담 질문 준비</button></div>`;
     void CareComparisonWorkspace.mountCosts(host,{type:current.input.type,rows}); // SOFTM-PERSONAL-COST 날짜:20261121 : 맞춤 비교표에 공식 급여 계산과 개인 등급 연결
 }
 function consultationKey() { return `careConsultation:v1:${current.input.type}`; }
@@ -478,7 +468,7 @@ function renderConsultation() {
         const completed = new Set(record.questions.filter(question => question.checked).map(question => question.id));
         return `<article class="analysis-consultation-card"><header><h3>${esc(row.n)}</h3><span>${items.filter(question => completed.has(questionId(question))).length} / ${items.length} 확인</span></header><div class="analysis-question-list">${items.map((question, index) => `<label><input type="checkbox" data-consult-check="${esc(row.i)}" value="${esc(questionId(question))}" ${completed.has(questionId(question)) ? 'checked' : ''}><span>${esc(question)}</span></label>`).join('')}</div><a href="care-record.html?key=${encodeURIComponent(record.key)}">답변·방문 기록 이어가기 →</a></article>`;
     }).join('');
-    host.innerHTML = `<header class="analysis-stage-heading"><div><span>시설 찾기 · 4단계</span><h2 tabindex="-1">전화와 방문 전에 질문을 준비하세요</h2><p>체크 상태는 상담 기록과 연결되며 로그인 상태에서는 계정에 자동 저장됩니다.</p></div><button type="button" data-analysis-go="compare">비교표로 돌아가기</button></header><div class="analysis-consultation-layout"><div class="analysis-consultation-list">${cards || '<p class="analysis-empty">상담을 준비할 시설을 먼저 선택해 주세요.</p>'}</div><aside class="analysis-consultation-side"><section id="analysisGuardianContact"></section><section><h3>가족과 비교 공유</h3><p>공개 지표 비교와 선택한 상담 기록을 7일 읽기 전용 링크로 공유합니다. 주소·연락처·대상자 정보·예상비용은 제외됩니다.</p><button type="button" class="analysis-primary" data-analysis-family-share>가족 비교 공유 관리</button></section><section><h3>후보 링크 빠르게 보내기</h3><p>로그인 없이 공개 기관기호만 담긴 후보 링크를 보냅니다.</p><button type="button" data-analysis-share>공개 후보 링크 복사</button><p id="analysisShareStatus" role="status" aria-live="polite"></p></section><section><h3>방문용 확인표</h3><p>주소와 개인 조건 없이 현재 질문표만 인쇄합니다.</p><button type="button" data-analysis-print>질문표 인쇄</button></section><section><h3>지도에서 이어보기</h3><p>보관한 전체 후보의 위치·상세정보·경로를 확인합니다.</p><a class="analysis-action" href="${esc(mapBasketLink())}" rel="nofollow">담은 기관 지도 보기</a></section><section class="analysis-session-note"><strong>다른 기기에서도 이어보기</strong><p>로그인하면 담은 기관과 상담 기록을 다른 기기에서도 이어볼 수 있습니다.</p><a class="analysis-action" href="care-records.html">상담 기록 열기</a></section></aside></div>`;
+    host.innerHTML = `<header class="analysis-stage-heading"><div><h2 tabindex="-1">전화와 방문 전에 질문을 준비하세요</h2></div><button type="button" data-analysis-go="compare">비교표로 돌아가기</button></header><div class="analysis-consultation-layout"><div class="analysis-consultation-list">${cards || '<p class="analysis-empty">상담을 준비할 시설을 먼저 선택해 주세요.</p>'}</div><aside class="analysis-consultation-side"><section id="analysisGuardianContact"></section><section><h3>가족과 비교 공유</h3><p>공개 지표 비교와 선택한 상담 기록을 7일 읽기 전용 링크로 공유합니다. 주소·연락처·대상자 정보·예상비용은 제외됩니다.</p><button type="button" class="analysis-primary" data-analysis-family-share>가족 비교 공유 관리</button></section><section><h3>후보 링크 빠르게 보내기</h3><p>로그인 없이 공개 기관기호만 담긴 후보 링크를 보냅니다.</p><button type="button" data-analysis-share>공개 후보 링크 복사</button><p id="analysisShareStatus" role="status" aria-live="polite"></p></section><section><h3>방문용 확인표</h3><p>주소와 개인 조건 없이 현재 질문표만 인쇄합니다.</p><button type="button" data-analysis-print>질문표 인쇄</button></section><section><h3>지도에서 이어보기</h3><p>보관한 전체 후보의 위치·상세정보·경로를 확인합니다.</p><a class="analysis-action" href="${esc(mapBasketLink())}" rel="nofollow">담은 기관 지도 보기</a></section><section class="analysis-session-note"><strong>다른 기기에서도 이어보기</strong><p>로그인하면 담은 기관과 상담 기록을 다른 기기에서도 이어볼 수 있습니다.</p><a class="analysis-action" href="care-records.html">상담 기록 열기</a></section></aside></div>`;
     void mountGuardianContact($('analysisGuardianContact')); // SOFTM-GUARDIAN 날짜:20261120 : 상담 회신을 받을 계정 소유자 표시
 
 }
@@ -545,7 +535,6 @@ $('analysisType').addEventListener('change', () => { invalidate(); renderCriteri
 $('analysisCriteria').addEventListener('change', () => { const count = $('analysisCriteria').querySelectorAll('input:checked').length; $('analysisPreferenceCount').textContent = count ? `${count}개 선택` : '선택 안 함'; updateConditionSummary(); });
 $('analysisCancel').onclick = () => invalidate('분석을 취소했습니다. 입력한 조건은 유지됩니다.');
 $('analysisRadius').addEventListener('change', updateConditionSummary); // SOFTM-GUIDED-COMPARE 날짜:20261119 : 거리 선택과 요약 카드 문구를 즉시 일치
-document.querySelector('.analysis-stepper').addEventListener('click', event => { const button = event.target.closest('[data-analysis-step]'); if (button && !button.disabled) setStep(button.dataset.analysisStep, { push: true }); });
 $('analysisResults').addEventListener('click', async event => {
     if (!current) return;
     const button = event.target.closest('button'); if (!button) return;
