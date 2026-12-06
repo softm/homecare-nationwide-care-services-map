@@ -94,7 +94,7 @@
                 ? '공개 등록정보는 현재 품목 재고·대여 가능 여부를 뜻하지 않습니다.'
                 : ['home-care', 'home-bath', 'home-nursing'].includes(type)
                     ? '등록 인력은 희망 시간대에 실제 배정 가능한 인력을 뜻하지 않습니다.'
-                    : '등록 정원은 빈자리, 등록 인력은 실제 근무조를 뜻하지 않습니다.';
+                    : '등록 정원은 남은자리, 등록 인력은 실제 근무조를 뜻하지 않습니다.';
         return { confirmed, verify, unknown, note };
     }
     /** SOFTM-DETAIL-SPECIALTIES START 날짜:20261204 : 공단 등록 여부만 의미하는 서비스를 실제 운영 상세처럼 넓게 펼치지 않고 확인된 항목만 배지로 표시 */
@@ -176,7 +176,7 @@
             const evaluationCard = gradeValue || score ? `<div class="care-decision-highlight care-decision-highlight-evaluation"><dt>공단 평가</dt><dd>${gradeValue ? `<b class="care-decision-grade" aria-label="${escape(gradeValue)}등급">${escape(gradeValue)}</b>` : ''}${score ? `<span class="care-decision-score-value">${score}</span>` : ''}</dd>${evaluationMeta ? `<span class="care-decision-highlight-meta">${escape(evaluationMeta)}</span>` : ''}</div>` : '';
             const vacancyCard = capacityCell && capacity > 0 ? vacancyValue === null
                 ? `<div class="care-decision-highlight care-decision-highlight-capacity"><dt>등록 정원</dt><dd><b>${capacity.toLocaleString()}</b><span>명</span></dd></div>`
-                : `<div class="care-decision-highlight care-decision-highlight-vacancy"><dt>정원 대비 인원차</dt><dd><b>${vacancyValue.toLocaleString()}</b><span>/ 정원 ${capacity.toLocaleString()}명</span></dd><span class="care-decision-highlight-meta">공개 정원−현원 · 실제 공석 아님</span></div>` : '';
+                : `<div class="care-decision-highlight care-decision-highlight-vacancy"><dt>남은자리</dt><dd><b>${vacancyValue.toLocaleString()}</b><span>/ 정원 ${capacity.toLocaleString()}명</span></dd><span class="care-decision-highlight-meta">공개 정원−현원 기준 · 이용 가능 여부는 기관 확인</span></div>` : '';
             const highlightCards = `${evaluationCard}${vacancyCard}`;
             evaluation = highlightCards ? `<dl class="care-decision-highlight-grid${evaluationCard && vacancyCard ? '' : ' care-decision-highlight-single'}">${highlightCards}</dl>` : '';
         }
@@ -185,7 +185,7 @@
             const score = showListScore && label === '공단 평가'
                 ? `<span class="care-list-evaluation-score"> · ${evaluationScore(c) ?? '총점 미공개'}</span>` : '';
             const vacancyValue = label === '등록 정원' && Number.isFinite(Number(vacancy)) && Number(vacancy) > 0 ? Math.trunc(Number(vacancy)) : null;
-            const vacancyHtml = vacancyValue === null ? '' : `<span class="care-decision-vacancy" title="공단 공개 정원에서 공개 현원을 뺀 산술 차이이며 실제 공석이 아닙니다." aria-label="공단 공개 정원 대비 인원차 ${vacancyValue.toLocaleString()}명. 실제 공석 아님"><span>정원 대비</span><b>${vacancyValue.toLocaleString()}명</b></span>`;
+            const vacancyHtml = vacancyValue === null ? '' : `<span class="care-decision-vacancy" title="공단 공개 정원에서 공개 현원을 뺀 남은자리입니다. 이용 가능 여부는 기관에 확인해 주세요." aria-label="공단 공개 남은자리 ${vacancyValue.toLocaleString()}명. 이용 가능 여부는 기관 확인"><span>남은자리</span><b>${vacancyValue.toLocaleString()}명</b></span>`;
             return `<div class="care-decision-cell"><dt>${escape(label)}</dt><dd${vacancyHtml?' class="care-decision-capacity"':''}>${escape(value)}${score}${vacancyHtml}</dd>${detail ? `<span class="care-decision-context">${escape(detail)}</span>` : ''}</div>`;
         }).join('');
         /** SOFTM-LIST-SCORE END */
@@ -198,3 +198,4 @@
     /** SOFTM-MARKER-INSIGHTS END */
 })();
 /** SOFTM-DECISION-SUMMARY END */
+// SOFTM-REMAINING-SLOTS 날짜:20261206 : 공개자료의 남은자리 명칭과 최신 자산을 화면 전반에서 일치

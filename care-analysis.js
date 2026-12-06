@@ -5,7 +5,7 @@ import { resolveCoordinates } from './care-analysis-data.js?v=20260911-1';
 import { readOrigin, createOriginBinding } from './care-analysis-origin.js?v=20260911-binding1'; // SOFTM-ANALYSIS-ORIGIN 날짜:20260911 : 지도 위치와 현재 위치를 같은 취소 가능한 기본값으로 연결
 import { escapeHtml as esc, readJson, mapUrl, thumbnail, openComparison } from './care-photos-common.js?v=20260910-1';
 /** SOFTM-CANDIDATE-FACTS START 날짜:20261121 : 지도 목록과 맞춤 후보의 지표·비용 계산을 공유해 같은 기관의 값이 달라지지 않도록 연결 */
-import './care-decision-summary.js?v=20261205-vacancy-capacity1'; // SOFTM-VACANCY-CAPACITY 날짜:20261205 : 공통 판단 요약 최신 자산을 후보 분석에도 사용
+import './care-decision-summary.js?v=20261206-remaining-slots1'; // SOFTM-VACANCY-CAPACITY 날짜:20261205 : 공통 판단 요약 최신 자산을 후보 분석에도 사용
 import './care-cost-rates.js?v=20261121-personal-cost1';
 import './care-cost-engine.js?v=20260904-1';
 import './care-cost-preview.js?v=20261118-1';
@@ -355,7 +355,7 @@ function render() {
         <!-- SOFTM-BULK-CANDIDATES END -->
         <div id="analysisCards" class="analysis-cards"></div><button class="analysis-more" id="analysisMore" type="button" hidden>후보 12곳 더 보기</button></section>
         ${report.unknownLocation.length ? `<section class="analysis-section analysis-warning"><h3>위치 확인이 더 필요한 ${report.unknownLocation.length}곳</h3><p>선택한 반경에 걸친 행정지역의 후보이며 반경 안인지 아직 확인되지 않았습니다.</p><button type="button" data-analysis-retry>미확인 위치 다시 확인</button><details><summary>기관 목록과 주소 보기</summary><ul>${report.unknownLocation.map(row => `<li><a href="${esc(mapUrl(input.type, row))}" rel="nofollow">${esc(row.n)}</a> · ${esc(row.a || '주소 미확인')}</li>`).join('')}</ul></details></section>` : ''}
-        <section class="analysis-source">${input.type !== 'nursing-hospital' && size ? gradeTable(report.nearby) : ''}<p>근거: ${input.type === 'nursing-hospital' ? '심평원 개설현황' : '국민건강보험공단 공개 수집 자료'} · 검색 자료 기준일 ${esc(report.sourceDate || '미확인')}${report.featureDate ? ` · 특화서비스 기준일 ${esc(report.featureDate)}` : ''}. 개별 항목의 변경일과 평가연도는 다를 수 있습니다.</p><p>직선거리는 실제 이동시간이나 방문·송영 범위를 뜻하지 않습니다. 공개 정원은 빈자리가 아니며 등록사진은 현재 시설 상태나 촬영일을 보장하지 않습니다.</p></section></section>
+        <section class="analysis-source">${input.type !== 'nursing-hospital' && size ? gradeTable(report.nearby) : ''}<p>근거: ${input.type === 'nursing-hospital' ? '심평원 개설현황' : '국민건강보험공단 공개 수집 자료'} · 검색 자료 기준일 ${esc(report.sourceDate || '미확인')}${report.featureDate ? ` · 특화서비스 기준일 ${esc(report.featureDate)}` : ''}. 개별 항목의 변경일과 평가연도는 다를 수 있습니다.</p><p>직선거리는 실제 이동시간이나 방문·송영 범위를 뜻하지 않습니다. 공개 정원은 남은자리가 아니며 등록사진은 현재 시설 상태나 촬영일을 보장하지 않습니다.</p></section></section>
         <section class="analysis-stage-panel analysis-compare-panel" data-analysis-panel="compare" hidden></section><section class="analysis-stage-panel" data-analysis-panel="prepare" hidden></section><aside class="analysis-compare-tray" id="analysisCompareTray" aria-label="보관한 비교 후보"></aside>`;
     renderCards(); renderTray(); observeAnalysisEnd();
 }
@@ -407,7 +407,7 @@ function candidateFacts(row, type, distance) {
         cells.splice(1, 0, { label: '등록 정원', value: '유형별 확인', detail: '입소·방문 유형에 따라 다름' });
     }
     cells.unshift({ label: '기준지 거리', value: `${distance.toFixed(1)}km`, detail: '직선거리 기준' });
-    return `<dl class="analysis-key-facts" style="--analysis-fact-columns:${cells.length}">${cells.map(cell => `<div><dt>${esc(cell.label)}</dt><dd${cell.value === '미확인' ? ' class="is-unknown"' : ''}>${esc(cell.value)}</dd><small>${esc(cell.detail || (cell.label === '등록 정원' ? '현재 빈자리와 다름' : ''))}</small></div>`).join('')}</dl>`;
+    return `<dl class="analysis-key-facts" style="--analysis-fact-columns:${cells.length}">${cells.map(cell => `<div><dt>${esc(cell.label)}</dt><dd${cell.value === '미확인' ? ' class="is-unknown"' : ''}>${esc(cell.value)}</dd><small>${esc(cell.detail || (cell.label === '등록 정원' ? '현재 남은자리와 다름' : ''))}</small></div>`).join('')}</dl>`;
 }
 function candidateCost(row, type) {
     const cost = CareCostPreview.build(type, row);
@@ -597,3 +597,4 @@ history.replaceState({ ...history.state, analysisStep: 'conditions' }, '', locat
 
 void loadRecipient(); // SOFTM-GUARDIAN 날짜:20261120 : 검색 UI를 막지 않고 개인 대상자 정보를 별도로 불러옴
 window.addEventListener('pageshow',event=>{if(event.persisted)void loadRecipient();}); // SOFTM-GUARDIAN 날짜:20261120 : 뒤로가기로 복원한 대상자도 현재 계정과 저장 상태를 다시 확인
+// SOFTM-REMAINING-SLOTS 날짜:20261206 : 공개자료의 남은자리 명칭과 최신 자산을 화면 전반에서 일치
