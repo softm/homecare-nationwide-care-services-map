@@ -90,7 +90,7 @@ assert.match(reviewHtml, /3개 항목/);
 const hiddenReviewHtml = renderReview(base, 'daycare', { hideReview: true });
 assert.doesNotMatch(hiddenReviewHtml, /care-decision-review|상담할 때 확인하기|검색자료 기준/);
 assert.match(hiddenReviewHtml, /care-decision-grid/);
-assert.match(renderReview(base, 'daycare', { hideReview: true, vacancy: 2 }), /예상 빈자리[\s\S]*?>2<\/b><span>\/ 49명/);
+assert.match(renderReview(base, 'daycare', { hideReview: true, vacancy: 2 }), /정원 대비 인원차[\s\S]*?>2<\/b><span>\/ 정원 49명[\s\S]*?실제 공석 아님/);
 assert.match(renderReview(base, 'daycare', { hideReview: true, vacancy: 0 }), /등록 정원[\s\S]*?>49<\/b><span>명/);
 const missingReview = renderReview({ ...base, staffMissing: true, ey: null }, 'daycare');
 assert.match(missingReview, /care-review-missing.*공개자료 미확인.*평가연도 · 요양보호사/s);
@@ -112,18 +112,18 @@ assert.match(reviewHtml, /&lt;script&gt;.*&lt;2026&gt;/s);
 console.log('care-decision-summary: 상세 선택 확인 요약 검증 통과');
 /** SOFTM-DETAIL-REVIEW END */
 
-/** SOFTM-POPUP-REFERENCE-CARD START 날짜:20261206 : 예상 빈자리와 공단 평가를 2열 핵심지표로 표시 */
+/** SOFTM-METRIC-SEMANTICS START 날짜:20261206 : 정원 대비 인원차와 실제 공석을 구분해 공단 평가 옆에 표시 */
 for (const score of [0, 86.35, 100]) {
  const html = renderReview({ ...base, es: score }, 'daycare', { vacancy:19 });
  assert.match(html, /care-decision-highlight-grid/);
- assert.match(html, /<dt>예상 빈자리<\/dt>[\s\S]*?>19<\/b><span>\/ 49명<\/span>/);
+ assert.match(html, /<dt>정원 대비 인원차<\/dt>[\s\S]*?>19<\/b><span>\/ 정원 49명<\/span>[\s\S]*?실제 공석 아님/);
  assert.match(html, /<dt>공단 평가<\/dt>/);
  assert.match(html, /care-decision-grade[^>]*aria-label="A등급"[^>]*>A<\/b>/);
  assert.match(html, /care-decision-score-value/);
  assert.ok(html.includes(score.toFixed(2) + '점'));
  assert.doesNotMatch(html, /<meter/);
  assert.doesNotMatch(html, /공단 평가등급|평가총점/);
- assert.ok(html.indexOf('공단 평가') < html.indexOf('예상 빈자리'));
+ assert.ok(html.indexOf('공단 평가') < html.indexOf('정원 대비 인원차'));
 }
 for (const score of [null, undefined, -1, 101, NaN]) {
  const html = renderReview({ ...base, es: score }, 'daycare');
@@ -133,10 +133,10 @@ for (const score of [null, undefined, -1, 101, NaN]) {
 }
 const unknownVacancy = renderReview(base, 'daycare', { vacancy:null, hideReview:true });
 assert.match(unknownVacancy, /등록 정원[\s\S]*?>49<\/b><span>명/);
-assert.doesNotMatch(unknownVacancy, /예상 빈자리|기관 확인|미확인/);
+assert.doesNotMatch(unknownVacancy, /정원 대비 인원차|기관 확인|미확인/);
 const confirmedOnly = renderReview({ z:28, cw:4 }, 'daycare', { vacancy:null, hideReview:true });
 assert.match(confirmedOnly, /care-decision-highlight-single[\s\S]*?<dt>등록 정원<\/dt>[\s\S]*?>28<\/b><span>명/);
-assert.doesNotMatch(confirmedOnly, /공단 평가|예상 빈자리|기관 확인|총점 미공개|수집 자료 기준/);
+assert.doesNotMatch(confirmedOnly, /공단 평가|정원 대비 인원차|기관 확인|총점 미공개|수집 자료 기준/);
 assert.doesNotMatch(renderReview({ cw:4 }, 'home-care', { hideReview:true }), /care-decision-highlight-grid|공단 평가|미확인/);
 assert.doesNotMatch(renderReview({ ...base, es: 86.35 }, 'nursing-hospital'), /공단 평가|평가총점|<meter/);
 /** SOFTM-POPUP-REFERENCE-CARD END */

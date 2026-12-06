@@ -10,10 +10,12 @@ const decisionSummary = fs.readFileSync(new URL('../care-decision-summary.css', 
 const mapFocus = fs.readFileSync(new URL('../care-map-focus.css', import.meta.url), 'utf8');
 const index = JSON.parse(gunzipSync(fs.readFileSync(new URL('../data/nhis/vacancy-index.json.gz', import.meta.url))));
 
-test('top map-all checkbox is replaced with a vacancy search switch', () => {
+test('top map-all checkbox is replaced with a capacity headroom switch', () => {
   assert.doesNotMatch(html, /id="selectAll"|지도 모두 표시/);
   assert.match(html, /id="vacancyOnly"[^>]*role="switch"/);
-  assert.match(html, /공단 공개자료 기준 공석/);
+  assert.match(html, /정원 여유/);
+  assert.match(html, /정원 대비 인원차 기준/);
+  assert.match(html, /실제 공석 여부는 기관에 확인/);
   assert.doesNotMatch(mapExperience, /results > \.select-tools,[^\n]+route-note/);
   assert.match(mapFocus, /:not\(#vacancyTools\):not\(#list\)/);
 });
@@ -34,7 +36,7 @@ test('vacancy index is loaded lazily and preserved in filter URLs', () => {
   assert.match(html, /params\.get\('vacancy'\)==='1'/);
 });
 
-test('map and list cards show confirmed vacancy inside registered capacity', () => {
+test('map and list cards distinguish calculated headroom from actual vacancies', () => {
   assert.match(html, /function careListVacancyValue\(row\)/);
   assert.match(html, /Number\(vacancyIndex\?\.vacant\?\.\[vacancyKey\(row\)\]\)/);
   assert.match(html, /Number\.isFinite\(value\)&&value>0\?value:null/);
@@ -44,5 +46,17 @@ test('map and list cards show confirmed vacancy inside registered capacity', () 
   assert.match(html, /await prepareVacancyCards\(\)/);
   assert.match(decisionSummary, /\.care-decision-vacancy/);
   assert.match(decisionSummary, /\.care-decision-capacity/);
+  assert.match(fs.readFileSync(new URL('../care-decision-summary.js', import.meta.url), 'utf8'), /정원 대비 인원차[\s\S]*실제 공석 아님/);
   assert.doesNotMatch(mapExperience, /\.care-result-vacancy/);
+});
+
+test('Hyomyeong public figures keep occupants, headroom, and staff totals separate', () => {
+  const detail = JSON.parse(gunzipSync(fs.readFileSync(new URL('../data/nhis/details/24/24119001267.json.gz', import.meta.url))));
+  const current = Number(detail.capacity.current.male) + Number(detail.capacity.current.female);
+  const headroom = Number(detail.capacity.capacity) - current;
+  const staffTotal = Object.values(detail.staff).reduce((sum, value) => sum + (Number(value) || 0), 0);
+  assert.deepEqual({ capacity: detail.capacity.capacity, current, male: detail.capacity.current.male, female: detail.capacity.current.female, headroom, staffTotal }, { capacity: 33, current: 25, male: 11, female: 14, headroom: 8, staffTotal: 11 });
+  const pages = fs.readFileSync(new URL('../care-pages.mjs', import.meta.url), 'utf8');
+  assert.match(pages, /공개 총인원[\s\S]*공단 인력현황 종사자 합계/);
+  assert.match(pages, /정원 대비 인원차[\s\S]*실제 공석 아님/);
 });
