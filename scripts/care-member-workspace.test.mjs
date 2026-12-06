@@ -11,6 +11,14 @@ test('지도 찾기 탭은 유효한 명시적 유형만 전달한다', () => {
  for (const type of [null, '', 'unknown']) assert.equal(mapTabUrl(type), 'index.html');
  for (const type of workspace.TYPES) assert.equal(mapTabUrl(type), `index.html?type=${type}`);
 });
+test('공통 메뉴는 지도 찾기 다음에 담은 기관과 맞춤 찾기를 표시한다',()=>{
+ const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
+ const map=shell.indexOf("['map',mapTabUrl(type),'지도 찾기']");
+ const saved=shell.indexOf("['saved','care-saved.html','담은 기관']");
+ const match=shell.indexOf("['match',`care-analysis.html?type=${encodeURIComponent(type||'daycare')}`,'맞춤 찾기']");
+ const records=shell.indexOf("['records','care-records.html','상담 기록']");
+ assert.ok(map>=0&&map<saved&&saved<match&&match<records);
+}); // SOFTM-NAV-ORDER 날짜:20261206 : 담은 기관을 맞춤 찾기보다 먼저 표시
 const reset=()=>{const data=new Map();globalThis.sessionStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),key:i=>[...data.keys()][i],get length(){return data.size;}};return data;};
 test('새 기기에서 합쳐 저장해도 서버 조건을 잃지 않고 빈 저장본을 불러오면 이전 지도 조건도 해제한다',()=>{const data=reset();workspace.saveConditions({type:'daycare',preferences:['evaluation-ab']});const remote=workspace.snapshot();workspace.clearWorkspace();assert.deepEqual(workspace.mergeSnapshots(remote,workspace.snapshot()).conditions,remote.conditions);workspace.saveConditions({type:'facility',preferences:['photos']});workspace.applySnapshot({...remote,conditions:null});assert.equal(workspace.conditions(),null);assert.equal(data.has('careMatch:v1'),false);});
 test('기존 지도 키를 사용하고 담은 후보는 유지하면서 비교 선택만 3곳으로 제한한다',()=>{reset();workspace.setBasket('daycare',['1','2','3','4']);for(const id of ['1','2','3'])workspace.toggleActive('daycare',id);assert.throws(()=>workspace.toggleActive('daycare','4'),/3곳/);assert.equal(workspace.basketIds('daycare').length,4);workspace.setBasket('daycare',['2','3','4']);assert.deepEqual(workspace.activeIds('daycare'),['2','3']);});

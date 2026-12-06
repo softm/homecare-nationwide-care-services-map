@@ -251,7 +251,7 @@ async function run(c,width){
    assert.ok(await page.locator('.analysis-preferences').evaluate(e=>e.open),'유형 변경 시 조건 펼침');
    await page.locator('[name=careTypeChoice][value=nursing-hospital]').check();
    assert.equal(await page.locator('#analysisCriteria input').count(),0,'의료기관에 돌봄기관 조건 미적용');
-   assert.match(await page.locator('#analysisPreferencesHelp').innerText(),/요양병원/);
+   assert.equal(await page.locator('#analysisPreferenceCount').innerText(),'위치로 확인');
    await page.locator('[name=careTypeChoice]:checked').press('ArrowRight');
    assert.equal(await page.locator('#analysisType').inputValue(),'daycare','키보드 유형 선택');
    const choice=page.locator('#analysisCriteria input').first();await choice.check();

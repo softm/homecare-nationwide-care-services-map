@@ -114,8 +114,12 @@ test('간호 인력 두 항목이 모두 비어 있으면 0명으로 추정하�
     assert.equal(result.value,'미확인');assert.match(result.note,/현재 배치 확인/);
 }); // SOFTM-STAFF-UNKNOWN 날짜:20261120 : 누락 인력을 실제 0명으로 표시하는 회귀 방지
 
-test('맞춤분석은 네 단계와 세 곳 비교·세션 상담 준비를 제공한다',()=>{
-    assert.match(analysisHtml,/data-analysis-step="conditions"/);assert.match(analysisHtml,/data-analysis-step="candidates"/);assert.match(analysisHtml,/data-analysis-step="compare"/);assert.match(analysisHtml,/data-analysis-step="prepare"/);
+test('맞춤분석은 단계 안내 없이 세 곳 비교·세션 상담 준비를 제공한다',()=>{
+    const analysisCss=readFileSync(new URL('../care-analysis.css',import.meta.url),'utf8');
+    assert.match(analysisJs,/const analysisSteps = \['conditions', 'candidates', 'compare', 'prepare'\]/);
+    assert.doesNotMatch(analysisHtml,/analysis-stepper|analysisNextAction|1 \/ 4단계|유형 → 위치|analysisPreferencesHelp/);
+    assert.doesNotMatch(analysisJs,/analysisNextAction|시설 찾기 · [234]단계|analysisPreferencesHelp/);
+    assert.doesNotMatch(analysisCss,/analysis-stepper|analysis-next-action|analysis-privacy-note/);
     assert.match(analysisJs,/CareComparisonWorkspace\.createSelection\(storage, input\.type, 3\)/);
     assert.match(analysisJs,/careConsultation:v1:/);assert.match(analysisJs,/CareBasketShare\.createUrl/);
     assert.doesNotMatch(analysisJs,/추천\s*[1-9]위/);
@@ -127,7 +131,7 @@ test('맞춤 비교는 현재 후보 필터 밖의 이전 비교 선택을 다�
     assert.match(analysisJs,/comparisonSelection\.sync\(comparisonRows\(\), true\)/);
     assert.match(analysisJs,/const rows = activeRows\(\), allRows = comparisonRows\(\)/);
     assert.doesNotMatch(analysisJs,/const rows = activeRows\(\), allRows = basketRows\(\)/);
-    assert.match(analysisHtml,/care-analysis\.js\?v=20261124-family-share1/);
+    assert.match(analysisHtml,/care-analysis\.js\?v=20261206-simple1/);
 }); // SOFTM-STRICT-COMPARE 날짜:20261124 : A·B 선택 뒤 C등급·미확인이 비교표에 남는 회귀 방지
 /** SOFTM-MOBILE-COMPARE START 날짜:20261124 : 모바일 비교 진입·겹침 제거·한 화면 표 배치를 정적 검증 */
 test('모바일 비교는 표 시작점으로 이동하고 세 기관을 화면 폭 안에 표시한다',()=>{
