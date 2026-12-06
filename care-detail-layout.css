@@ -461,7 +461,7 @@ body.care-map-page #detailSheet .care-detail-fact-strip .metric b{display:block;
 @container care-summary-reading (max-width: 16rem) {
     #detailSheet #detailDecision .care-decision-highlight { padding:9px 10px; }
     #detailSheet #detailDecision .care-decision-highlight dd b { font-size:1.35rem; }
-    #detailSheet #detailDecision .care-decision-score-value { font-size:.75rem; }
+    #detailSheet #detailDecision .care-decision-score-value { font-size:1rem; font-weight:850; }
 }
 @container care-contact (max-width: 15rem) {
     #detailSheet .care-detail-contact :is(.care-contact-address-line,.basic-live-item) { grid-template-columns: minmax(0,1fr); }
