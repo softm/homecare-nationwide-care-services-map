@@ -48,7 +48,7 @@
 }
 #detailDecision .care-decision-highlight dd b { font-size: 26px; line-height: 1.05; font-weight: 850; }
 #detailDecision .care-decision-highlight-vacancy dd b { color: #b8431d; }
-#detailDecision .care-decision-highlight-vacancy dd span { color: #766f67; }
+#detailDecision .care-decision-highlight-vacancy dd span { color: #4f4842; font-size: 17px; font-weight: 700; }
 #detailDecision .care-decision-score-value { color: #766f67; font-size: 12px; font-weight: 650; }
 #detailDecision .care-decision-highlight-meta { margin-top: 4px; }
 #detailDecision .care-decision-highlight-grid + .care-decision-grid { margin-top: 6px; }
@@ -63,7 +63,7 @@
 }
 #detailDecision .care-decision-highlight-grid + .care-decision-grid dd { margin: 0; font-size: 14px; }
 #detailDecision .care-decision-highlight-grid + .care-decision-grid .care-decision-context { margin: 0; font-size: 11px; }
-@media(max-width:360px){#detailDecision .care-decision-highlight{padding:9px 10px}#detailDecision .care-decision-highlight dd b{font-size:23px}}
+@media(max-width:360px){#detailDecision .care-decision-highlight{padding:9px 10px}#detailDecision .care-decision-highlight dd b{font-size:23px}#detailDecision .care-decision-highlight-vacancy dd span{font-size:16px}}
 /** SOFTM-POPUP-REFERENCE-CARD END */
 /** SOFTM-DETAIL-SPECIALTIES START 날짜:20261204 : 제공기관 등록 정보는 넓은 펼침 영역 대신 확인된 서비스 배지만 표시 */
 #detailDecision .care-detail-features {

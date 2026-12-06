@@ -238,7 +238,7 @@ test('상세 상단은 유형·기관명·주소·핵심지표 순으로 한 번
  assert.match(mapHtml,/care-detail-layout\.js\?v=20261206-category-tabs1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
- assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-badge-reference3/);
+ assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-total-emphasis1/);
  assert.match(mapHtml,/care-decision-summary\.js\?v=20261206-badge-reference3/);
  assert.match(mapHtml,/care-facility-badges\.js\?v=20261206-badge-unify1/);
  assert.match(mapHtml,/CareFacilityBadges\?\.typeLabel/);
@@ -250,6 +250,8 @@ test('상세 상단은 유형·기관명·주소·핵심지표 순으로 한 번
  assert.match(decisionSummaryCss,/\.care-decision-highlight-grid \{[\s\S]*?grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(decisionSummaryCss,/\.care-decision-highlight-vacancy \{ background: #fce8da; \}/);
  assert.match(decisionSummaryCss,/\.care-decision-highlight-vacancy dd b \{ color: #b8431d; \}/);
+ assert.match(decisionSummaryCss,/\.care-decision-highlight-vacancy dd span \{ color: #4f4842; font-size: 17px; font-weight: 700; \}/);
+ assert.match(decisionSummaryCss,/@media\(max-width:360px\)[^\n]*\.care-decision-highlight-vacancy dd span\{font-size:16px\}/);
  assert.match(detailLayoutCss,/\.care-detail-top-summary:has\(\.care-decision-highlight-grid\) \.care-detail-page-entry\{order:2\}/);
  assert.match(detailLayoutCss,/\.care-detail-top-summary:has\(\.care-decision-highlight-grid\) \.care-decision-summary>\.care-decision-grid\{order:3\}/);
 });
