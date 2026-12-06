@@ -131,7 +131,7 @@ body.care-map-page .popup:has(.care-compact-head) .daycare-contact .care-contact
 /** SOFTM-POPUP-CONTEXT START 날짜:20260924 : 판단 정보는 함께 읽고 닫기·탭·기관 이동은 긴 내용에서도 접근 가능하게 유지 */
 body.care-map-page .care-detail-toolbar { display:flex; align-items:center; justify-content:flex-end; gap:2px; flex:none; min-height:48px; padding:2px 6px; box-sizing:border-box; border-bottom:1px solid #e3eae6; background:#fff; }
 body.care-map-page .care-detail-context { flex:1; min-width:0; margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#53695e; font-size:13px; font-weight:600; }
-body.care-map-page .care-detail-toolbar .care-detail-resize { flex:none; display:flex; align-items:center; justify-content:center; min-width:44px; height:44px; min-height:44px; margin-left:auto; padding:0 10px; border:0; border-radius:8px; background:#eef6f2; color:#245c4e; font:inherit; font-size:13px; font-weight:650; cursor:pointer; }
+body.care-map-page .care-detail-toolbar .care-detail-resize { flex:none; display:flex; align-items:center; justify-content:center; gap:6px; min-width:44px; height:44px; min-height:44px; margin-left:auto; padding:0 10px; border:0; border-radius:8px; background:#eef6f2; color:#245c4e; font:inherit; font-size:13px; font-weight:650; cursor:pointer; }
 body.care-map-page .care-detail-toolbar :is(.detail-close,.mobile-popup-dismiss) { position:static; flex:none; width:44px; height:44px; min-height:44px; padding:0; border:0; border-radius:8px; background:#fff; color:#53695e; line-height:1; font-size:27px; cursor:pointer; }
 body.care-map-page .care-detail-toolbar button:focus-visible { outline:3px solid #087f75; outline-offset:-3px; }
 body.care-map-page .care-detail-scroll { position:relative; flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-gutter:stable; overflow-anchor:none; }
@@ -374,7 +374,7 @@ body.care-map-page #detailSheet .care-detail-fact-strip .metric b{display:block;
 /** SOFTM-POPUP-CLEAN END */
 
 /** SOFTM-MOBILE-DETAIL-READING START 날짜:20261129 : 휴대폰의 고정 영역을 기관명·닫기에 집중하고 본문에는 읽을 폭과 줄 간격을 확보 */
-.care-detail-size-icon { display: none; }
+.care-detail-size-icon { display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round }
 
 @media (max-width: 1000px) {
     body.care-map-page #detailSheet .care-detail-toolbar {
@@ -719,7 +719,6 @@ body.care-map-page #detailSheet .care-popup-family-section:last-child{border-bot
 body.care-map-page #detailSheet .care-popup-family-heading{margin-bottom:12px}
 body.care-map-page #detailSheet .care-popup-family-heading span{color:#08745b;font-size:11px;font-weight:850}
 body.care-map-page #detailSheet .care-popup-family-heading h3{margin:3px 0 0;color:#173f36;font-size:19px;line-height:1.35}
-body.care-map-page #detailSheet[data-detail-expanded="false"] .care-popup-family-tabs,
 body.care-map-page #detailSheet[data-detail-expanded="false"] .care-popup-family-section:not([data-popup-family-section="summary-content"]){display:none}
 body.care-map-page #detailSheet[data-detail-expanded="false"] .care-popup-family-section[data-popup-family-section="summary-content"]{padding-top:8px}
 body.care-map-page #detailSheet[data-detail-expanded="false"] .care-popup-family-heading{display:none}

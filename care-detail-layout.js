@@ -292,9 +292,10 @@
             const state = { label, close, savedScroll: null, setExpanded(expanded) {
                 sheet.dataset.detailExpanded = String(expanded);
                 toggle.setAttribute('aria-expanded', String(expanded));
-                resizeText.textContent = expanded ? '지도 넓게' : '상세 크게';
-                toggle.title = resizeText.textContent;
-                toggle.setAttribute('aria-label', resizeText.textContent);
+                resizeText.textContent = '상세';
+                const actionLabel = expanded ? '지도 넓게 보기' : '상세 크게 보기';
+                toggle.title = actionLabel;
+                toggle.setAttribute('aria-label', actionLabel);
             } };
             /** SOFTM-MOBILE-DETAIL-READING END */
             sheets.set(sheet, state);
