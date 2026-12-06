@@ -73,8 +73,23 @@
         syncFilters();
         /** SOFTM-FILTER-DESIGN END */
         const tray = document.createElement('section'); tray.className = 'stitch-compare-tray'; tray.setAttribute('aria-label', '비교함 요약');
-        tray.innerHTML = '<button type="button" class="care-tray-saved" data-stitch-saved><strong></strong><span class="care-tray-institutions"></span></button><button type="button" data-route-edit>방문 경로</button><button type="button" data-basket-open>비교하기</button>';
+        tray.innerHTML = '<button type="button" class="care-tray-saved" data-stitch-saved><strong></strong><span class="care-tray-institutions"></span></button><button type="button" data-route-edit>방문 경로</button><button type="button" data-basket-open>비교하기</button><button type="button" data-basket-clear aria-label="비교함 모두 비우기">비우기</button>';
         document.body.append(tray);
+        // 목록의 실측 위치를 사용해 지도 분할·전체 목록·창 크기 변경을 함께 반영한다.
+        const resultPanel=document.querySelector('.results');
+        const alignTray=()=>{
+            const rect=resultPanel?.getBoundingClientRect();
+            if(!rect||!rect.width)return;
+            const width=Math.max(0,Math.min(760,rect.width-24));
+            tray.style.setProperty('--care-tray-left',`${rect.left+(rect.width-width)/2}px`);
+            tray.style.setProperty('--care-tray-width',`${width}px`);
+            tray.classList.toggle('care-tray-narrow',Math.min(width,innerWidth-16)<540);
+        };
+        const scheduleTray=()=>requestAnimationFrame(alignTray);
+        if(resultPanel)new ResizeObserver(scheduleTray).observe(resultPanel);
+        new MutationObserver(scheduleTray).observe(document.body,{attributes:true,attributeFilter:['data-care-mode','data-care-sheet','class']});
+        root.addEventListener('resize',scheduleTray);alignTray();
+
         /** SOFTM-GUIDED-COMPARE START 날짜:20261119 : 화면 하단 요약 버튼도 실제 담은 기관 패널의 검증된 비교·비우기 동작을 재사용 */
         // 비교·방문 경로는 map-experience의 공통 클릭 처리기로 한 번만 실행한다.
 
