@@ -896,11 +896,8 @@
             if (visibleBottom <= top) return;
             const selectionOffset = (visibleBottom - top) * 0.35;
             const selectionLine = top + selectionOffset;
-            if (ownScroll) {
-                if (!tail.isConnected) list.append(tail);
-                const height = Math.max(0, visibleBottom - top - cards.at(-1).getBoundingClientRect().height - selectionOffset);
-                tail.style.height = `${cards.length > 1 ? height : 0}px`;
-            } else tail.remove();
+            // 마지막 카드 선택은 atEnd로 처리한다. 결과 앞에 빈 스크롤 항목을 만들지 않는다.
+            tail.remove();
             const visible = cards.filter(card => { const r = card.getBoundingClientRect(); return r.bottom > top && r.top < visibleBottom; });
             const atStart = (ownScroll ? bar.scrollTop : root.scrollY) <= 2;
             const atEnd = ownScroll
