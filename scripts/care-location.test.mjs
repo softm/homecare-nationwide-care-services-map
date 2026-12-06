@@ -47,16 +47,17 @@ test('취소한 검색은 후속 위치 요청을 시작하지 않음', async ()
     await assert.rejects(api.requestPosition(env, { isCurrent: () => false }), error => error.reason === 'timeout');
     assert.equal(env.calls.length, 1);
 });
-/** SOFTM-LOCATION-FAST START 날짜:20261206 : 첫 화면은 허용된 저정밀 위치만 짧게 확인하고 권한창을 자동으로 열지 않음 */
-test('첫 화면 위치 확인은 기존 허용이면 저정밀 5초, 미결정·차단이면 요청 없이 종료한다', async () => {
+/** SOFTM-LOCATION-WEBVIEW START 날짜:20261206 : WebView의 prompt·권한 조회 미지원도 실제 저정밀 위치 성공 여부로 판단 */
+test('첫 화면 위치 확인은 허용·미결정·권한 조회 미지원 모두 저정밀 위치를 실제 시도한다', async () => {
     const granted=device([{code:3}]);granted.navigator.permissions={query:async()=>({state:'granted'})};
     await assert.rejects(api.requestPosition(granted,{quick:true}),error=>error.reason==='timeout');
     assert.equal(granted.calls.length,1);assert.deepEqual(granted.calls[0],{enableHighAccuracy:false,timeout:5000,maximumAge:300000});
-    for (const [state,reason] of [['prompt','prompt'],['denied','denied']]) {
-        const env=device([point]);env.navigator.permissions={query:async()=>({state})};
-        await assert.rejects(api.requestPosition(env,{quick:true}),error=>error.reason===reason);
-        assert.equal(env.calls.length,0);
-    }
+    const prompt=device([point]);prompt.navigator.permissions={query:async()=>({state:'prompt'})};
+    assert.deepEqual(await api.requestPosition(prompt,{quick:true}),point);assert.equal(prompt.calls.length,1);
+    const unsupported=device([point]);
+    assert.deepEqual(await api.requestPosition(unsupported,{quick:true}),point);assert.equal(unsupported.calls.length,1);
+    const denied=device([point]);denied.navigator.permissions={query:async()=>({state:'denied'})};
+    await assert.rejects(api.requestPosition(denied,{quick:true}),error=>error.reason==='denied');assert.equal(denied.calls.length,0);
 });
 test('사용자가 직접 요청하면 저정밀 5초와 고정밀 10초 안에서 끝낸다', async () => {
     const env=device([{code:3},{code:3}]);env.navigator.permissions={query:async()=>({state:'granted'})};
@@ -66,11 +67,11 @@ test('사용자가 직접 요청하면 저정밀 5초와 고정밀 10초 안에�
 test('지도와 맞춤찾기는 단축된 위치 확인 자산을 함께 불러온다', () => {
     for (const file of ['index.html','care-analysis.html']) {
         const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');
-        assert.match(source,/care-location\.js\?v=20261206-fast1/);
+        assert.match(source,/care-location\.js\?v=20261206-fast2/);
         assert.doesNotMatch(source,/care-location\.js\?v=20261202-permission1/);
     }
 });
-/** SOFTM-LOCATION-FAST END */
+/** SOFTM-LOCATION-WEBVIEW END */
 /** SOFTM-LOCATION-NO-SCROLL START 날짜:20260914 : 모바일 권한 안내가 모든 기기 카드를 쌓아 내부 스크롤로 돌아가지 않도록 검사 */
 test('위치 권한 안내는 기기별 한 경로만 표시하고 모달 내부 스크롤을 사용하지 않음', () => {
     const source = readFileSync(new URL('../care-location.js', import.meta.url), 'utf8');
