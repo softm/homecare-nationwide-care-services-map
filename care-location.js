@@ -3,7 +3,6 @@
     'use strict';
     const messages = {
         denied: ['현재 위치 접근이 차단되어 있습니다', '사이트와 사용 중인 브라우저의 위치 권한을 허용해 주세요.'],
-        prompt: ['현재 위치 사용을 선택해 주세요', '내 위치 버튼을 누르면 브라우저의 위치 권한을 요청합니다.'],
         unavailable: ['현재 위치 신호를 확인하지 못했습니다', '휴대폰의 위치 기능과 Wi-Fi 또는 모바일 데이터를 켠 뒤 다시 시도해 주세요.'],
         timeout: ['현재 위치 확인이 지연되고 있습니다', '신호가 잘 잡히는 곳에서 다시 시도하거나 지역·주소를 입력해 주세요.'],
         insecure: ['보안 연결에서 현재 위치를 사용할 수 있습니다', 'https://dolbomhannun.kr으로 접속하거나 지역·주소를 입력해 주세요.'], // SOFTM-DOMAIN-MIGRATION 날짜:20261124 : 위치 권한 복구 안내에 새 HTTPS 주소를 사용
@@ -24,28 +23,26 @@
         const policy = env.document?.permissionsPolicy || env.document?.featurePolicy;
         if (policy?.allowsFeature && !policy.allowsFeature('geolocation')) return Promise.reject(failure('policy'));
         if (!env.navigator?.geolocation) return Promise.reject(failure('unsupported'));
-        /** SOFTM-LOCATION-FAST START 날짜:20261206 : 첫 화면은 권한 팝업 없이 허용된 저정밀 위치만 5초 확인 */
+        /** SOFTM-LOCATION-PERMISSION START 날짜:20261202 : 첫 권한창 응답 시간을 6.5초 위치 타임아웃에 포함하지 않음 */
         let permissionState = '';
         if (quick) {
             try { permissionState = (await env.navigator.permissions?.query({ name: 'geolocation' }))?.state || ''; } catch {}
-            if (permissionState === 'denied') throw failure('denied');
-            if (permissionState !== 'granted') throw failure('prompt');
         }
-        const attempt = (enableHighAccuracy, timeout, maximumAge) => new Promise((resolve, reject) => {
+        const quickTimeout = permissionState === 'granted' ? 12000 : 30000;
+        /** SOFTM-LOCATION-PERMISSION END */
+        const attempt = enableHighAccuracy => new Promise((resolve, reject) => {
             try {
                 env.navigator.geolocation.getCurrentPosition(position => {
                     const point = { lat: position.coords.latitude, lng: position.coords.longitude };
                     if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng) || Math.abs(point.lat) > 90 || Math.abs(point.lng) > 180) reject(failure('unavailable'));
                     else resolve(point);
-                }, error => reject(failure(reasonFor(error))), { enableHighAccuracy, timeout, maximumAge });
+                }, error => reject(failure(reasonFor(error))), { enableHighAccuracy, timeout: quick ? quickTimeout : enableHighAccuracy ? 20000 : 15000, maximumAge: 60000 });
             } catch (error) { reject(failure(error.name === 'SecurityError' ? 'denied' : 'unavailable')); }
         });
-        const firstTimeout = 5000;
-        return attempt(false, firstTimeout, quick ? 300000 : 60000).catch(error => {
+        return attempt(quick).catch(error => { // SOFTM-LOCATION-PERMISSION 날짜:20261202 : 첫 자동 확인도 네트워크 위치만 기다리지 않고 한 번의 GPS 요청으로 완료
             if (quick || !isCurrent() || !['timeout', 'unavailable'].includes(error.reason)) throw error;
-            return attempt(true, 10000, 0);
+            return attempt(true);
         });
-        /** SOFTM-LOCATION-FAST END */
     }
     /** SOFTM-LOCATION-DIALOG START 날짜:20260909 : 위치 실패 안내를 설정 방법과 복구 동작이 있는 모달로 제공 */
     /** SOFTM-LOCATION-HELP START 날짜:20260914 : 기기별 설정 경로를 한 개씩 전환해 작은 화면에서도 안내창 내부 스크롤이 생기지 않도록 구성 */
@@ -151,7 +148,7 @@
         try { state = (await root.navigator?.permissions?.query({ name: 'geolocation' }))?.state; } catch {}
         // 이미 허용·차단된 권한은 건드리지 않고 미결정 또는 권한 조회 미지원일 때 네이티브 요청을 실행합니다.
         if (state === 'granted' || state === 'denied') return null;
-        const point = await request(); // SOFTM-LOCATION-FAST 날짜:20261206 : 이 API를 명시적으로 호출한 경우에만 권한 요청과 제한된 정밀 재시도를 수행
+        const point = await request({ quick: true }); // SOFTM-QUICK-LOCATION 날짜:20261124 : 첫 화면 권한 확인은 6.5초 뒤 기본 지도로 복구하고 고정밀 재시도는 사용자가 직접 요청할 때 수행
         initialPoint = point;
         deliverInitialPosition();
         return point;
