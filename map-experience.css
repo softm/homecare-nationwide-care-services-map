@@ -922,3 +922,18 @@ body.stitch-desktop.care-map-page .row .care-row-save-group > button[aria-presse
 
 /* SOFTM-ROUTE-COMPARE 날짜:20261206 : 경로 편집 중에도 비교로 이동 */
 .care-route-actions:not([hidden]) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+
+/* SOFTM-ROUTE-REPORT 날짜:20261206 : 목록 바로 아래 결과와 보고서 행동 */
+#careSavedPanel .care-basket-items { flex:none; min-height:0; }
+#careSavedPanel .care-basket-items + .care-route-output { margin-top:8px; }
+.care-route-actions:not([hidden]) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.care-report-dialog { width:min(480px,calc(100% - 32px)); box-sizing:border-box; border:1px solid #cfe2da; border-radius:18px; padding:24px; color:#203e35; }
+.care-report-dialog::backdrop { background:#102b2666; }
+.care-report-dialog>div { display:flex; gap:8px; flex-wrap:wrap; }
+.care-report-dialog button { display:inline-flex; align-items:center; gap:6px; padding:12px; min-height:44px; border:1px solid #bcd6cc; border-radius:10px; background:#176c58; color:#fff; cursor:pointer; }
+.care-report-dialog svg { width:20px; height:20px; flex:none; }
+:is([data-basket-open],[data-route-edit],[data-route-run],[data-route-report],[data-photo-compare],[data-photo-list-toggle])::before { content:''; display:inline-block; width:18px; height:18px; margin-right:6px; vertical-align:middle; background:currentColor; mask:center/contain no-repeat var(--care-action-icon); }
+[data-basket-open],[data-photo-list-toggle] { --care-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 4h7v16H3zM14 4h7v16h-7z'/%3E%3C/svg%3E"); }
+[data-route-edit],[data-route-run] { --care-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M4 5h10a5 5 0 0 1 0 10H8m4-4-4 4 4 4'/%3E%3C/svg%3E"); }
+[data-route-report] { --care-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7'/%3E%3C/svg%3E"); }
+[data-photo-compare] { --care-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 3h18v18H3zM3 17l6-6 4 4 3-3 5 5'/%3E%3C/svg%3E"); }

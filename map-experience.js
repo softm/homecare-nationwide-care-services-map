@@ -334,7 +334,7 @@
         bar.querySelector('.care-route-editor').hidden = !routePanel;
         bar.querySelector('.care-saved-heading').hidden = routePanel;
         if (saved && routePanel && compact && view === 'map') document.querySelector('.map-card .map-wrap').before(routeOutput);
-        else bar.querySelector('.care-saved-footer').before(routeOutput);
+        else bar.querySelector('.care-basket-items').after(routeOutput);
         routeOutput.hidden = !saved || !routePanel;
         document.querySelector('.care-saved-map-tools').hidden = !saved;
         refresh();
@@ -538,7 +538,7 @@
                 ? `<strong>최적경로를 적용해 방문 순서를 변경했습니다.</strong><dl><div><dt>변경 전</dt><dd>${orderText(optimization.before)}</dd></div><div><dt>변경 후</dt><dd>${orderText(optimization.after)}</dd></div></dl><small>출발지와 기관 좌표 사이의 예상 이동거리 기준입니다.</small>`
                 : '<strong>현재 방문 순서를 유지했습니다.</strong><p>출발지와 기관 좌표 사이의 예상 이동거리 기준 최적 순서와 같습니다.</p>';
             orderNotice.hidden = false;
-            bar.querySelector('.care-order-status').textContent = optimization.changed ? '최적경로를 적용해 방문 순서가 변경되었습니다.' : '현재 방문 순서가 최적경로와 같아 유지되었습니다.';
+            bar.querySelector('.care-order-status').textContent = ''; // 결과 카드의 변경 안내와 중복 제거
             basketAnnouncement.textContent = optimization.changed ? `최적경로를 적용해 ${optimization.after.length}곳의 방문 순서를 변경했습니다.` : '현재 방문 순서가 최적경로와 같아 유지되었습니다.';
         } else {
             orderNotice.hidden = true;
@@ -549,6 +549,7 @@
         const messages = { locating: '기관 위치를 확인하고 있습니다…', routing: optimizing ? '최적 방문 순서를 계산하고 도로 경로를 탐색하고 있습니다…' : '담은 순서대로 도로 경로를 탐색하고 있습니다…', waiting: '지도를 연결하고 있습니다…' };
         status.textContent = state.error || messages[state.phase] || (state.phase === 'success' ? '경로탐색 완료' : rows().length > 16 ? '방문 경로는 16곳까지 탐색할 수 있습니다.' : originState.origin ? '출발지와 방문 순서를 확인한 뒤 경로탐색을 눌러 주세요.' : '출발지를 먼저 선택해 주세요.');
         routeOutput.dataset.phase = state.phase;
+        bar.querySelector('[data-route-report]').disabled=state.phase!=='success'||!result;
         routeOutput.querySelector('.care-route-summary').innerHTML = result ? `<strong>${(result.distance / 1000).toFixed(1)}<small> km</small></strong><strong>약 ${Math.round(result.duration / 60000)}<small> 분</small></strong><span>${result.stops.length}곳 방문 · 자동차 경로</span>` : '';
         routeOutput.querySelector('.care-route-itinerary').innerHTML = result ? `<summary>출발지와 방문 순서</summary><p>${escape(result.origin.label)}</p><ol>${result.stops.map(stop => `<li>${escape(stop.name)}</li>`).join('')}</ol>` : '';
         routeOutput.querySelector('.care-route-itinerary').hidden = !result;
@@ -1129,7 +1130,7 @@
         <!-- SOFTM-ORIGIN-COMPACT END -->
         <div class="care-saved-empty"><span aria-hidden="true">♡</span><h3>관심 있는 기관을 먼저 담아 주세요</h3><p>기관 찾기에서 ‘비교에 담기’를 누르면 여기에 모입니다.</p><button type="button" data-workspace="search">기관 찾기</button></div>
         <p class="care-order-help">⠿ 손잡이를 끌어 방문 순서를 바꿀 수 있습니다.</p><span class="care-drag-help" id="careBasketDragHelp">손잡이를 끌거나 방향키로 순서를 바꿉니다. Esc를 누르면 이동을 취소합니다.</span><ol class="care-basket-items" aria-label="담은 기관 방문 순서"></ol><p class="care-order-status" role="status"></p>
-        <div class="care-saved-footer"><div class="care-saved-actions"><button type="button" class="care-primary" data-basket-open>비교하기</button><button type="button" data-route-edit>경로탐색</button></div><div class="care-route-actions" hidden><button type="button" class="care-primary" data-basket-open>비교하기</button><button type="button" data-route-run>경로탐색</button></div></div>`;
+        <div class="care-saved-footer"><div class="care-saved-actions"><button type="button" class="care-primary" data-basket-open>비교하기</button><button type="button" data-route-edit>경로탐색</button></div><div class="care-route-actions" hidden><button type="button" class="care-primary" data-basket-open>비교하기</button><button type="button" data-route-run>경로탐색</button><button type="button" data-route-report disabled>보고서</button></div></div>`;
         /** SOFTM-CARE-INSIGHTS START 날짜:20260910 : 두 지도의 담은 기관에서 설명과 상담 질문으로 바로 진입 */
         const insightsPanel = document.createElement('details');
         insightsPanel.className = 'care-insights';
@@ -1149,7 +1150,8 @@
         /** SOFTM-WORKSPACE-BACK-ICON END */
         routeOutput = document.createElement('section'); routeOutput.className = 'care-route-output'; routeOutput.setAttribute('aria-label', '경로탐색 결과');
         routeOutput.innerHTML = '<p role="status"></p><div class="care-route-summary"></div><div class="care-route-order-change" role="status" aria-live="polite" aria-atomic="true" hidden></div><details class="care-route-itinerary" hidden></details>';
-        bar.querySelector('.care-saved-footer').before(routeOutput);
+        bar.querySelector('.care-basket-items').after(routeOutput);
+        bar.querySelector('[data-route-report]').onclick=()=>{if(routeState.phase==='success')root.CareRouteReport.open(routeState.result,rows());};
         const mapTools = document.createElement('div'); mapTools.className = 'care-saved-map-tools'; mapTools.innerHTML = '<strong>담은 기관</strong><button type="button" data-saved-fit>전체 위치</button><button type="button" data-care-view="list">목록 보기</button>'; document.querySelector('.map-card .map-wrap').before(mapTools);
         routeSimulation = root.CareRouteSimulation.mount(document.querySelector('.map-card .map-wrap'), options.basketMap.simulationMap, options.basketMap.simulationMarker); // SOFTM-ROUTE-SIMULATION 날짜:20260910 : 두 지도의 경로 재생 조작을 공용 지도 영역에 연결
         basketMap = root.CareBasketMap.create({ ...options.basketMap, state: renderRoute });
