@@ -41,9 +41,9 @@ test('첫 항목은 강조만 하고 스크롤 시 카드·마커·열린 상세
     h.scroll(220); assert.deepEqual(h.focused.at(-1), ['b', true, true]); assert.equal(h.details.at(-1), 'b');
     assert.equal(h.cards[0].attrs['aria-current'], undefined); assert.equal(h.cards[1].attrs['aria-current'], 'true');
 });
-test('마지막 기관까지 스크롤하면 마지막 카드가 선택되고 하단 여유가 존재한다', () => {
+test('마지막 기관까지 스크롤하면 빈 여백 없이 마지막 카드가 선택된다', () => {
     const h = harness(); h.scroll(400, true);
-    assert.equal(h.focused.at(-1)[0], 'c'); assert.ok(parseFloat(h.tail.style.height) > 0);
+    assert.equal(h.focused.at(-1)[0], 'c'); assert.equal(h.tail.isConnected, false);
 });
 test('모바일 문서 스크롤도 선택을 갱신한다', () => {
     const h = harness(false); h.scroll(100); // SOFTM-SAVED-SCROLL-EARLY 날짜:20260910 : 카드가 상단에 닿기 전에도 문서 스크롤 선택이 반영되는지 확인
