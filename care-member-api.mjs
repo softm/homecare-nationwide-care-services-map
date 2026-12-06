@@ -22,21 +22,45 @@ export function refreshSession() {
 export async function login(body){return acceptSession(await api('/api/auth/login',{method:'POST',body}));}
 export async function signup(body){const value=await api('/api/auth/signup',{method:'POST',body});acceptSession(value);return value;}
 export async function logout(){await api('/api/auth/logout',{method:'POST',body:{}});acceptSession(null);}
+const SOCIAL_PROOF=/^[A-Za-z0-9_-]{43}$/;
+const NATIVE_AUTH_STORAGE='careNativeAuth:v1';
+const encodeSocialProof=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const nativeAndroidApp=()=>typeof navigator!=='undefined'&&navigator.userAgent.includes('AdMobNative/1')&&location.origin==='https://dolbomhannun.kr';
+async function finishSocial(code,verifier,returnTo) {
+ if(!SOCIAL_PROOF.test(code)||!SOCIAL_PROOF.test(verifier))throw new Error('잘못된 인증 응답입니다.');
+ const exchanged=await fetch(`${ACCOUNT_BASE}/api/connect/exchange`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({site:'homecare',origin:location.origin,code,verifier}),cache:'no-store'}),value=await exchanged.json().catch(()=>({}));
+ if(!exchanged.ok||!SOCIAL_PROOF.test(value.accessToken||''))throw new Error(value.message||'한눈 계정 로그인을 완료하지 못했습니다.');
+ const result=await api('/api/auth/common',{method:'POST',body:{accessToken:value.accessToken}});acceptSession(result);
+ location.href=result.user.onboarding==='complete'?safeReturn(returnTo):`care-account.html?view=complete&return=${encodeURIComponent(safeReturn(returnTo))}`;
+ return result;
+}
 export async function startSocial(provider,returnTo='care-account.html') {
  if(!['google','kakao','naver'].includes(provider))throw new Error('지원하지 않는 SNS 로그인입니다.');
- const popup=window.open('about:blank','_blank','popup,width=480,height=780');if(!popup)throw new Error('로그인 팝업을 허용해 주세요.');
- const encode=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const nativeApp=nativeAndroidApp(),popup=nativeApp?null:window.open('about:blank','_blank','popup,width=480,height=780');
+ if(!nativeApp&&!popup)throw new Error('로그인 팝업을 허용해 주세요.');
  try {
-  const verifier=encode(crypto.getRandomValues(new Uint8Array(32))),challenge=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))),requestId=encode(crypto.getRandomValues(new Uint8Array(32)));
-  const connect=new URL('/connect',ACCOUNT_BASE);connect.search=new URLSearchParams({site:'homecare',origin:location.origin,challenge,request:requestId,provider});
+  const verifier=encodeSocialProof(crypto.getRandomValues(new Uint8Array(32))),challenge=encodeSocialProof(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))),requestId=encodeSocialProof(crypto.getRandomValues(new Uint8Array(32)));
+  const connect=new URL('/connect',ACCOUNT_BASE);connect.search=new URLSearchParams({site:'homecare',origin:location.origin,challenge,request:requestId,provider,...(nativeApp?{transport:'android'}:{})});
+  if(nativeApp){
+   localStorage.setItem(NATIVE_AUTH_STORAGE,JSON.stringify({requestId,verifier,returnTo:safeReturn(returnTo),createdAt:Date.now()}));
+   location.assign(connect.href);
+   return {nativePending:true};
+  }
   const code=await new Promise((resolve,reject)=>{let settled=false,timer,watch;const cleanup=()=>{removeEventListener('message',receive);clearTimeout(timer);clearInterval(watch);};const stop=error=>{if(settled)return;settled=true;cleanup();try{popup.close();}catch{}reject(error);};const receive=event=>{if(event.source!==popup||event.origin!==new URL(ACCOUNT_BASE).origin||event.data?.type!=='softm:authorization'||event.data?.requestId!==requestId)return;settled=true;cleanup();resolve(event.data.code);};addEventListener('message',receive);timer=setTimeout(()=>stop(new Error('로그인 시간이 만료됐습니다.')),300000);watch=setInterval(()=>{if(popup.closed)stop(new Error('로그인 창이 닫혔습니다.'));},700);popup.location.assign(connect.href);});
-  if(!/^[\w-]{43}$/.test(code))throw new Error('잘못된 인증 응답입니다.');
-  const exchanged=await fetch(`${ACCOUNT_BASE}/api/connect/exchange`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({site:'homecare',origin:location.origin,code,verifier}),cache:'no-store'}),value=await exchanged.json().catch(()=>({}));
-  if(!exchanged.ok||!/^[\w-]{43}$/.test(value.accessToken||''))throw new Error(value.message||'한눈 계정 로그인을 완료하지 못했습니다.');
-  const result=await api('/api/auth/common',{method:'POST',body:{accessToken:value.accessToken}});acceptSession(result);try{popup.close();}catch{}
-  location.href=result.user.onboarding==='complete'?safeReturn(returnTo):`care-account.html?view=complete&return=${encodeURIComponent(safeReturn(returnTo))}`;
-  return result;
+  const result=await finishSocial(code,verifier,returnTo);try{popup.close();}catch{}return result;
  } catch(error) {try{popup.close();}catch{}throw error;}
+}
+export async function resumeNativeSocial() {
+ const fields=new URLSearchParams(location.hash.slice(1));
+ if(fields.get('nativeAuth')!=='1')return null;
+ history.replaceState(null,'',location.pathname+location.search);
+ let pending;try{pending=JSON.parse(localStorage.getItem(NATIVE_AUTH_STORAGE)||'null');}catch{pending=null;}
+ localStorage.removeItem(NATIVE_AUTH_STORAGE);
+ const request=fields.get('request'),code=fields.get('code'),error=fields.get('error');
+ if(!pending||!SOCIAL_PROOF.test(pending.requestId)||pending.requestId!==request||!SOCIAL_PROOF.test(pending.verifier)||!Number.isFinite(pending.createdAt)||Date.now()-pending.createdAt<0||Date.now()-pending.createdAt>300000)throw new Error('로그인 요청이 만료됐습니다. 다시 시도해 주세요.');
+ if(error==='cancelled')throw new Error('로그인을 취소했습니다.');
+ if(error||!SOCIAL_PROOF.test(code))throw new Error('로그인을 완료하지 못했습니다. 다시 시도해 주세요.');
+ return finishSocial(code,pending.verifier,pending.returnTo);
 }
 export function safeReturn(value){try{const url=new URL(value||'care-account.html',location.href);return url.origin===location.origin&&/\/(?:index|care-[\w-]+|institution-[\w-]+)\.html$/.test(url.pathname)?url.pathname+url.search+(url.pathname.endsWith('/care-account.html')&&url.hash==='#careRecipient'?'#careRecipient':''):'care-account.html';}catch{return 'care-account.html';}} // SOFTM-RECIPIENT-RETURN 날짜:20261121 : 로그인 뒤 명시적인 대상자 입력 위치만 보존하며 외부 주소와 기타 해시는 계속 차단
 export async function saveBlob(blob,name){
