@@ -29,6 +29,11 @@ test('비교함 이동·제거를 세션에 유지하고 잘못된 이동은 무
     basket.move('3', 0); basket.move('missing', 1); basket.move('1', -1); basket.move('1', 50);
     assert.deepEqual(createBasket(storage, 'daycare').ids(), ['3', '1', '2']);
     basket.toggle('1'); assert.deepEqual(basket.ids(), ['3', '2']);
+    assert.deepEqual(JSON.parse(memory.get('careCompareRemoved:v1:daycare')), ['1']);
+    memory.set('careCompare:v1:daycare', JSON.stringify(['3', '1', '2']));
+    assert.deepEqual(createBasket(storage, 'daycare').ids(), ['3', '2']);
+    basket.toggle('1'); assert.deepEqual(createBasket(storage, 'daycare').ids(), ['3', '2', '1']);
+    assert.deepEqual(JSON.parse(memory.get('careCompareRemoved:v1:daycare')), []);
     assert.deepEqual(createBasket(storage, 'facility').ids(), []);
 });
 test('담은 기관 표시·상세용 번호가 검색 체크와 무관하고 검색 복귀를 보존', async () => {

@@ -16,9 +16,26 @@ test('목록·지도 전환은 오른쪽 로그인 버튼의 전용 공간을 �
     const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     assert.match(index, /care-list-mode\.css\?v=20261206-cost-stat1/);
     assert.match(index, /stitch-desktop\.css\?v=20261206-save-cost1/); // SOFTM-ROW-SAVE-COST 날짜:20261206 : 담기 버튼과 월 예상금액 비교행을 함께 적용한 자산 버전을 고정
-    assert.match(index, /care-service\.css\?v=20261127-list-mode-top1/);
+    assert.match(index, /care-service\.css\?v=20261206-mobile-list-nav2/);
     assert.match(serviceStyles, /hc-integrated\[data-care-mode=list\] \.care-mode-toggle\{top:2px!important;right:60px!important;bottom:auto!important/);
 });
+
+/** SOFTM-MOBILE-LIST-NAV START 날짜:20261206 : 모바일 목록에서 하단 메뉴를 접고 다시 열 수 있는지 정적 검증 */
+test('모바일 목록은 하단 아이콘 메뉴를 숨기고 복원 버튼으로 다시 열 수 있다', () => {
+    const shell = fs.readFileSync(new URL('../care-shell.mjs', import.meta.url), 'utf8');
+    const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    assert.match(shell, /dataset\.careSheet==='list'\|\|document\.body\.dataset\.careMode==='list'/);
+    assert.match(shell, /className='hc-nav-toggle'/);
+    assert.match(shell, /aria-label',expanded\?'하단 메뉴 접기':'하단 메뉴 열기'/);
+    assert.match(shell, /attributeFilter:\['data-care-sheet','data-care-mode'\]/);
+    assert.match(serviceStyles, /data-care-sheet=list\]:not\(\.hc-nav-peek\) \.hc-nav[\s\S]*?translateY/);
+    assert.match(serviceStyles, /data-care-mode=list\]\.hc-nav-peek \.hc-nav[\s\S]*?visibility:visible/);
+    assert.match(serviceStyles, /hc-nav-peek \.hc-nav\{[^}]*grid-template-columns:repeat\(5,1fr\)/);
+    assert.match(serviceStyles, /hc-nav-peek \.hc-nav-toggle[^}]*left:80%[^}]*flex-direction:column/);
+    assert.match(serviceStyles, /\.hc-nav-toggle:not\(\[hidden\]\)[\s\S]*?position:fixed/);
+    assert.match(index, /care-shell\.mjs\?v=20261206-mobile-list-nav1/);
+});
+/** SOFTM-MOBILE-LIST-NAV END */
 
 /** SOFTM-LIST-FULL-DETAIL START 날짜:20261205 : 목록 카드 선택은 요약 팝업 대신 전체 상세 페이지로 이동 */
 test('목록 화면의 기관 선택과 상세 버튼은 전체 상세 페이지로 이동한다', () => {
