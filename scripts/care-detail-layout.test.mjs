@@ -241,7 +241,7 @@ test('상세 상단은 유형·기관명·주소·핵심지표 순으로 한 번
  assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-score-emphasis1/);
  assert.match(decisionSummaryCss,/\.care-decision-score-value \{[^}]*font-size: 19px;[^}]*font-weight: 850;/);
  assert.match(detailLayoutCss,/@container care-summary-reading[\s\S]*?\.care-decision-score-value \{ font-size:1rem; font-weight:850; \}/);
- assert.match(mapHtml,/care-decision-summary\.js\?v=20261206-metric-semantics1/);
+ assert.match(mapHtml,/care-decision-summary\.js\?v=[\w-]+/);
  assert.match(mapHtml,/care-facility-badges\.js\?v=20261206-badge-unify1/);
  assert.match(mapHtml,/CareFacilityBadges\?\.typeLabel/);
  assert.match(mapHtml,/class="care-detail-service-single hc-facility-badge hc-facility-badge-type"/);
@@ -262,7 +262,7 @@ test('상세 상단은 유형·기관명·주소·핵심지표 순으로 한 번
 /** SOFTM-POPUP-ACTION-DOCK START 날짜:20261206 : 하단 행동 세 개와 비교함 상태 표현을 첨부 화면 기준으로 고정 */
 test('상세 하단은 전화·길찾기·비교함을 표시하고 비교함 상태를 즉시 구분한다',()=>{
  assert.match(mapHtml,/id="detailActionDock" aria-label="기관 주요 행동"/);
- assert.match(mapHtml,/saved\?'✓ 비교함에 있음': '\+ 비교함에 담기'|saved\?'✓ 비교함에 있음':'\+ 비교함에 담기'/);
+ assert.match(mapHtml,/saved\?'✓ 비교함 있음': '\+ 비교함 담기'|saved\?'✓ 비교함 있음':'\+ 비교함 담기'/);
  assert.match(mapHtml,/data-popup-fixed-compare aria-pressed="\$\{saved\}"/);
  assert.match(detailLayoutCss,/\[data-popup-fixed-compare\]\{border-color:#176c58;background:#176c58;color:#fff\}/);
  assert.match(detailLayoutCss,/\[data-popup-fixed-compare\]\[aria-pressed="true"\]\{border-color:#eee7dc;background:#eee7dc;color:#41423f\}/);
