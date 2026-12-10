@@ -150,6 +150,8 @@
    panel.close();
    document.body.classList.remove('care-type-open');
    toggle.setAttribute('aria-expanded','false');
+   // SOFTM-FIRST-TYPE-DEFAULT 날짜:20261211 : 미선택 첫 진입의 닫기·Esc·바깥 클릭은 주야간보호로 진입
+   if(!type){selectType('daycare');return;}
    if(previousSaved)document.getElementById('careSavedTab')?.click();
    resize();
    (opener?.isConnected?opener:toggle).focus({preventScroll:true});
