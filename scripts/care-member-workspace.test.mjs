@@ -13,10 +13,10 @@ test('지도 찾기 탭은 유효한 명시적 유형만 전달한다', () => {
 });
 test('공통 메뉴는 지도 찾기 다음에 담은 기관과 맞춤 찾기를 표시한다',()=>{
  const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
- const map=shell.indexOf("['map',mapTabUrl(type),'지도 찾기']");
- const saved=shell.indexOf("['saved','care-saved.html','담은 기관']");
- const match=shell.indexOf("['match',`care-analysis.html?type=${encodeURIComponent(type||'daycare')}`,'맞춤 찾기']");
- const records=shell.indexOf("['records','care-records.html','상담 기록']");
+ const map=shell.indexOf("['map',mapTabUrl(type),'지도찾기']");
+ const saved=shell.indexOf("['saved',`care-saved.html?type=${encodeURIComponent(type||'daycare')}`,'담은기관']");
+ const match=shell.indexOf("['match',`care-analysis.html?type=${encodeURIComponent(type||'daycare')}`,'맞춤찾기']");
+ const records=shell.indexOf("['records','care-records.html','상담기록']");
  assert.ok(map>=0&&map<saved&&saved<match&&match<records);
 }); // SOFTM-NAV-ORDER 날짜:20261206 : 담은 기관을 맞춤 찾기보다 먼저 표시
 const reset=()=>{const data=new Map();globalThis.sessionStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k),key:i=>[...data.keys()][i],get length(){return data.size;}};return data;};
@@ -385,4 +385,17 @@ test('consultation preparation reuses records across entry points without losing
  assert.equal(workspace.records().length,1);assert.equal(again.notes,first.notes);assert.equal(again.status,first.status);assert.equal(again.visitAt,first.visitAt);assert.equal(again.questions[0].answer,'답변');assert.equal(again.checklist[0].checked,true);assert.equal(again.comparison.sourceDate,'2026-12-01');
  assert.deepEqual(workspace.basketIds('daycare'),[]);
  workspace.ensureRecord('facility',row);assert.equal(workspace.records().length,2);
+});
+
+test('navigation routes map actions to popups and list actions to dedicated pages',()=>{
+ const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const map=readFileSync(new URL('../map-experience.js',import.meta.url),'utf8');
+ for(const label of ['지도찾기','담은기관','맞춤찾기','상담기록'])assert.ok(shell.includes(label));
+ assert.ok(shell.includes("globalThis.CareListMode?.isList()"));
+ assert.ok(shell.includes("&workspace=saved"));
+ assert.ok(shell.includes("CareMapExperience?.openMatch?.()"));
+ assert.ok(map.includes("void matchController.open()"));
+ assert.ok(html.includes("function compareSelected(){if(CareListMode.isList())"));
+ assert.ok(html.includes('id="compareTitle">비교표'));
 });
