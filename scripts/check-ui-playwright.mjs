@@ -51,6 +51,7 @@ const cases=[
  {name:'saved-empty',url:'care-saved.html'},
  {name:'saved-filled',url:'care-saved.html',seed:true},
  {name:'saved-list',url:'care-saved.html?type=daycare&mode=list',seed:true},
+ ...['map','list'].map(mode=>({name:`tray-restore-${mode}`,url:`index.html?type=daycare&mode=${mode}`,action:'tray-restore',seed:true})),
  {name:'pwa-first',url:'index.html?type=daycare&mode=map',action:'pwa-first'},
  {name:'care-setup',url:'care-account.html?view=care-setup&return=care-compare.html',user:'personal'}, // SOFTM-PERSONAL-COST 날짜:20261121 : 가입 후 건너뛰기 가능한 등급 입력 화면
  ...['facility','home-care'].map(type=>({name:`cost-${type}`,url:`care-facility.html?type=${type}&id=${costRows[type].i}`,costType:type})),
@@ -179,6 +180,9 @@ async function run(c,width){
   if(c.action==='match-unified'){
    const more=page.locator('[data-mobile-focus=more]');if(await more.isVisible())await more.click();else await page.locator('.care-menu-trigger').click();await page.locator('[data-menu-target=".care-match-start"]').click();
    const frame=page.frameLocator('#careMatchDialog iframe');await frame.locator('#analysisAddress').waitFor();await frame.locator('#analysisAddress').fill('서울특별시 중구 세종대로 110');await frame.locator('#analysisRadius').selectOption('5');assert.equal(await frame.locator('#analysisRadius').inputValue(),'5');assert.ok(await frame.locator('#analysisLocate').isVisible());await page.screenshot({path:`${out}/match-unified-open-${width}.png`});await page.locator('#careMatchDialog [data-match-close]').click();assert.equal(await page.locator('#careMatchDialog[open]').count(),0);
+  }
+  if(c.action==='tray-restore'){
+   const tray=page.locator('.stitch-compare-tray'),restore=page.locator('.care-tray-restore');await tray.waitFor({state:'visible'});await tray.locator('.care-tray-close').click();assert.ok(await tray.isHidden());await restore.waitFor({state:'visible'});await restore.click();assert.ok(await tray.isVisible());assert.ok(await restore.isHidden());assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('careCompare:v1:daycare')).length),3);assert.equal(await page.locator('.hc-nav a').first().textContent(),'시설찾기');
   }
   if(c.action==='pwa-first'){assert.equal(await page.locator('#hannun-pwa-dialog[open]').count(),0);const result=await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;});assert.equal(result,false,'브라우저 기본 설치 안내를 차단하지 않음');}
   if(c.name.startsWith('saved-')){

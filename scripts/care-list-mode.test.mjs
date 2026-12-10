@@ -33,7 +33,7 @@ test('모바일 목록은 하단 아이콘 메뉴를 숨기고 복원 버튼으�
     assert.match(serviceStyles, /hc-nav-peek \.hc-nav\{[^}]*grid-template-columns:repeat\(5,1fr\)/);
     assert.match(serviceStyles, /hc-nav-peek \.hc-nav-toggle[^}]*left:80%[^}]*flex-direction:column/);
     assert.match(serviceStyles, /\.hc-nav-toggle:not\(\[hidden\]\)[\s\S]*?position:fixed/);
-    assert.match(index, /care-shell\.mjs\?v=20261211-error-report1/);
+    assert.match(index, /care-shell\.mjs\?v=20261211-tray-restore1/);
 });
 /** SOFTM-MOBILE-LIST-NAV END */
 

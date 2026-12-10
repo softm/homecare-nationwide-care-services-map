@@ -13,7 +13,7 @@ test('지도 찾기 탭은 유효한 명시적 유형만 전달한다', () => {
 });
 test('공통 메뉴는 지도 찾기 다음에 담은 기관과 맞춤 찾기를 표시한다',()=>{
  const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
- const map=shell.indexOf("['map',mapTabUrl(type),'지도찾기']");
+ const map=shell.indexOf("['map',mapTabUrl(type),'시설찾기']");
  const saved=shell.indexOf("['saved',`care-saved.html?type=${encodeURIComponent(type||'daycare')}&mode=list`,'담은기관']");
  const match=shell.indexOf("['match',`care-analysis.html?type=${encodeURIComponent(type||'daycare')}`,'맞춤찾기']");
  const records=shell.indexOf("['records','care-records.html','상담기록']");
@@ -88,7 +88,7 @@ test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼�
  assert.match(css,/\.hc-header-brand-group\{[^}]*display:flex[^}]*align-items:center/);
  assert.match(css,/\.hc-detail-back\{[^}]*width:40px[^}]*height:40px[^}]*border-radius:50%/);
  assert.match(html,/care-service\.css\?v=20261211-error-report1/);
- assert.match(pages,/\.\/care-shell\.mjs\?v=20261211-error-report1/);
+ assert.match(pages,/\.\/care-shell\.mjs\?v=20261211-tray-restore1/);
 });
 /** SOFTM-PUBLIC-FIRST END */
 
@@ -391,7 +391,7 @@ test('navigation routes map actions to popups and list actions to dedicated page
  const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const map=readFileSync(new URL('../map-experience.js',import.meta.url),'utf8');
- for(const label of ['지도찾기','담은기관','맞춤찾기','상담기록'])assert.ok(shell.includes(label));
+ for(const label of ['시설찾기','담은기관','맞춤찾기','상담기록'])assert.ok(shell.includes(label));
  assert.ok(shell.includes("globalThis.CareListMode?.isList()"));
  assert.ok(shell.includes("&workspace=saved"));
  assert.ok(shell.includes("CareMapExperience?.openMatch?.()"));
