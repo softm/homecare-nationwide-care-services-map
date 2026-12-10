@@ -24,9 +24,9 @@ function hannunOpenInstallGuide(){
 
 async function hannunRequestInstall(){
  if(!hannunInstallPrompt){hannunOpenInstallGuide();return;}
- const prompt=hannunInstallPrompt;hannunInstallPrompt=null;
- await prompt.prompt();
- await prompt.userChoice.catch(()=>({outcome:'dismissed'}));
+ const prompt=hannunInstallPrompt;
+ try{await prompt.prompt();hannunInstallPrompt=null;await prompt.userChoice.catch(()=>({outcome:'dismissed'}));}
+ catch{hannunInstallPrompt=prompt;}
 }
 
 function hannunMountInstallUI(){
@@ -40,8 +40,7 @@ function hannunMountInstallUI(){
  const menuHost=document.querySelector('#careNavigationMenu nav'),install=document.getElementById('hannun-pwa-install');
  if(menuHost&&install){install.classList.add('hannun-pwa-install-menu');menuHost.append(install);}
  /** SOFTM-PWA-NONBLOCKING END */
- // SOFTM-PWA-FIRST-VISIT 날짜:20261211 : 일반 브라우저 첫 방문에 한 번만 설치 안내, 앱과 설치 완료 환경은 제외
- try{if(!localStorage.getItem('hannunPwaGuideSeen:v1')){localStorage.setItem('hannunPwaGuideSeen:v1','1');hannunOpenInstallGuide();}}catch{}
+ // SOFTM-PWA-NATIVE 날짜:20261211 : 첫 진입에 자체 안내창을 띄우지 않고 브라우저 기본 설치 안내를 허용
 
 }
 
@@ -50,7 +49,8 @@ function hannunStaticResources(){
  return [...new Set(urls)].filter(value=>{try{return new URL(value,location.href).origin===location.origin;}catch{return false;}});
 }
 
-window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();hannunInstallPrompt=event;});
+// 기본 설치 안내를 취소하지 않는다. 수동 설치 버튼도 동일한 브라우저 설치창에 연결한다.
+window.addEventListener('beforeinstallprompt',event=>{if(hannunStandalone||hannunNative)return;hannunInstallPrompt=event;const action=document.getElementById('hannun-pwa-action');if(action)action.hidden=false;});
 window.addEventListener('appinstalled',()=>{hannunInstallPrompt=null;document.getElementById('hannun-pwa-install')?.remove();document.getElementById('hannun-pwa-dialog')?.close();});
 document.addEventListener('DOMContentLoaded',hannunMountInstallUI,{once:true});
 if('serviceWorker' in navigator&&!hannunNative){
