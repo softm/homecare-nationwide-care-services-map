@@ -364,3 +364,14 @@ test('legacy arrays migrate without invented creation dates',()=>{
  {institutionId:'a',isSaved:true,isCompare:false,createdAt:null,updatedAt:null},
  {institutionId:'b',isSaved:true,isCompare:true,createdAt:null,updatedAt:null}]);
 });
+
+test('legacy map writes update flags and preserve removal on sync',()=>{
+ const data=reset();workspace.snapshot();
+ data.set('careCompare:v1:daycare',JSON.stringify(['map-id']));
+ let row=workspace.savedStates('daycare')[0];assert.equal(row.isSaved,true);assert.ok(row.createdAt>0);
+ data.set('careCompareActive:v1:daycare',JSON.stringify(['map-id']));
+ const selected=workspace.snapshot();assert.equal(selected.savedStates.daycare[0].isCompare,true);
+ data.set('careCompare:v1:daycare','[]');data.set('careCompareRemoved:v1:daycare','["map-id"]');
+ const removed=workspace.snapshot();assert.equal(removed.savedStates.daycare[0].isSaved,false);assert.equal(removed.savedStates.daycare[0].isCompare,false);
+ assert.deepEqual(workspace.mergeSnapshots(selected,removed).baskets.daycare,[]);
+});
