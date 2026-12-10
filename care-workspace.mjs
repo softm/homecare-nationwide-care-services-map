@@ -16,7 +16,7 @@ export function savedStates(type){
  const next=[...ids].map(institutionId=>{
   const old=map.get(institutionId),isSaved=saved.has(institutionId),isCompare=isSaved&&active.has(institutionId);
   const changed=old&&(old.isSaved!==isSaved||old.isCompare!==isCompare);
-  return {institutionId,isSaved,isCompare,createdAt:old?.createdAt??null,updatedAt:changed?Date.now():old?.updatedAt??null};
+  return {institutionId,isSaved,isCompare,createdAt:old?.createdAt??null,updatedAt:changed?Math.max(Date.now(),(old.updatedAt??0)+1):old?.updatedAt??null};
  });
  store()?.setItem(stateKey(type),JSON.stringify(next));return next;
 }
@@ -32,7 +32,7 @@ export const basketIds=type=>savedStates(type).filter(r=>r.isSaved).map(r=>r.ins
 export const activeIds=type=>savedStates(type).filter(r=>r.isSaved&&r.isCompare).map(r=>r.institutionId).slice(0,3);
 export function setBasket(type,ids){
  const next=new Set(ids.map(String)),rows=savedStates(type),known=new Set(rows.map(r=>r.institutionId)),now=Date.now();
- for(const r of rows){const isSaved=next.has(r.institutionId);if(r.isSaved!==isSaved){r.isSaved=isSaved;r.isCompare=false;r.updatedAt=now;}}
+ for(const r of rows){const isSaved=next.has(r.institutionId);if(r.isSaved!==isSaved){r.isSaved=isSaved;r.isCompare=false;r.updatedAt=Math.max(now,(r.updatedAt??0)+1);}}
  for(const institutionId of next)if(!known.has(institutionId))rows.push({institutionId,isSaved:true,isCompare:false,createdAt:now,updatedAt:now});
  persistStates(type,rows);
 }
@@ -40,7 +40,7 @@ export function toggleActive(type,id){
  id=String(id);const rows=savedStates(type),row=rows.find(r=>r.institutionId===id&&r.isSaved);
  if(!row)throw new Error('담은 기관만 비교할 수 있습니다.');
  if(!row.isCompare&&rows.filter(r=>r.isSaved&&r.isCompare).length>=3)throw new Error('한 번에 최대 3곳까지 비교할 수 있습니다.');
- row.isCompare=!row.isCompare;row.updatedAt=Date.now();persistStates(type,rows);
+ row.isCompare=!row.isCompare;row.updatedAt=Math.max(Date.now(),(row.updatedAt??0)+1);persistStates(type,rows);
 }
 export const conditions=()=>read('careUnifiedConditions:v1',null);
 export function saveConditions(value){write('careUnifiedConditions:v1',value);write('careMatch:v1',{active:true,type:value.type,preferences:value.preferences||[]});}
@@ -81,7 +81,7 @@ export function mergeSnapshots(remote,local){
   const map=new Map(snapshotStates(remote,type).map(r=>[r.institutionId,r]));
   for(const row of snapshotStates(local,type)){
    const previous=map.get(row.institutionId);
-   if(!previous||(row.updatedAt??0)>(previous.updatedAt??0)||((row.updatedAt??0)===(previous.updatedAt??0)&&!row.isSaved))map.set(row.institutionId,row);
+   if(!previous||(row.updatedAt??0)>(previous.updatedAt??0)||((row.updatedAt??0)===(previous.updatedAt??0)&&(!row.isSaved||(!row.isCompare&&previous.isSaved===row.isSaved))))map.set(row.institutionId,row);
   }
   const rows=[...map.values()],selected=rows.filter(r=>r.isSaved&&r.isCompare).sort((a,b)=>(b.updatedAt??0)-(a.updatedAt??0));
   for(const row of selected.slice(3))map.set(row.institutionId,{...row,isCompare:false});
