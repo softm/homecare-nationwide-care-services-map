@@ -225,7 +225,7 @@
         }
         scroll.addEventListener('scroll', () => {
             const pastTitle = scroll.scrollTop > head.offsetHeight;
-            state.label.textContent = pastTitle ? title?.textContent || '핵심 정보' : '핵심 정보';
+            state.label.textContent = pastTitle ? title?.textContent || '' : ''; // SOFTM-DETAIL-LABEL 날짜:20261210 : 스크롤한 경우에만 기관명 표시
             sheet.dataset.detailAtTop = String(scroll.scrollTop < 12);
             state.label.title = title?.textContent || '기관 정보';
         }, { passive: true });
@@ -237,7 +237,7 @@
         state.savedScroll = null;
         sheet.dataset.detailAtTop = 'true';
         if (scroller(sheet)) scroller(sheet).scrollTop = 0;
-        state.label.textContent = '핵심 정보';
+        state.label.textContent = ''; // SOFTM-DETAIL-LABEL 날짜:20261210 : 핵심 정보 안내 제거
     }
     function reset(sheet) {
         beginInstitution(sheet);
@@ -280,7 +280,7 @@
             bar.setAttribute('aria-label', '기관 상세 화면 조작');
             const label = document.createElement('span');
             label.className = 'care-detail-context';
-            label.textContent = '핵심 정보';
+            label.textContent = ''; // SOFTM-DETAIL-LABEL 날짜:20261210 : 반복 안내 제거
             const toggle = document.createElement('button');
             toggle.type = 'button';
             toggle.className = 'care-detail-resize';

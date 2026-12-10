@@ -131,6 +131,7 @@ body.care-map-page .popup:has(.care-compact-head) .daycare-contact .care-contact
 /** SOFTM-POPUP-CONTEXT START 날짜:20260924 : 판단 정보는 함께 읽고 닫기·탭·기관 이동은 긴 내용에서도 접근 가능하게 유지 */
 body.care-map-page .care-detail-toolbar { display:flex; align-items:center; justify-content:flex-end; gap:2px; flex:none; min-height:48px; padding:2px 6px; box-sizing:border-box; border-bottom:1px solid #e3eae6; background:#fff; }
 body.care-map-page .care-detail-context { flex:1; min-width:0; margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#53695e; font-size:13px; font-weight:600; }
+body.care-map-page:has(#detailSheet:not([hidden])) .stitch-compare-tray { display:none!important; } /* SOFTM-DETAIL-SAVE 날짜:20261210 : 실제 팝업 표시 상태를 기준으로 비교함 안내가 빼기 버튼을 가리지 않도록 숨김 */
 body.care-map-page .care-detail-toolbar .care-detail-resize { flex:none; display:flex; align-items:center; justify-content:center; gap:6px; min-width:44px; height:44px; min-height:44px; margin-left:auto; padding:0 10px; border:0; border-radius:8px; background:#eef6f2; color:#245c4e; font:inherit; font-size:13px; font-weight:650; cursor:pointer; }
 body.care-map-page .care-detail-toolbar :is(.detail-close,.mobile-popup-dismiss) { position:static; flex:none; width:44px; height:44px; min-height:44px; padding:0; border:0; border-radius:8px; background:#fff; color:#53695e; line-height:1; font-size:27px; cursor:pointer; }
 body.care-map-page .care-detail-toolbar button:focus-visible { outline:3px solid #087f75; outline-offset:-3px; }
