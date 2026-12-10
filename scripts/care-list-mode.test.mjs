@@ -16,7 +16,7 @@ test('목록·지도 전환은 오른쪽 로그인 버튼의 전용 공간을 �
     const index = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     assert.match(index, /care-list-mode\.css\?v=20261206-cost-stat1/);
     assert.match(index, /stitch-desktop\.css\?v=20261206-save-cost1/); // SOFTM-ROW-SAVE-COST 날짜:20261206 : 담기 버튼과 월 예상금액 비교행을 함께 적용한 자산 버전을 고정
-    assert.match(index, /care-service\.css\?v=20261206-mobile-list-nav2/);
+    assert.match(index, /care-service\.css\?v=20261206-map-card-fit1/);
     assert.match(serviceStyles, /hc-integrated\[data-care-mode=list\] \.care-mode-toggle\{top:2px!important;right:60px!important;bottom:auto!important/);
 });
 
@@ -33,7 +33,7 @@ test('모바일 목록은 하단 아이콘 메뉴를 숨기고 복원 버튼으�
     assert.match(serviceStyles, /hc-nav-peek \.hc-nav\{[^}]*grid-template-columns:repeat\(5,1fr\)/);
     assert.match(serviceStyles, /hc-nav-peek \.hc-nav-toggle[^}]*left:80%[^}]*flex-direction:column/);
     assert.match(serviceStyles, /\.hc-nav-toggle:not\(\[hidden\]\)[\s\S]*?position:fixed/);
-    assert.match(index, /care-shell\.mjs\?v=20261206-mobile-list-nav1/);
+    assert.match(index, /care-shell\.mjs\?v=20261206-map-card-fit1/);
 });
 /** SOFTM-MOBILE-LIST-NAV END */
 
