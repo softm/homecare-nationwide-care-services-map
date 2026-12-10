@@ -36,3 +36,15 @@ test('기관 DB 제출 뒤 회원 DB 장애가 생겨도 로그인 상태 확인
 test('기관 가입 미완료 상태에서도 본인의 신청 자료와 계정을 탈퇴로 삭제할 수 있다',async()=>{const env=environment(),c=client(env);await c.signup('institution');await c.call('/api/registrations',{method:'POST',body:institutionBody});assert.equal((await c.call('/api/me/account',{method:'DELETE',body:{confirm:'회원 탈퇴'}})).status,200);assert.equal(env.DB.db.prepare('SELECT count(*) n FROM users').get().n,0);assert.equal(env.INSTITUTIONS_DB.db.prepare('SELECT count(*) n FROM member_registrations').get().n,0);});
 test('공유 만료는 서버 시각으로 검사하고 SNS 필수정보를 지울 수 없다',async()=>{const env=environment(),c=client(env);await c.social();const created=await c.call('/api/me/shares',{method:'POST',body:{records:[{type:'daycare',institutionId:'24215000294',name:'시험기관',questions:[],checklist:[]}]}});env.DB.db.prepare('UPDATE shares SET expires_at=?').run(now()-1);assert.equal((await c.call('/api/shared',{method:'POST',body:{token:new URL(created.body.data.url).hash.slice(1)}})).status,404);assert.equal((await c.call('/api/me/profile',{method:'PATCH',body:{name:'',phone:'',province:'',city:''}})).status,400);});
 /** SOFTM-MEMBERS END */
+
+test('saved state flags validate and survive legacy client writes',async()=>{
+ const env=environment(),c=client(env);await c.social();
+ const id='24215000294',row={institutionId:id,isSaved:true,isCompare:true,createdAt:100,updatedAt:101};
+ const value={...workspace,savedStates:{daycare:[row]}};
+ assert.equal((await c.call('/api/me/workspace',{method:'PUT',body:value,headers:{'If-Match':'0'}})).status,200);
+ const invalid={...value,savedStates:{daycare:[{...row,isSaved:false}]}};
+ assert.equal((await c.call('/api/me/workspace',{method:'PUT',body:invalid,headers:{'If-Match':'1'}})).status,400);
+ assert.equal((await c.call('/api/me/workspace',{method:'PUT',body:{...workspace,baskets:{},activeCompare:{}},headers:{'If-Match':'1'}})).status,200);
+ const saved=(await c.call('/api/me/workspace')).body.data.workspace.savedStates.daycare[0];
+ assert.equal(saved.createdAt,100);assert.equal(saved.isSaved,false);assert.equal(saved.isCompare,false);
+});
