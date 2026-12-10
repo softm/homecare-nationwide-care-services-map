@@ -52,7 +52,7 @@ export async function synchronizeWorkspace(){
   for(let attempt=0;attempt<3;attempt++){
    const local=snapshot();
    try{workspaceRevision=(await api('/api/me/workspace',{method:'PUT',headers:{'If-Match':String(workspaceRevision)},body:local})).revision;return local;}
-   catch(error){if(error.status!==409)throw error;const latest=await api('/api/me/workspace');workspaceRevision=latest.revision;}
+   catch(error){if(error.status!==409)throw error;const latest=await api('/api/me/workspace');workspaceRevision=latest.revision;const merged=mergeSnapshots(latest.workspace,snapshot());applyingWorkspace=true;try{applySnapshot(merged);}finally{applyingWorkspace=false;}}
   }
   throw new Error('다른 기기의 변경과 겹쳤습니다. 자동 저장을 다시 시도합니다.');
  })();
