@@ -375,3 +375,14 @@ test('legacy map writes update flags and preserve removal on sync',()=>{
  const removed=workspace.snapshot();assert.equal(removed.savedStates.daycare[0].isSaved,false);assert.equal(removed.savedStates.daycare[0].isCompare,false);
  assert.deepEqual(workspace.mergeSnapshots(selected,removed).baskets.daycare,[]);
 });
+
+test('consultation preparation reuses records across entry points without losing user edits',()=>{
+ reset();const row={i:'1',n:'기관',g:'A'};
+ const first=workspace.ensureRecord('daycare',row,[],{sourceDate:'2026-12-01'});
+ first.notes='보호자 메모';first.status='scheduled';first.visitAt='2026-12-20T10:00';first.questions[0].answer='답변';first.checklist[0].checked=true;
+ workspace.saveRecord(first);
+ const [again]=workspace.prepareConsultations('daycare',[row,row]);
+ assert.equal(workspace.records().length,1);assert.equal(again.notes,first.notes);assert.equal(again.status,first.status);assert.equal(again.visitAt,first.visitAt);assert.equal(again.questions[0].answer,'답변');assert.equal(again.checklist[0].checked,true);assert.equal(again.comparison.sourceDate,'2026-12-01');
+ assert.deepEqual(workspace.basketIds('daycare'),[]);
+ workspace.ensureRecord('facility',row);assert.equal(workspace.records().length,2);
+});
