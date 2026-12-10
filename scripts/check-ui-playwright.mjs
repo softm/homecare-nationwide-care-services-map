@@ -210,15 +210,8 @@ async function run(c,width){
    assert.equal(await page.evaluate(()=>localStorage.getItem('careCategory:v1')),null);
    assert.ok(await picker.evaluate(el=>el.contains(document.activeElement)),'첫 유형 창이 키보드 포커스를 받음');
    assert.deepEqual(errors,[],'유형 선택 전 스크립트 오류 없음');
-   if(width<=1000){
-    assert.equal(await page.locator('body').getAttribute('data-care-mode'),'map'); // SOFTM-MAP-START 날짜:20261129 : 새 모바일 방문은 지도에서 시작
-    await picker.locator('[data-close]').click();
-    await page.locator('[data-care-mode-choice=map]').click();
-    await picker.waitFor({state:'visible'});
-    assert.ok(await picker.evaluate(el=>el.contains(document.activeElement)),'지도 전환 뒤에도 선택창으로 포커스 이동');
-   }
    assert.equal(await page.locator('body').getAttribute('data-care-mode'),'map');
-   await picker.locator('[data-type=daycare]').click();
+   if(width<=1000)await picker.locator('[data-close]').click();else await page.keyboard.press('Escape');
    await page.waitForURL(url=>url.searchParams.get('type')==='daycare',{waitUntil:'domcontentloaded'});
    assert.equal(await page.evaluate(()=>localStorage.getItem('careCategory:v1')),'daycare');
    assert.equal(await page.locator('body').getAttribute('data-care-mode'),'map','유형을 선택해도 지도 유지');

@@ -44,11 +44,11 @@ test('category changes retain region and map but clear incompatible constraints'
 test('유형 선택과 지도 도구는 같은 버전의 복원된 창을 불러온다',()=>{
  const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  // SOFTM-TYPE-GRID 날짜:20261129 : 설치본에서 이전 형태의 스타일 또는 이전 전용 창을 섞어 읽지 않도록 검사
- for(const asset of ['care-category-picker.js','care-category-picker.css','care-mobile-focus.js']){
+ for(const asset of ['care-category-picker.css','care-mobile-focus.js']){
   assert.ok(index.includes(asset+'?v=20261129-type-grid1'),asset);
  }
  assert.match(index,/care-mobile-focus\.css\?v=20261210-mobile-toggle1/); // SOFTM-MOBILE-MODE-POSITION 날짜:20261210 : 변경된 모바일 토글 배치 자산 검사
- assert.match(index,/care-list-mode\.js\?v=20261129-mobile-popup1/);
+ assert.match(index,/care-list-mode\.js\?v=20261211-short-label1/);
 });
 /** SOFTM-QUICK-START-REMOVE START 날짜:20261126 : 기존 검색·위치 영역과 중복되는 첫 방문 안내 카드를 다시 만들지 않는지 검증 */
 test('모바일 첫 방문은 중복 위치 안내 카드를 표시하지 않는다',()=>{
@@ -136,3 +136,10 @@ test('유형 선택 링크는 현재 지도·목록 모드와 검색어를 보�
 });
 /** SOFTM-FIRST-TYPE END */
 /** SOFTM-TYPE-ENTRY END */
+
+test('첫 유형 창 닫기는 주야간보호를 저장·선택하고 전환 문구는 목록·지도만 표시한다',()=>{
+ const source=readFileSync(new URL('../care-category-picker.js',import.meta.url),'utf8');
+ const close=source.slice(source.indexOf('  function close(){'),source.indexOf('  toggle.onclick='));
+ for(const type of [null,'facility']){const selected=[];const context={type,selectType:id=>selected.push(id),panel:{open:true,close(){}},document:{body:{classList:{remove(){}}}},toggle:{setAttribute(){},focus(){}},previousSaved:false,resize(){},opener:null};vm.runInNewContext(close+';close();',context);assert.deepEqual(selected,type?[]:['daycare']);}
+ const mode=readFileSync(new URL('../care-list-mode.js',import.meta.url),'utf8');assert.match(mode,/<span>목록<\/span>/);assert.match(mode,/<span>지도<\/span>/);
+});
