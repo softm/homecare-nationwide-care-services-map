@@ -180,7 +180,7 @@ async function run(c,width){
    const more=page.locator('[data-mobile-focus=more]');if(await more.isVisible())await more.click();else await page.locator('.care-menu-trigger').click();await page.locator('[data-menu-target=".care-match-start"]').click();
    const frame=page.frameLocator('#careMatchDialog iframe');await frame.locator('#analysisAddress').waitFor();await frame.locator('#analysisAddress').fill('서울특별시 중구 세종대로 110');await frame.locator('#analysisRadius').selectOption('5');assert.equal(await frame.locator('#analysisRadius').inputValue(),'5');assert.ok(await frame.locator('#analysisLocate').isVisible());await page.screenshot({path:`${out}/match-unified-open-${width}.png`});await page.locator('#careMatchDialog [data-match-close]').click();assert.equal(await page.locator('#careMatchDialog[open]').count(),0);
   }
-  if(c.action==='pwa-first'){await page.locator('#hannun-pwa-dialog[open]').waitFor();await page.locator('.hannun-pwa-close').click();await page.reload({waitUntil:'domcontentloaded'});await page.waitForTimeout(700);assert.equal(await page.locator('#hannun-pwa-dialog[open]').count(),0);}
+  if(c.action==='pwa-first'){assert.equal(await page.locator('#hannun-pwa-dialog[open]').count(),0);const result=await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;});assert.equal(result,false,'브라우저 기본 설치 안내를 차단하지 않음');}
   if(c.name.startsWith('saved-')){
    await page.waitForFunction(()=>document.body.dataset.careWorkspace==='saved',null,{timeout:20000});
    assert.equal(new URL(page.url()).searchParams.get('mode'),c.name==='saved-list'?'list':'map');
