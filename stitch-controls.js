@@ -78,7 +78,7 @@
         // SOFTM-TRAY-DISMISS 날짜:20261210 : 닫기는 저장 자료를 지우지 않고 요약 트레이만 숨김
         let dismissedBasket = null;
         const dismiss=document.createElement('button');dismiss.type='button';dismiss.className='care-tray-close';dismiss.textContent='×';dismiss.setAttribute('aria-label','비교함 요약 닫기');tray.append(dismiss);
-        const restore=document.createElement('button');restore.type='button';restore.className='care-tray-restore';restore.hidden=true;restore.textContent='비교 요약 열기';restore.setAttribute('aria-label','닫은 비교함 요약 다시 열기');document.body.append(restore);
+        const restore=document.createElement('button');restore.type='button';restore.className='care-tray-restore';restore.hidden=true;restore.textContent='비교함 열기';restore.setAttribute('aria-label','비교함 열기');document.body.append(restore);
         dismiss.onclick=()=>{dismissedBasket=JSON.stringify(root.CareMapExperience.rows().map(row=>String(row.i)));syncBasket();restore.focus({preventScroll:true});};
         restore.onclick=()=>{dismissedBasket=null;syncBasket();dismiss.focus({preventScroll:true});};
         // 목록의 실측 위치를 사용해 지도 분할·전체 목록·창 크기 변경을 함께 반영한다.
@@ -115,7 +115,7 @@
             const rows = root.CareMapExperience.rows();
             tray.hidden = !rows.length || document.body.dataset.careWorkspace !== 'search' || dismissedBasket===JSON.stringify(rows.map(row=>String(row.i)));
             restore.hidden=!rows.length||document.body.dataset.careWorkspace!=='search'||!tray.hidden;
-            restore.textContent=`비교 요약 ${rows.length}곳 열기`;
+            restore.textContent='비교함 열기';
             tray.querySelector('strong').textContent = `비교함 ${rows.length}곳`;
             document.body.classList.toggle('has-care-comparison-tray',!tray.hidden);
             const chips=tray.querySelector('.care-tray-institutions');chips.replaceChildren();

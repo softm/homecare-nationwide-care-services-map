@@ -243,7 +243,7 @@ body[data-care-mode="list"] .care-sort-dialog :is(.care-sort-origins,.care-sort-
 /** SOFTM-LIST-MODE-SUMMARY END */
 
 /** SOFTM-LIST-MODE-CARDS START 날짜:20260930 : 여러 기관의 평가·주소·정원을 한 화면에서 비교하며 사진과 광고의 기존 흐름을 유지 */
-body.stitch-desktop.care-map-page[data-care-mode="list"] .layout #list {
+body.stitch-desktop.care-map-page[data-care-mode="list"] .layout :is(#list,#careSavedItems) {
     display:grid;
     grid-template-columns:repeat(3,minmax(0,1fr));
     align-content:start;
@@ -260,7 +260,7 @@ body.stitch-desktop.care-map-page[data-care-mode="list"] .layout #list {
     scroll-snap-type:none;
     scrollbar-gutter:stable;
 }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row {
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row {
     display:grid;
     grid-template-columns:minmax(0,1fr) 72px;
     gap:7px 10px;
@@ -273,40 +273,40 @@ body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row {
     background:#fff;
     box-shadow:0 2px 5px #173b3704;
 }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row:hover { border-color:#83ada0; background:#fcfefd; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row.care-scroll-active { border-color:#357e6c; box-shadow:inset 3px 0 #148578; background:#f4faf7; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row > * { grid-column:1/-1; min-width:0; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row > .care-result-heading { grid-column:1; grid-row:1; align-items:start; gap:6px; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row > .care-result-evaluation { grid-column:1; grid-row:2; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row > .care-result-photo { grid-column:2; grid-row:1/3; width:72px; height:72px; margin:0; float:none; align-self:start; border-radius:10px; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row:not(:has(.care-result-photo)) > :is(.care-result-heading,.care-result-evaluation) { grid-column:1/-1; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row h3 { margin:0; color:#203c35; font-size:17px; line-height:1.45; overflow-wrap:anywhere; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row p { margin:0; font-size:13px; line-height:1.55; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .care-result-summary { display:flex; flex-wrap:wrap; flex-direction:row; justify-content:space-between; gap:3px 12px; padding:8px 10px; background:#f3f7f5; font-size:12px; line-height:1.5; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .care-list-evidence-nhis .care-decision-cell:first-child { display:none; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .care-list-evidence-nhis .care-decision-grid { grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row .care-row-actions { grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1fr); gap:6px; margin-top:5px; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row .care-row-actions > :is(button,a) { min-height:40px; height:auto; padding:7px 5px; font-size:12px; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row .care-row-actions > .care-list-navigation { display:none; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row .care-row-actions:not(:has(.stitch-phone)) { grid-template-columns:repeat(2,minmax(0,1fr)); }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row .care-row-actions:not(:has(.stitch-phone)) > .stitch-detail { grid-column:2; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list > :is(.list-ad-slot,.partner-list-ad,.care-results-more,.empty) { grid-column:1/-1; width:100%; margin:0; }
-body.stitch-desktop.care-map-page[data-care-mode="list"] #list > .care-results-more { min-height:48px; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row:hover { border-color:#83ada0; background:#fcfefd; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row.care-scroll-active { border-color:#357e6c; box-shadow:inset 3px 0 #148578; background:#f4faf7; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row > * { grid-column:1/-1; min-width:0; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row > .care-result-heading { grid-column:1; grid-row:1; align-items:start; gap:6px; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row > .care-result-evaluation { grid-column:1; grid-row:2; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row > .care-result-photo { grid-column:2; grid-row:1/3; width:72px; height:72px; margin:0; float:none; align-self:start; border-radius:10px; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row:not(:has(.care-result-photo)) > :is(.care-result-heading,.care-result-evaluation) { grid-column:1/-1; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row h3 { margin:0; color:#203c35; font-size:17px; line-height:1.45; overflow-wrap:anywhere; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row p { margin:0; font-size:13px; line-height:1.55; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .care-result-summary { display:flex; flex-wrap:wrap; flex-direction:row; justify-content:space-between; gap:3px 12px; padding:8px 10px; background:#f3f7f5; font-size:12px; line-height:1.5; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .care-list-evidence-nhis .care-decision-cell:first-child { display:none; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .care-list-evidence-nhis .care-decision-grid { grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row .care-row-actions { grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1fr); gap:6px; margin-top:5px; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row .care-row-actions > :is(button,a) { min-height:40px; height:auto; padding:7px 5px; font-size:12px; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row .care-row-actions > .care-list-navigation { display:none; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row .care-row-actions:not(:has(.stitch-phone)) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row .care-row-actions:not(:has(.stitch-phone)) > .stitch-detail { grid-column:2; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) > :is(.list-ad-slot,.partner-list-ad,.care-results-more,.empty) { grid-column:1/-1; width:100%; margin:0; }
+body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) > .care-results-more { min-height:48px; }
 body.stitch-desktop.care-map-page[data-care-mode="list"] .care-basket-items { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 /** SOFTM-LIST-MODE-CARDS END */
 
 /** SOFTM-BASKET-HIGHLIGHT START 날짜:20261206 : 목록의 담기·빼기를 글자색·카드 배경·더하기/체크 상태로 한눈에 구분 */
-body.stitch-desktop.care-map-page #list .row:has(.care-basket-button[aria-pressed="true"]),
-body.stitch-desktop.care-map-page #list .row:has(.care-basket-button[aria-pressed="true"]):hover {
+body.stitch-desktop.care-map-page :is(#list,#careSavedItems) .row:has(.care-basket-button[aria-pressed="true"]),
+body.stitch-desktop.care-map-page :is(#list,#careSavedItems) .row:has(.care-basket-button[aria-pressed="true"]):hover {
  background:#f5f1e9;
  border-color:#d9cdbb;
  box-shadow:inset 3px 0 #1f745f,0 3px 10px #49391f12;
 }
-body.stitch-desktop.care-map-page #list .row:has(.care-basket-button[aria-pressed="true"]) :is(.care-result-heading h3,.row-score) { color:#175f50; }
-body.stitch-desktop.care-map-page #list .row:has(.care-basket-button[aria-pressed="true"]) :is(.stitch-card-address,.care-result-summary,.care-list-evidence-meta) { color:#6f675d; }
-body.stitch-desktop.care-map-page #list .row .care-row-save-group > .care-basket-button { background:#fff; color:#176854; }
-body.stitch-desktop.care-map-page #list .row .care-row-save-group > .care-basket-button[aria-pressed="true"] { background:#1f745f; color:#fff; }
-body.stitch-desktop.care-map-page #list .row .care-row-save-group > .care-basket-button:focus-visible { outline:3px solid #1b66dc; outline-offset:2px; }
+body.stitch-desktop.care-map-page :is(#list,#careSavedItems) .row:has(.care-basket-button[aria-pressed="true"]) :is(.care-result-heading h3,.row-score) { color:#175f50; }
+body.stitch-desktop.care-map-page :is(#list,#careSavedItems) .row:has(.care-basket-button[aria-pressed="true"]) :is(.stitch-card-address,.care-result-summary,.care-list-evidence-meta) { color:#6f675d; }
+body.stitch-desktop.care-map-page :is(#list,#careSavedItems) .row .care-row-save-group > .care-basket-button { background:#fff; color:#176854; }
+body.stitch-desktop.care-map-page :is(#list,#careSavedItems) .row .care-row-save-group > .care-basket-button[aria-pressed="true"] { background:#1f745f; color:#fff; }
+body.stitch-desktop.care-map-page :is(#list,#careSavedItems) .row .care-row-save-group > .care-basket-button:focus-visible { outline:3px solid #1b66dc; outline-offset:2px; }
 /** SOFTM-BASKET-HIGHLIGHT END */
 
 /** SOFTM-LIST-MODE-DETAIL START 날짜:20260930 : 목록에서 연 상세를 중앙에 배치해 지도 없이도 본문과 닫기 동작을 분명하게 제공 */
@@ -327,7 +327,7 @@ body.stitch-desktop.care-map-page[data-care-mode="list"] .mobile-popup-layer:not
 
 /** SOFTM-LIST-MODE-RESPONSIVE START 날짜:20260930 : 좁은 화면에서도 검색·유형 선택·모드 복귀를 유지하며 기관 카드의 가로 잘림을 방지 */
 @media (max-width:1250px) and (min-width:1001px) {
-    body.stitch-desktop.care-map-page[data-care-mode="list"] .layout #list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    body.stitch-desktop.care-map-page[data-care-mode="list"] .layout :is(#list,#careSavedItems) { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (max-width:1000px) {
     .care-mode-toggle { top:auto; right:12px; bottom:calc(68px + env(safe-area-inset-bottom)); padding:3px; border-radius:999px; box-shadow:0 4px 16px #123d3426; }
@@ -371,14 +371,14 @@ body.stitch-desktop.care-map-page[data-care-mode="list"] .mobile-popup-layer:not
     body[data-care-mode="list"] .care-list-summary-grid strong { font-size:20px; }
     body[data-care-mode="list"] .care-list-summary-grid span { font-size:11px; line-height:1.3; }
     body[data-care-mode="list"] .care-list-grade-summary { margin-top:8px; font-size:11px; }
-    body.stitch-desktop.care-map-page[data-care-mode="list"] .layout #list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding-bottom:16px; }
-    body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row { padding:12px; }
-    body.stitch-desktop.care-map-page[data-care-mode="list"] #list .row .care-row-actions > :is(button,a) { min-height:44px; }
+    body.stitch-desktop.care-map-page[data-care-mode="list"] .layout :is(#list,#careSavedItems) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding-bottom:16px; }
+    body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row { padding:12px; }
+    body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#list,#careSavedItems) .row .care-row-actions > :is(button,a) { min-height:44px; }
     body.stitch-desktop.care-map-page[data-care-mode="list"] :is(#detailSheet,#detailSheet[data-detail-expanded="true"],.mobile-popup-sheet,.mobile-popup-sheet[data-detail-expanded="true"]) { inset:56px 0 0; width:100%; height:calc(100dvh - 56px); max-height:calc(100dvh - 56px); transform:none; border-radius:16px 16px 0 0; }
     body.stitch-desktop.care-map-page[data-care-mode="list"] .care-saved-footer { bottom:-16px; padding-bottom:16px; }
 }
 @media (max-width:680px) {
-    body.stitch-desktop.care-map-page[data-care-mode="list"] .layout #list,
+    body.stitch-desktop.care-map-page[data-care-mode="list"] .layout :is(#list,#careSavedItems),
     body.stitch-desktop.care-map-page[data-care-mode="list"] .care-basket-items { grid-template-columns:minmax(0,1fr); }
 }
 @media (max-width:360px) {
@@ -391,7 +391,7 @@ body.stitch-desktop.care-map-page[data-care-mode="list"] .mobile-popup-layer:not
 /** SOFTM-LIST-MODE-SHORT START 날짜:20260930 : 휴대폰 가로·낮은 창에서도 요약 아래 기관 목록의 높이와 스크롤 접근을 보장 */
 @media (max-height:560px) {
     body.stitch-desktop.care-map-page[data-care-mode="list"] .layout > .results:not([hidden]) { overflow-y:auto; overscroll-behavior:contain; }
-    body.stitch-desktop.care-map-page[data-care-mode="list"] .layout #list { flex:none; min-height:240px; height:65dvh!important; overflow-y:auto!important; }
+    body.stitch-desktop.care-map-page[data-care-mode="list"] .layout :is(#list,#careSavedItems) { flex:none; min-height:240px; height:65dvh!important; overflow-y:auto!important; }
     body.stitch-desktop.care-map-page[data-care-mode="list"] .care-search-disclosure[open] { max-height:none; overflow:visible; }
 }
 @media (max-width:1000px) and (max-height:560px) and (orientation:landscape) {

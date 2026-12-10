@@ -266,12 +266,12 @@
         bar.querySelector('[data-route-run]').textContent = busy() ? '탐색 중…' : '경로탐색';
         bar.querySelector('[data-route-run]').setAttribute('aria-busy', String(busy()));
         const missing = new Set((routeState.missing || []).map(item => item.id));
-        const markup = selected.map((row, index) => `<li class="care-basket-item" data-basket-id="${escape(row.i)}"><button type="button" class="care-drag-handle" data-basket-drag="${escape(row.i)}" aria-label="${escape(row.n)} 순서 끌어서 이동" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight" aria-describedby="careBasketDragHelp">⠿</button><div class="care-basket-name"><button type="button" class="care-saved-title" data-saved-detail="${escape(row.i)}"><b>${index + 1}.</b> ${escape(row.n)}</button><p>${escape(row.a || '주소 확인 필요')}</p>${options.savedSummary?.(row)||''}<small>${escape(evaluationLabel(row))}${missing.has(String(row.i)) ? ' · 위치 확인 필요' : ''}</small><button type="button" class="care-saved-detail" data-saved-detail="${escape(row.i)}">상세 보기</button></div><button type="button" class="care-saved-remove" data-care-basket="${escape(row.i)}" aria-label="${escape(row.n)} 비교함에서 빼기">×</button></li>`).join('');
+        const markup = selected.map((row,index)=>options.savedCard?`<li class="care-basket-item care-saved-shared-card" data-basket-id="${escape(row.i)}"><button type="button" class="care-drag-handle" data-basket-drag="${escape(row.i)}" aria-label="${escape(row.n)} 순서 끌어서 이동" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight" aria-describedby="careBasketDragHelp">⠿</button>${options.savedCard(row,index)}</li>`:`<li class="care-basket-item" data-basket-id="${escape(row.i)}"><button type="button" class="care-drag-handle" data-basket-drag="${escape(row.i)}" aria-label="${escape(row.n)} 순서 끌어서 이동" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight" aria-describedby="careBasketDragHelp">⠿</button><div class="care-basket-name"><button type="button" class="care-saved-title" data-saved-detail="${escape(row.i)}"><b>${index + 1}.</b> ${escape(row.n)}</button><p>${escape(row.a || '주소 확인 필요')}</p>${options.savedSummary?.(row)||''}<small>${escape(evaluationLabel(row))}${missing.has(String(row.i)) ? ' · 위치 확인 필요' : ''}</small><button type="button" class="care-saved-detail" data-saved-detail="${escape(row.i)}">상세 보기</button></div><button type="button" class="care-saved-remove" data-care-basket="${escape(row.i)}" aria-label="${escape(row.n)} 비교함에서 빼기">×</button></li>`).join('');
         if (markup !== lastItems) { cancelBasketDrag(); bar.querySelector('.care-basket-items').innerHTML = markup; lastItems = markup;
             // SOFTM-SAVED-CARDS 날짜:20261210 : 검색과 같은 지표와 실제 대표사진을 담은 기관에도 표시
             for(const item of bar.querySelectorAll('[data-basket-id]')){
                 if(options.source==='hira')continue;
-                const photo=document.createElement('span');photo.className='care-saved-photo';photo.textContent='사진 확인 중';item.querySelector('.care-basket-name').prepend(photo);
+                const photo=document.createElement('span');photo.className=options.savedCard?'care-result-photo':'care-saved-photo';photo.textContent='사진 확인 중';(item.querySelector('.row')||item.querySelector('.care-basket-name')).prepend(photo);
                 root.NhisStaticData.photos(item.dataset.basketId).then(data=>{if(!photo.isConnected)return;const value=data.photos?.find(p=>p.isRepresentative)||data.photos?.[0];if(!value){photo.textContent='등록사진 없음';return;}const url=new URL(value.thumbnailUrl||value.url,location.href);if(!['https:','http:'].includes(url.protocol))throw new Error('사진 주소');const image=new Image();image.alt=value.title||'기관 등록사진';image.loading='lazy';image.src=url.href;image.onerror=()=>{photo.textContent='사진 정보 없음';};photo.replaceChildren(image);}).catch(()=>{photo.textContent='사진 정보 없음';});
             }
         }
@@ -345,6 +345,7 @@
         routeOutput.hidden = !saved || !routePanel;
         document.querySelector('.care-saved-map-tools').hidden = !saved;
         refresh();
+        root.CareListView?.sync();
     }
     /** SOFTM-LIST-MODE START 날짜:20260930 : 모드 전환의 검색지도 정리와 담은 기관 복원을 분리해 작업 탭을 유지 */
     let modeMapSuspended = false;
@@ -421,6 +422,7 @@
             options.resizeMap?.();
             if (next === 'saved') showSaved(); else basketMap.exit();
         }
+        if (next === 'search') options.resumeSearch?.();
         /** SOFTM-LIST-MODE END */
         if (restoreScroll && workspacePositions[next]) restore(workspacePositions[next]);
         else if (restoreScroll) document.querySelector(next === 'search' ? '.care-workspace-tabs' : media.matches ? '.care-view-switch' : '.layout')?.scrollIntoView({ behavior: 'instant', block: 'start' });
@@ -556,7 +558,7 @@
         const messages = { locating: '기관 위치를 확인하고 있습니다…', routing: optimizing ? '최적 방문 순서를 계산하고 도로 경로를 탐색하고 있습니다…' : '담은 순서대로 도로 경로를 탐색하고 있습니다…', waiting: '지도를 연결하고 있습니다…' };
         status.textContent = state.error || messages[state.phase] || (state.phase === 'success' ? '경로탐색 완료' : rows().length > 16 ? '방문 경로는 16곳까지 탐색할 수 있습니다.' : originState.origin ? '출발지와 방문 순서를 확인한 뒤 경로탐색을 눌러 주세요.' : '출발지를 먼저 선택해 주세요.');
         routeOutput.dataset.phase = state.phase;
-        bar.querySelector('[data-route-report]').disabled=state.phase!=='success'||!result;
+
         routeOutput.querySelector('.care-route-summary').innerHTML = result ? `<strong>${(result.distance / 1000).toFixed(1)}<small> km</small></strong><strong>약 ${Math.round(result.duration / 60000)}<small> 분</small></strong><span>${result.stops.length}곳 방문 · 자동차 경로</span>` : '';
         routeOutput.querySelector('.care-route-itinerary').innerHTML = result ? `<summary>출발지와 방문 순서</summary><p>${escape(result.origin.label)}</p><ol>${result.stops.map(stop => `<li>${escape(stop.name)}</li>`).join('')}</ol>` : '';
         routeOutput.querySelector('.care-route-itinerary').hidden = !result;
@@ -1128,13 +1130,13 @@
         /** SOFTM-SAVED-RETURN END */
         layout.before(switcher);
         bar = document.createElement('section'); bar.className = 'card care-basket care-saved-panel'; bar.id = 'careSavedPanel'; bar.setAttribute('role', 'tabpanel'); bar.setAttribute('aria-labelledby', 'careSavedTab');
-        bar.innerHTML = `<div class="care-saved-heading"><button type="button" data-workspace="search" aria-label="기관 찾기로 돌아가기">←</button><div><h2 tabindex="-1">담은 기관 <span class="care-basket-count">0곳</span></h2><p>관심 있는 기관을 비교하고 방문을 준비하세요.</p></div><button type="button" class="care-text-button" data-basket-clear>비우기</button></div>
+        bar.innerHTML = `<div class="care-saved-heading"><div><h2 tabindex="-1">담은 기관 <span class="care-basket-count">0곳</span></h2>${root.matchMedia('(max-width:1000px)').matches?'<p>관심 있는 기관을 비교하고 방문을 준비하세요.</p>':''}</div><span class="care-saved-heading-actions"><button type="button" class="care-text-button care-basket-clear" data-basket-clear aria-label="담은 기관 비우기" title="담은 기관 비우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg><span>비우기</span></button></span></div>
         <!-- SOFTM-ORIGIN-COMPACT START 날짜:20260911 : 출발지 제목과 현재 위치 행동을 같은 줄에 놓아 목록 공간 확보 -->
         <div class="care-route-editor" hidden><button type="button" class="care-text-button" data-route-back>← 담은 기관으로 돌아가기</button><h2 tabindex="-1">방문 경로</h2><p>최적경로 찾기가 기본 적용됩니다. 체크를 해제하면 담은 순서대로 탐색합니다.</p><!-- SOFTM-ROUTE-DEFAULT 날짜:20261007 : 기본 최적화와 해제 시 방문 순서를 정확히 안내 --><fieldset class="care-origin"><legend class="care-origin-sr">출발지</legend><div class="care-origin-head"><strong aria-hidden="true">출발지</strong><button type="button" data-origin-locate>현재 위치 사용</button></div><form class="care-origin-form"><label class="care-origin-sr" for="careOriginAddress">출발지 주소 입력</label><div><input id="careOriginAddress" name="origin" type="search" placeholder="도로명과 건물번호" autocomplete="street-address"><button type="submit" data-origin-search>주소 검색</button></div></form><p class="care-origin-status" role="status"></p><ul class="care-origin-candidates"></ul><p class="care-origin-selection">출발지를 선택해 주세요.</p></fieldset><!-- SOFTM-ROUTE-OPTIMIZE START 날짜:20261007 : 첫 경로 계산부터 최적화를 적용하고 사용자가 해제할 수 있도록 기본 선택 --><label class="care-route-optimize"><input type="checkbox" data-route-optimize checked><span><b>최적경로 찾기</b><small>선택하면 예상 이동거리가 짧은 순서로 방문 배열이 바뀔 수 있습니다.</small></span></label><!-- SOFTM-ROUTE-OPTIMIZE END --></div>
         <!-- SOFTM-ORIGIN-COMPACT END -->
         <div class="care-saved-empty"><span aria-hidden="true">♡</span><h3>관심 있는 기관을 먼저 담아 주세요</h3><p>기관 찾기에서 ‘비교에 담기’를 누르면 여기에 모입니다.</p><button type="button" data-workspace="search">기관 찾기</button></div>
-        <p class="care-order-help">⠿ 손잡이를 끌어 방문 순서를 바꿀 수 있습니다.</p><span class="care-drag-help" id="careBasketDragHelp">손잡이를 끌거나 방향키로 순서를 바꿉니다. Esc를 누르면 이동을 취소합니다.</span><ol class="care-basket-items" aria-label="담은 기관 방문 순서"></ol><p class="care-order-status" role="status"></p>
-        <div class="care-saved-footer"><div class="care-saved-actions"><button type="button" class="care-primary" data-basket-open>비교하기</button><button type="button" data-route-edit>경로탐색</button></div><div class="care-route-actions" hidden><button type="button" class="care-primary" data-basket-open>비교하기</button><button type="button" data-route-run>경로탐색</button><button type="button" data-route-report disabled>보고서</button></div></div>`;
+        <span class="care-drag-help" id="careBasketDragHelp">손잡이를 끌거나 방향키로 순서를 바꿉니다. Esc를 누르면 이동을 취소합니다.</span><ol id="careSavedItems" class="care-basket-items" aria-label="담은 기관 방문 순서"></ol><p class="care-order-status" role="status"></p>
+        <div class="care-saved-footer"><button type="button" data-route-report>보고서</button><div class="care-saved-actions"><button type="button" class="care-primary" data-basket-open>비교하기</button><button type="button" data-route-edit>경로탐색</button></div><div class="care-route-actions" hidden><button type="button" class="care-primary" data-basket-open>비교하기</button><button type="button" data-route-run>경로탐색</button></div></div>`;
         /** SOFTM-CARE-INSIGHTS START 날짜:20260910 : 두 지도의 담은 기관에서 설명과 상담 질문으로 바로 진입 */
         const insightsPanel = document.createElement('details');
         insightsPanel.className = 'care-insights';
@@ -1155,7 +1157,8 @@
         routeOutput = document.createElement('section'); routeOutput.className = 'care-route-output'; routeOutput.setAttribute('aria-label', '경로탐색 결과');
         routeOutput.innerHTML = '<p role="status"></p><div class="care-route-summary"></div><div class="care-route-order-change" role="status" aria-live="polite" aria-atomic="true" hidden></div><details class="care-route-itinerary" hidden></details>';
         bar.querySelector('.care-basket-items').after(routeOutput);
-        bar.querySelector('[data-route-report]').onclick=()=>{if(routeState.phase==='success')root.CareRouteReport.open(routeState.result,rows());};
+        bar.querySelector('[data-route-report]').innerHTML=root.CareRouteReport.icon('report')+'보고서';
+        bar.querySelector('[data-route-report]').onclick=()=>{root.CareRouteReport.open(routeState.phase==='success'?routeState.result:null,rows(),{map:options.basketMap.simulationMap(),fit:points=>options.basketMap.fit(points)});};
         const mapTools = document.createElement('div'); mapTools.className = 'care-saved-map-tools'; mapTools.innerHTML = '<strong>담은 기관</strong><button type="button" data-saved-fit>전체 위치</button><button type="button" data-care-view="list">목록 보기</button>'; document.querySelector('.map-card .map-wrap').before(mapTools);
         routeSimulation = root.CareRouteSimulation.mount(document.querySelector('.map-card .map-wrap'), options.basketMap.simulationMap, options.basketMap.simulationMarker); // SOFTM-ROUTE-SIMULATION 날짜:20260910 : 두 지도의 경로 재생 조작을 공용 지도 영역에 연결
         basketMap = root.CareBasketMap.create({ ...options.basketMap, state: renderRoute });
@@ -1183,6 +1186,7 @@
             bar.querySelector('h2')?.focus({ preventScroll: true });
         }, true);
         /** SOFTM-POPUP-SAVED END */
+        bar.addEventListener('keydown',event=>{if(!['Enter',' '].includes(event.key)||!event.target.matches('.care-saved-shared-card > .row'))return;event.preventDefault();options.detail(event.target.dataset.id);});
         document.addEventListener('click', event => {
             /** SOFTM-SAVED-CARD START 날짜:20260910 : 카드의 주소·평가·여백도 상세로 연결하되 삭제와 순서 조작은 분리 */
             const savedCard = event.target.closest('.care-basket-items [data-basket-id]');

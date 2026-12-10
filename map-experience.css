@@ -945,3 +945,5 @@ body.stitch-desktop.care-map-page .row .care-row-save-group > button[aria-presse
 .care-saved-heading>button[data-workspace]{flex:none;width:44px;height:44px;border:1px solid #d2e1db;border-radius:50%;background:white;color:#174e42;font-size:22px}
 
 .vacancy-switch[hidden]{display:none!important}
+
+.care-report-dialog>[data-close]{display:flex;margin:16px auto 0}

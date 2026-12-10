@@ -1,8 +1,8 @@
 /* SOFTM-BASKET-TRAY 날짜:20261206 : 목록 오른쪽 담기와 담은 기관 하단 요약 */
-body.stitch-desktop.care-map-page #list .row { position:relative; padding-right:70px!important; }
-body.stitch-desktop.care-map-page #list .row > .care-basket-button[data-care-basket-compact] { position:absolute; grid-column:auto!important; grid-row:auto!important; right:12px; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:44px; min-width:44px; height:44px; min-height:44px; margin:0; padding:0; border:1px solid #d5cbbc; border-radius:14px; background:#fff; color:#504b45; font-size:26px; line-height:1; font-weight:700; }
-body.stitch-desktop.care-map-page #list .row > .care-basket-button[aria-pressed="true"] { background:#216c59; border-color:#216c59; color:#fff; }
-body.stitch-desktop.care-map-page #list .row > .care-basket-button:focus-visible { outline:3px solid #4288d0; outline-offset:3px; }
+body.stitch-desktop.care-map-page :is(#list,#careSavedItems) .row { position:relative; padding-right:70px!important; }
+body.stitch-desktop.care-map-page :is(#list,#careSavedItems) .row > .care-basket-button[data-care-basket-compact] { position:absolute; grid-column:auto!important; grid-row:auto!important; right:12px; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:44px; min-width:44px; height:44px; min-height:44px; margin:0; padding:0; border:1px solid #d5cbbc; border-radius:14px; background:#fff; color:#504b45; font-size:26px; line-height:1; font-weight:700; }
+body.stitch-desktop.care-map-page :is(#list,#careSavedItems) .row > .care-basket-button[aria-pressed="true"] { background:#216c59; border-color:#216c59; color:#fff; }
+body.stitch-desktop.care-map-page :is(#list,#careSavedItems) .row > .care-basket-button:focus-visible { outline:3px solid #4288d0; outline-offset:3px; }
 body.stitch-desktop.care-map-page.has-care-comparison-tray[data-care-workspace="search"] .stitch-compare-tray:not([hidden]) { display:grid!important; position:fixed; left:16px; right:16px; bottom:calc(var(--care-list-ad-space,0px) + var(--care-mobile-tab-space,0px) + 12px); z-index:190; grid-template-columns:minmax(0,1fr) auto auto auto; align-items:center; gap:10px; padding:12px 16px; border:0; border-radius:22px; background:#2c2823; color:#fff; box-shadow:0 6px 24px #0003; }
 body.stitch-desktop.care-map-page .stitch-compare-tray button { min-height:44px; margin:0; padding:10px 12px; border:0; border-radius:14px; font:inherit; font-size:14px; font-weight:750; cursor:pointer; white-space:nowrap; }
 body.stitch-desktop.care-map-page .stitch-compare-tray [data-route-edit] { background:#4b453d; color:#fff; }
@@ -37,7 +37,11 @@ body.stitch-desktop.care-map-page .stitch-compare-tray .care-tray-saved{padding-
 @media(max-width:1000px){body.stitch-desktop.care-map-page.has-care-comparison-tray[data-care-workspace="search"] .stitch-compare-tray:not([hidden]){bottom:calc(76px + env(safe-area-inset-bottom) + var(--care-list-ad-space,0px))}}
 
 /* SOFTM-TRAY-RESTORE 날짜:20261211 : 닫은 요약을 같은 화면에서 복구 */
-.care-tray-restore:not([hidden]){position:fixed;left:16px;bottom:calc(16px + var(--care-list-ad-space,0px));z-index:190;min-height:44px;padding:10px 16px;border:1px solid #c4d8d3;border-radius:24px;background:#fff;color:#154d45;font:inherit;font-weight:700;box-shadow:0 3px 14px #0002;cursor:pointer}
+.care-tray-restore:not([hidden]){position:fixed;left:16px;bottom:calc(16px + var(--care-list-ad-space,0px));z-index:190;display:inline-flex;align-items:center;gap:9px;min-height:52px;padding:12px 22px;border:2px solid #fff;border-radius:28px;background:#00695c;color:#fff;font:inherit;font-size:16px;font-weight:800;box-shadow:0 5px 20px #00454155,0 0 0 1px #00695c;cursor:pointer}
 .care-tray-restore[hidden]{display:none!important}
 body:has(#detailSheet:not([hidden])) .care-tray-restore,body.care-type-open .care-tray-restore,body.care-mobile-filters-open .care-tray-restore{display:none!important}
 @media(max-width:1000px){.care-tray-restore:not([hidden]){bottom:calc(76px + env(safe-area-inset-bottom) + var(--care-list-ad-space,0px))}}
+
+.care-tray-restore::before{content:"";width:20px;height:20px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 4h7v16H3zM14 4h7v16h-7z' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat}
+.care-tray-restore:hover{background:#004d43}
+.care-tray-restore:focus-visible{outline:3px solid #2563eb;outline-offset:4px}

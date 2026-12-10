@@ -16,3 +16,19 @@
 .care-basket-share-button svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; }
 .care-basket-share-button:focus-visible { outline:3px solid #276bca; outline-offset:2px; }
 /** SOFTM-BASKET-SHARE END */
+
+.care-saved-heading-actions{display:inline-flex;align-items:center;gap:8px;flex:none}
+.care-basket-clear svg{display:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(min-width:1001px){
+ body.stitch-desktop.care-map-page .care-basket .care-saved-heading{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+ body.stitch-desktop.care-map-page .care-basket .care-saved-heading>div:not(#careListViewToolbar){flex:1;min-width:0}
+ body.stitch-desktop.care-map-page .care-saved-heading>div>p{display:none}
+ body.stitch-desktop.care-map-page .care-basket .care-basket-clear{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:40px;padding:8px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#1d4ed8}
+ .care-basket-clear svg{display:block}.care-basket-clear>span{display:none}
+ .care-basket-clear:focus-visible{outline:3px solid #276bca;outline-offset:2px}
+}
+@media(min-width:1001px){body.stitch-desktop.care-map-page .care-basket .care-saved-heading-actions .care-basket-share-button{width:40px;height:40px;min-height:40px;padding:8px;box-sizing:border-box}}
+/* SOFTM-CLEAR-ICON 날짜:20261211 : 화면 폭에 관계없이 비우기는 공유 옆 휴지통 아이콘으로 표시 */
+body.stitch-desktop.care-map-page .care-basket .care-basket-clear{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#245c4e}
+.care-basket-clear svg{display:block}.care-basket-clear>span{display:none}
+body.stitch-desktop.care-map-page .care-basket .care-saved-heading-actions .care-basket-share-button{box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;color:#245c4e}

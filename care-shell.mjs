@@ -8,8 +8,9 @@ export function notice(message,error=false){const el=document.getElementById('hc
 export async function task(button,fn){if(button)button.disabled=true;try{return await fn();}catch(e){notice(e.message,true);return null;}finally{if(button)button.disabled=false;}}
 export function finishLoading(){document.getElementById('hcStartup')?.remove();}
 // SOFTM-MAP-TAB-TYPE 날짜:20261129 : 유형을 지정하지 않은 지도 탭은 첫 선택·마지막 선택 복원을 지도 진입 로직에 맡긴다.
-export function mapTabUrl(type) {
- return TYPES.includes(type) ? `index.html?type=${encodeURIComponent(type)}` : 'index.html';
+export function mapTabUrl(type,mode) {
+ if(mode===undefined){mode=globalThis.document?.body?.dataset.careMode||new URLSearchParams(globalThis.location?.search||'').get('mode');if(!mode)try{mode=globalThis.sessionStorage?.getItem('careBrowseMode:v1');}catch{}}
+ const params=new URLSearchParams();if(TYPES.includes(type))params.set('type',type);if(['map','list'].includes(mode))params.set('mode',mode);return 'index.html'+(params.size?'?'+params:'');
 }
 function bindDetailBack(link) {
  link.addEventListener('click',event=>{
@@ -18,14 +19,6 @@ function bindDetailBack(link) {
   event.preventDefault();history.back();
  });
 } // SOFTM-DETAIL-BACK 날짜:20261205 : 서비스 내부에서 연 상세는 실제 이전 화면으로, 직접 진입은 링크의 유형별 지도로 복귀
-function mountMapNavToggle(nav) {
- nav.id='hcPrimaryNav';
- const button=document.createElement('button');button.type='button';button.className='hc-nav-toggle';button.hidden=true;button.setAttribute('aria-controls',nav.id);button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>메뉴 보기</span>';document.body.append(button);
- let listOpen=false;
- const sync=()=>{const next=document.body.dataset.careSheet==='list'||document.body.dataset.careMode==='list';if(!next||next&&!listOpen)document.body.classList.remove('hc-nav-peek');listOpen=next;button.hidden=!next;const expanded=next&&document.body.classList.contains('hc-nav-peek');button.setAttribute('aria-expanded',String(expanded));button.setAttribute('aria-label',expanded?'하단 메뉴 접기':'하단 메뉴 열기');button.querySelector('span').textContent=expanded?'메뉴 접기':'메뉴 보기';};
- button.addEventListener('click',()=>{document.body.classList.toggle('hc-nav-peek');sync();});
- new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-care-sheet','data-care-mode']});sync();
-} // SOFTM-MOBILE-LIST-NAV 날짜:20261206 : 목록을 읽을 때 하단 주 메뉴를 접고 작은 버튼으로 다시 열거나 닫기
 let workspaceOwner='',workspaceRevision=0,workspaceReady=false,workspaceSyncing=null,workspaceQueued=false,workspaceScheduled=false,applyingWorkspace=false,retryTimer=0;
 const syncableSession=()=>{const session=currentSession();return session?.user?.onboarding==='complete'?session:null;};
 function resetWorkspaceSync(owner=''){clearTimeout(retryTimer);workspaceOwner=owner;workspaceRevision=0;workspaceReady=false;workspaceSyncing=null;workspaceQueued=false;workspaceScheduled=false;}
@@ -65,11 +58,11 @@ function renderShell(){
  const type=new URLSearchParams(location.search).get('type');
  const nav=document.createElement('nav');nav.className='hc-nav';nav.setAttribute('aria-label','주요 서비스');
  nav.innerHTML=[['map',mapTabUrl(type),'시설찾기'],['saved',`care-saved.html?type=${encodeURIComponent(type||'daycare')}&mode=list`,'담은기관'],['match',`care-analysis.html?type=${encodeURIComponent(type||'daycare')}`,'맞춤찾기'],['records','care-records.html','상담기록']].map(([key,url,label])=>`<a href="${url}" ${selected===key&&!file?.includes('account')&&!file?.includes('institution')?'aria-current="page"':''}>${icon(key==='map'?'search':key)}<span>${label}</span></a>`).join('');
- if(map)nav.addEventListener('click',event=>{const link=event.target.closest('a');if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const currentType=new URLSearchParams(location.search).get('type');if(!TYPES.includes(currentType))return;if(link.getAttribute('href').startsWith('care-saved.html')){event.preventDefault();location.assign(`index.html?type=${encodeURIComponent(currentType)}&mode=${globalThis.CareListMode?.isList()?'list':'map'}&workspace=saved`);}else if(link.getAttribute('href').startsWith('care-analysis.html')&&!globalThis.CareListMode?.isList()&&globalThis.CareMapExperience?.openMatch?.()){event.preventDefault();}});
+ if(map)nav.addEventListener('click',event=>{const link=event.target.closest('a');if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const currentType=new URLSearchParams(location.search).get('type');if(!TYPES.includes(currentType))return;if(link===nav.querySelector('a')){event.preventDefault();document.getElementById('careSearchTab')?.click();}else if(link.getAttribute('href').startsWith('care-saved.html')){event.preventDefault();document.getElementById('careSavedTab')?.click();}else if(link.getAttribute('href').startsWith('care-analysis.html')&&!globalThis.CareListMode?.isList()&&globalThis.CareMapExperience?.openMatch?.()){event.preventDefault();}});
  document.body.append(nav);
  // SOFTM-SAVED-NAV 날짜:20261210 : 통합 지도에서 담은 기관 작업공간의 메뉴 선택 상태도 동기화
- if(map){const syncNav=()=>{const saved=document.body.dataset.careWorkspace==='saved';for(const [index,link] of [...nav.querySelectorAll('a')].entries()){if(index===(saved?1:0))link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}};new MutationObserver(syncNav).observe(document.body,{attributes:true,attributeFilter:['data-care-workspace']});syncNav();}
- if(map){mountMapNavToggle(nav);const account=document.createElement('a');account.className='hc-account-link hc-map-account';account.href='care-account.html';account.dataset.hcAccount='';account.textContent='로그인';document.body.append(account);}
+ if(map){const syncNav=()=>{const saved=document.body.dataset.careWorkspace==='saved',mode=globalThis.CareListMode?.isList()?'list':'map';nav.querySelector('a').href=mapTabUrl(type,mode);try{sessionStorage.setItem('careBrowseMode:v1',mode);}catch{}for(const [index,link] of [...nav.querySelectorAll('a')].entries()){if(index===(saved?1:0))link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}};new MutationObserver(syncNav).observe(document.body,{attributes:true,attributeFilter:['data-care-workspace','data-care-mode']});syncNav();}
+ if(map){nav.id='hcPrimaryNav';const account=document.createElement('a');account.className='hc-account-link hc-map-account';account.href='care-account.html';account.dataset.hcAccount='';account.textContent='로그인';document.body.append(account);}
  // SOFTM-BRAND-CONSISTENCY 날짜:20261121 : 지도와 회원·맞춤·상담 화면에서 동일한 대표 아이콘 사용
  else {const header=document.createElement('header');header.className='hc-header';const brand=`<a class="hc-brand" href="index.html"><img class="hc-brand-icon" src="assets/brand/dolbom-hannun-icon-20261122-tight.png" width="36" height="36" alt="">돌봄한눈</a>`;const detailBack=file==='care-facility.html'?`<a class="hc-detail-back" data-hc-detail-back href="${mapTabUrl(type)}" aria-label="이전 화면으로 돌아가기" title="이전 화면으로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>`:'';header.innerHTML=`${detailBack?`<div class="hc-header-brand-group">${detailBack}${brand}</div>`:brand}<a class="hc-account-link" data-hc-account href="care-account.html">로그인</a>`;document.body.prepend(header);const back=header.querySelector('[data-hc-detail-back]');if(back)bindDetailBack(back);} // SOFTM-DETAIL-BACK 날짜:20261205 : 단일 기관 상세에서 로고 왼쪽에 이전 화면 복귀 버튼 제공
  if(document.body.classList.contains('hc-page')){const footer=document.createElement('footer');footer.className='hc-footer';footer.innerHTML='<span>가족의 선택에 필요한 근거, 돌봄한눈</span><a href="service-guide.html">이용 안내</a><a href="about.html">자료 출처</a><a href="privacy.html">개인정보처리방침</a><a href="institution-signup.html">기관회원</a>';document.body.append(footer);}

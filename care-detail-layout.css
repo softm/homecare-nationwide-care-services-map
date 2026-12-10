@@ -715,7 +715,7 @@ body.care-map-page #detailSheet .care-popup-family-tabs{position:sticky;top:0;z-
 body.care-map-page #detailSheet .care-popup-family-tabs::-webkit-scrollbar{display:none}
 body.care-map-page #detailSheet .care-popup-family-tabs button{flex:0 0 auto;min-height:38px;padding:7px 11px;border:0;border-radius:9px;background:#edf5f2;color:#486159;font:800 13px inherit;white-space:nowrap;scroll-snap-align:center}
 body.care-map-page #detailSheet .care-popup-family-tabs button[aria-current="true"]{background:#176c58;color:#fff}
-body.care-map-page #detailSheet .care-popup-family-section{padding:16px 14px;scroll-margin-top:56px;border-bottom:8px solid #f1f5f3}
+body.care-map-page #detailSheet .care-popup-family-section{padding:16px 14px;scroll-margin-top:0;border-bottom:8px solid #f1f5f3}
 body.care-map-page #detailSheet .care-popup-family-section:last-child{border-bottom:0}
 body.care-map-page #detailSheet .care-popup-family-heading{margin-bottom:12px}
 body.care-map-page #detailSheet .care-popup-family-heading span{color:#08745b;font-size:11px;font-weight:850}
@@ -751,4 +751,12 @@ body.care-map-page #detailSheet .care-detail-scroll{scroll-padding-block:56px 24
  body.care-map-page #detailSheet,body.care-map-page #detailSheet[data-detail-expanded]{top:max(4px,env(safe-area-inset-top));bottom:max(4px,env(safe-area-inset-bottom));height:auto;max-height:calc(100dvh - 8px);min-height:0}
  body.care-map-page #detailSheet .care-detail-scroll{flex:1;min-height:0;overflow-y:auto}
  body.care-map-page #detailSheet .care-popup-hero{max-height:180px}
+}
+
+/* Keep the sticky name inside the sheet, including narrow mobile screens. */
+body.care-map-page #detailSheet .care-detail-toolbar{inset:auto;width:100%;padding:10px 8px 2px;}
+body.care-map-page #detailSheet .care-detail-context{white-space:normal;overflow-wrap:anywhere;line-height:1.35;text-align:left;}
+@media(min-width:1001px){
+ body.care-map-page #detailSheet[data-detail-expanded="false"] .care-popup-family-section:not([data-popup-family-section="summary-content"]){display:block;}
+ body.care-map-page #detailSheet[data-detail-expanded="false"] .care-popup-family-heading{display:block;}
 }

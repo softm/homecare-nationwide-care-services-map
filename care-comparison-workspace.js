@@ -141,13 +141,13 @@
         // SOFTM-COMPARE-REPORT 날짜:20261210 : 현재 비교값을 그대로 읽을 수 있는 인쇄·PDF 보고서
         if(workspace&&workspace.dataset.single!=='true'&&!workspace.querySelector('[data-compare-report]')){
             const report=document.createElement('button');report.type='button';report.dataset.compareReport='';report.textContent='보고서';workspace.prepend(report);
-            report.onclick=()=>{
-                const popup=window.open('','_blank');if(!popup)return;popup.opener=null;const doc=popup.document;doc.title='돌봄한눈 비교 보고서';
-                for(const link of document.querySelectorAll('link[rel=stylesheet]')){const copy=link.cloneNode();copy.href=link.href;doc.head.append(copy);}
-                const clone=workspace.cloneNode(true);clone.querySelectorAll('.care-compare-picker,button,.care-compare-cost').forEach(node=>node.remove());
-                for(const input of clone.querySelectorAll('input,select'))input.replaceWith(document.createTextNode(input.value));
-                const title=doc.createElement('h1');title.textContent='돌봄한눈 비교 보고서';const print=doc.createElement('button');print.textContent='PDF로 저장 / 인쇄';print.onclick=()=>popup.print();
-                const style=doc.createElement('style');style.textContent='body{padding:20px}.care-compare-main{overflow:visible}.care-compare-matrix{min-width:0}@media print{button{display:none}@page{size:A4 landscape;margin:12mm}}';doc.head.append(style);doc.body.append(title,print,clone);
+            const toolbar=document.createElement('div');toolbar.className='care-compare-report-actions';workspace.prepend(toolbar);toolbar.append(report);
+            report.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 12h7 M9 16h7"/></svg>보고서';
+            report.onclick=async()=>{
+                if(!root.CareRouteReport)await import('./care-route-report.js?v=20261211-report-options1');
+                const lines=[];const metrics=[...workspace.querySelectorAll('.care-compare-metric-row')];
+                workspace.querySelectorAll('.care-compare-facility').forEach((cell,index)=>{lines.push(cell.querySelector('h3').textContent,cell.querySelector('p').textContent);metrics.forEach(metric=>lines.push(metric.querySelector('.care-compare-label').innerText+' : '+(metric.querySelectorAll('.care-compare-value')[index]?.innerText||'미확인')));lines.push('');});
+                root.CareRouteReport.open(null,options.rows,{title:'돌봄한눈 비교 보고서',lines});
             };
         }
 
