@@ -14,7 +14,7 @@ test('top map-all checkbox is replaced with a capacity headroom switch', () => {
   assert.doesNotMatch(html, /id="selectAll"|지도 모두 표시/);
   assert.match(html, /id="vacancyOnly"[^>]*role="switch"/);
   assert.match(html, /남은자리/);
-  assert.match(html, /공개 정원−현원 기준/);
+  assert.match(html, /공개 정원보다 공개 현원이 적은 기관만 조회합니다/);
   assert.match(html, /이용 가능 여부는 기관에 확인/);
   assert.doesNotMatch(mapExperience, /results > \.select-tools,[^\n]+route-note/);
   assert.match(mapFocus, /:not\(#vacancyTools\):not\(#list\)/);
