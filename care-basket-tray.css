@@ -30,3 +30,8 @@ body.stitch-desktop.care-map-page .stitch-compare-tray [data-basket-clear] { bac
 body.stitch-desktop.care-map-page .stitch-compare-tray.care-tray-narrow { grid-template-columns:repeat(3,minmax(0,1fr))!important; }
 body.stitch-desktop.care-map-page .stitch-compare-tray.care-tray-narrow .care-tray-saved { grid-column:1/-1; }
 body.has-care-comparison-tray #list { padding-bottom:160px!important; scroll-padding-bottom:160px; }
+
+/* SOFTM-TRAY-DISMISS 날짜:20261210 : 하단 메뉴 위에 요약과 닫기 배치 */
+body.stitch-desktop.care-map-page .stitch-compare-tray .care-tray-close{position:absolute;right:4px;top:2px;min-height:32px;width:32px;padding:0;background:transparent;color:#fff;font-size:24px}
+body.stitch-desktop.care-map-page .stitch-compare-tray .care-tray-saved{padding-right:24px}
+@media(max-width:1000px){body.stitch-desktop.care-map-page.has-care-comparison-tray[data-care-workspace="search"] .stitch-compare-tray:not([hidden]){bottom:calc(76px + env(safe-area-inset-bottom) + var(--care-list-ad-space,0px))}}

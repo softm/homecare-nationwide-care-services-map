@@ -126,7 +126,7 @@
             const image = button.querySelector('img');
             if (!image) return [];
             try {
-                const url = new URL(image.currentSrc || image.src, document.baseURI);
+                const url = new URL(button.dataset.photoSrc || image.currentSrc || image.src, document.baseURI);
                 if (!['http:', 'https:'].includes(url.protocol)) return [];
                 return [{ button, url: url.href, title: image.alt || '기관 등록사진', institution: button.dataset.photoInstitution || '' }]; // SOFTM-PHOTO-GALLERY 날짜:20260911 : 갤러리 항목별 기관명을 확대 탐색에 전달
             } catch { return []; }

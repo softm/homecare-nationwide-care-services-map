@@ -161,7 +161,7 @@ export function mount(config) {
         if (event.target.closest('[data-match-edit]')) void open();
         if (event.target.closest('[data-match-retry]')) { featureError = false; void evidence(); refresh(); }
     });
-    function close() { dialogGeneration++; submitting = false; dialog.close(); }
+    function close() { dialogGeneration++; submitting = false; dialog.close(); if(dialog.classList.contains('care-match-unified')){body.replaceChildren();window.dispatchEvent(new Event('pageshow'));} }
     function setStatus(text) { status.textContent = text; }
     function controls() {
         dialog.querySelector('[data-match-back]').hidden = step === 1;
@@ -204,17 +204,10 @@ export function mount(config) {
         } catch { if (generation === dialogGeneration && dialog.open) setStatus('지역 목록을 불러오지 못했습니다. 다음 버튼을 눌러 다시 시도해 주세요.'); return false; }
         finally { if (generation === dialogGeneration) { regionLoading = false; controls(); } }
     }
+    // SOFTM-MATCH-UNIFIED 날짜:20261211 : 지도 팝업과 전체 화면이 같은 한 화면 입력·분석 기능을 사용
     async function open() {
-        const snapshot = config.snapshot();
-        draft = { type: config.type, province: snapshot.province || '', city: snapshot.city || '', preferences: relevantPreferences(saved, config.type).preferences };
-        step = 1; regionLoading = false; submitting = false; dialog.showModal();
-        if (!manifest) {
-            body.innerHTML = '<p>서비스 목록을 불러오고 있습니다…</p>'; controls();
-            const generation = ++dialogGeneration;
-            try { const next = await globalThis.CareData.manifest(); if (generation !== dialogGeneration || !dialog.open) return; manifest = next; }
-            catch { if (generation === dialogGeneration) { setStatus('서비스 목록을 불러오지 못했습니다. 닫은 뒤 다시 시도해 주세요.'); dialog.querySelector('[data-match-next]').disabled = true; } return; }
-        }
-        renderStep();
+        dialog.classList.add('care-match-unified');dialog.querySelector('footer').hidden=true;dialog.querySelector('.care-match-step').hidden=true;dialog.querySelector('.care-match-status').hidden=true;
+        body.replaceChildren();const frame=document.createElement('iframe');frame.title='맞춤찾기 주소와 거리 조건';frame.src=`care-analysis.html?type=${encodeURIComponent(config.type)}&embedded=1`;frame.allow='geolocation';body.append(frame);dialog.showModal();
     }
     async function submit() {
         if (!draft.province || regionType !== draft.type || !regionRows.some(row => row.p === draft.province && (!draft.city || row.c === draft.city))) { step = 2; renderStep(); setStatus('조회할 시도를 선택해 주세요.'); return; }

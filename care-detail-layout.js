@@ -156,6 +156,7 @@
         }
     }
     document.addEventListener('pointerdown', event => {
+        if (event.pointerType !== 'touch') return; // SOFTM-TOUCH-SWIPE 날짜:20261210 : PC의 텍스트 드래그가 기관 이동으로 처리되지 않도록 터치 제스처만 허용
         if (swipe || event.isPrimary === false) { if(swipe) moveCard(swipe.host,0); swipe = null; return; }
         const host = swipeHost(event.target);
         if (!host || host.hidden || event.button !== 0 || Date.now() < swipeBusyUntil || !detailNavigation) return;

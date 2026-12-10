@@ -266,8 +266,15 @@
         bar.querySelector('[data-route-run]').textContent = busy() ? '탐색 중…' : '경로탐색';
         bar.querySelector('[data-route-run]').setAttribute('aria-busy', String(busy()));
         const missing = new Set((routeState.missing || []).map(item => item.id));
-        const markup = selected.map((row, index) => `<li class="care-basket-item" data-basket-id="${escape(row.i)}"><button type="button" class="care-drag-handle" data-basket-drag="${escape(row.i)}" aria-label="${escape(row.n)} 순서 끌어서 이동" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight" aria-describedby="careBasketDragHelp">⠿</button><div class="care-basket-name"><button type="button" class="care-saved-title" data-saved-detail="${escape(row.i)}"><b>${index + 1}.</b> ${escape(row.n)}</button><p>${escape(row.a || '주소 확인 필요')}</p><small>${escape(evaluationLabel(row))}${missing.has(String(row.i)) ? ' · 위치 확인 필요' : ''}</small><button type="button" class="care-saved-detail" data-saved-detail="${escape(row.i)}">상세 보기</button></div><button type="button" class="care-saved-remove" data-care-basket="${escape(row.i)}" aria-label="${escape(row.n)} 비교함에서 빼기">×</button></li>`).join('');
-        if (markup !== lastItems) { cancelBasketDrag(); bar.querySelector('.care-basket-items').innerHTML = markup; lastItems = markup; }
+        const markup = selected.map((row, index) => `<li class="care-basket-item" data-basket-id="${escape(row.i)}"><button type="button" class="care-drag-handle" data-basket-drag="${escape(row.i)}" aria-label="${escape(row.n)} 순서 끌어서 이동" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight" aria-describedby="careBasketDragHelp">⠿</button><div class="care-basket-name"><button type="button" class="care-saved-title" data-saved-detail="${escape(row.i)}"><b>${index + 1}.</b> ${escape(row.n)}</button><p>${escape(row.a || '주소 확인 필요')}</p>${options.savedSummary?.(row)||''}<small>${escape(evaluationLabel(row))}${missing.has(String(row.i)) ? ' · 위치 확인 필요' : ''}</small><button type="button" class="care-saved-detail" data-saved-detail="${escape(row.i)}">상세 보기</button></div><button type="button" class="care-saved-remove" data-care-basket="${escape(row.i)}" aria-label="${escape(row.n)} 비교함에서 빼기">×</button></li>`).join('');
+        if (markup !== lastItems) { cancelBasketDrag(); bar.querySelector('.care-basket-items').innerHTML = markup; lastItems = markup;
+            // SOFTM-SAVED-CARDS 날짜:20261210 : 검색과 같은 지표와 실제 대표사진을 담은 기관에도 표시
+            for(const item of bar.querySelectorAll('[data-basket-id]')){
+                if(options.source==='hira')continue;
+                const photo=document.createElement('span');photo.className='care-saved-photo';photo.textContent='사진 확인 중';item.querySelector('.care-basket-name').prepend(photo);
+                root.NhisStaticData.photos(item.dataset.basketId).then(data=>{if(!photo.isConnected)return;const value=data.photos?.find(p=>p.isRepresentative)||data.photos?.[0];if(!value){photo.textContent='등록사진 없음';return;}const url=new URL(value.thumbnailUrl||value.url,location.href);if(!['https:','http:'].includes(url.protocol))throw new Error('사진 주소');const image=new Image();image.alt=value.title||'기관 등록사진';image.loading='lazy';image.src=url.href;image.onerror=()=>{photo.textContent='사진 정보 없음';};photo.replaceChildren(image);}).catch(()=>{photo.textContent='사진 정보 없음';});
+            }
+        }
         dock.querySelector('[data-saved-count]').textContent = selected.length; // SOFTM-TAB-FEEDBACK 날짜:20260905 : 반복 갱신에서도 숫자 강조 요소를 유지
         dock.hidden = !selected.length || workspace !== 'search';
         document.body.classList.toggle('has-care-dock', !!selected.length && workspace === 'search');
@@ -791,7 +798,7 @@
             if (isListMode() || media.matches && document.body.dataset.careSheet === 'split') { scrollTail.style.height = '0px'; return; } // SOFTM-MOBILE-CAROUSEL 날짜:20261004 : 가로 목록에는 세로 선택용 끝 여백을 만들지 않음
             const rows = [...list.querySelectorAll('.row')], last = rows.at(-1);
             if (!last || rows.length < 2 || !list.clientHeight) { scrollTail.style.height = '0px'; return; }
-            if (!scrollTail.isConnected) list.append(scrollTail);
+            if (list.lastElementChild !== scrollTail) list.append(scrollTail); // SOFTM-MORE-POSITION 날짜:20261210 : 스크롤 보정 여백이 더보기 버튼 앞에 남지 않도록 마지막에 배치
             const lastBottom = last.offsetTop + last.offsetHeight;
             const trailingHeight = [...list.children].filter(node => node !== scrollTail).reduce((height, node) => Math.max(height, node.offsetTop + node.offsetHeight - lastBottom), 0);
             scrollTail.style.height = `${Math.max(0, list.clientHeight - last.offsetHeight - 52 - trailingHeight)}px`;
@@ -1078,7 +1085,7 @@
         options = config; rowById = new Map(allRows().map(row => [String(row.i), row]));
         /** SOFTM-CARE-MATCH START 날짜:20260910 : 공용 질문 흐름이 준비되지 않아도 기존 지도는 계속 사용할 수 있게 독립 초기화 */
         if (options.match) {
-            const connect = (attempt = 0) => import(`./care-match.js?v=20260911-mapfirst1&attempt=${attempt}`).then(module => { // SOFTM-MATCH-CLEAR 날짜:20260911 : 맞춤 조건 지우기 동작을 이전 캐시 없이 적용
+            const connect = (attempt = 0) => import(`./care-match.js?v=20261211-error-report1&attempt=${attempt}`).then(module => { // SOFTM-MATCH-CLEAR 날짜:20260911 : 맞춤 조건 지우기 동작을 이전 캐시 없이 적용
                 matchController = module.mount({ ...options.match, type: options.type, allRows, onChange: updateInsights });
             }).catch(() => {
                 if (document.querySelector('.care-match-load-retry')) return;
@@ -1121,7 +1128,7 @@
         /** SOFTM-SAVED-RETURN END */
         layout.before(switcher);
         bar = document.createElement('section'); bar.className = 'card care-basket care-saved-panel'; bar.id = 'careSavedPanel'; bar.setAttribute('role', 'tabpanel'); bar.setAttribute('aria-labelledby', 'careSavedTab');
-        bar.innerHTML = `<div class="care-saved-heading"><div><h2 tabindex="-1">담은 기관 <span class="care-basket-count">0곳</span></h2><p>관심 있는 기관을 비교하고 방문을 준비하세요.</p></div><button type="button" class="care-text-button" data-basket-clear>비우기</button></div>
+        bar.innerHTML = `<div class="care-saved-heading"><button type="button" data-workspace="search" aria-label="기관 찾기로 돌아가기">←</button><div><h2 tabindex="-1">담은 기관 <span class="care-basket-count">0곳</span></h2><p>관심 있는 기관을 비교하고 방문을 준비하세요.</p></div><button type="button" class="care-text-button" data-basket-clear>비우기</button></div>
         <!-- SOFTM-ORIGIN-COMPACT START 날짜:20260911 : 출발지 제목과 현재 위치 행동을 같은 줄에 놓아 목록 공간 확보 -->
         <div class="care-route-editor" hidden><button type="button" class="care-text-button" data-route-back>← 담은 기관으로 돌아가기</button><h2 tabindex="-1">방문 경로</h2><p>최적경로 찾기가 기본 적용됩니다. 체크를 해제하면 담은 순서대로 탐색합니다.</p><!-- SOFTM-ROUTE-DEFAULT 날짜:20261007 : 기본 최적화와 해제 시 방문 순서를 정확히 안내 --><fieldset class="care-origin"><legend class="care-origin-sr">출발지</legend><div class="care-origin-head"><strong aria-hidden="true">출발지</strong><button type="button" data-origin-locate>현재 위치 사용</button></div><form class="care-origin-form"><label class="care-origin-sr" for="careOriginAddress">출발지 주소 입력</label><div><input id="careOriginAddress" name="origin" type="search" placeholder="도로명과 건물번호" autocomplete="street-address"><button type="submit" data-origin-search>주소 검색</button></div></form><p class="care-origin-status" role="status"></p><ul class="care-origin-candidates"></ul><p class="care-origin-selection">출발지를 선택해 주세요.</p></fieldset><!-- SOFTM-ROUTE-OPTIMIZE START 날짜:20261007 : 첫 경로 계산부터 최적화를 적용하고 사용자가 해제할 수 있도록 기본 선택 --><label class="care-route-optimize"><input type="checkbox" data-route-optimize checked><span><b>최적경로 찾기</b><small>선택하면 예상 이동거리가 짧은 순서로 방문 배열이 바뀔 수 있습니다.</small></span></label><!-- SOFTM-ROUTE-OPTIMIZE END --></div>
         <!-- SOFTM-ORIGIN-COMPACT END -->
@@ -1133,7 +1140,7 @@
         insightsPanel.className = 'care-insights';
         insightsPanel.innerHTML = '<summary>기관 비교 브리핑<span>공개정보 요약 · 방문 전 질문</span></summary><div class="care-insight-content" aria-busy="false"></div>'; // SOFTM-INSIGHT-NAME 날짜:20260910 : 담은 기관의 비교 요약이라는 의미가 드러나도록 사용자 지정 명칭 적용
         insightsPanel.addEventListener('toggle', updateInsights);
-        bar.querySelector('.care-order-help').before(insightsPanel);
+        bar.querySelector('.care-saved-footer').before(insightsPanel); // SOFTM-BRIEF-BOTTOM 날짜:20261210 : 기관 목록을 먼저 보고 비교 브리핑은 아래에서 확인
         /** SOFTM-CARE-INSIGHTS END */
         layout.prepend(bar); layout.prepend(results);
         dock = document.createElement('button'); dock.type = 'button'; dock.className = 'care-saved-dock'; dock.dataset.workspace = 'saved'; document.body.append(dock);

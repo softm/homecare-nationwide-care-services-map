@@ -242,3 +242,8 @@ body.analysis-page .analysis-card-actions>button:first-child[aria-pressed=true] 
 @media(max-width:720px) { .analysis-bulk-actions { padding:18px; gap:14px; } .analysis-bulk-buttons { display:grid; grid-template-columns:1fr; width:100%; } .analysis-bulk-buttons>button { width:100%; } }
 /** SOFTM-BULK-CANDIDATES END */
 /** SOFTM-EMPTY-CONDITIONS END */
+
+/* SOFTM-MATCH-UNIFIED 날짜:20261211 : 팝업 내부 중복 메뉴 제거, 입력과 결과만 표시 */
+.analysis-embedded :is(.analysis-top,.hc-nav,.hc-header,.hc-footer,.analysis-footer,.hannun-pwa-install){display:none!important}
+.analysis-embedded .analysis-main{padding:18px;max-width:none}
+.analysis-embedded .analysis-intro{margin-bottom:18px}

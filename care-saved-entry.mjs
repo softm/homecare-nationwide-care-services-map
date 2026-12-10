@@ -5,7 +5,7 @@ export function savedMapUrl(href, preferredType = '', hasSaved = type => basketI
  const type = TYPES.includes(requested) ? requested : TYPES.includes(preferredType) ? preferredType : TYPES.find(hasSaved) || 'daycare';
  const target = new URL('index.html', source);
  target.searchParams.set('type', type);
- target.searchParams.set('mode', 'map');
+ target.searchParams.set('mode', source.searchParams.get('mode')==='list'?'list':'map'); // SOFTM-SAVED-MODE 날짜:20261210 : 목록에서 진입한 담은 기관은 목록 모드 유지
  target.searchParams.set('workspace', 'saved');
  return target.href;
 }

@@ -40,6 +40,9 @@ function hannunMountInstallUI(){
  const menuHost=document.querySelector('#careNavigationMenu nav'),install=document.getElementById('hannun-pwa-install');
  if(menuHost&&install){install.classList.add('hannun-pwa-install-menu');menuHost.append(install);}
  /** SOFTM-PWA-NONBLOCKING END */
+ // SOFTM-PWA-FIRST-VISIT 날짜:20261211 : 일반 브라우저 첫 방문에 한 번만 설치 안내, 앱과 설치 완료 환경은 제외
+ try{if(!localStorage.getItem('hannunPwaGuideSeen:v1')){localStorage.setItem('hannunPwaGuideSeen:v1','1');hannunOpenInstallGuide();}}catch{}
+
 }
 
 function hannunStaticResources(){

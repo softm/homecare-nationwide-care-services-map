@@ -937,3 +937,11 @@ body.stitch-desktop.care-map-page .row .care-row-save-group > button[aria-presse
 [data-route-edit],[data-route-run] { --care-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M4 5h10a5 5 0 0 1 0 10H8m4-4-4 4 4 4'/%3E%3C/svg%3E"); }
 [data-route-report] { --care-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7'/%3E%3C/svg%3E"); }
 [data-photo-compare] { --care-action-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 3h18v18H3zM3 17l6-6 4 4 3-3 5 5'/%3E%3C/svg%3E"); }
+
+/* SOFTM-SAVED-CARDS 날짜:20261210 : 담은 기관에 검색과 동일한 사진·평가·비용 요약 배치 */
+.care-saved-photo{display:block;float:left;width:90px;height:90px;margin:0 12px 10px 0;border-radius:12px;overflow:hidden;background:#eef3f1;color:#667871;font-size:11px}
+.care-saved-photo img{width:100%;height:100%;object-fit:cover}
+.care-basket-name .care-list-evidence{clear:both;margin-block:10px}
+.care-saved-heading>button[data-workspace]{flex:none;width:44px;height:44px;border:1px solid #d2e1db;border-radius:50%;background:white;color:#174e42;font-size:22px}
+
+.vacancy-switch[hidden]{display:none!important}

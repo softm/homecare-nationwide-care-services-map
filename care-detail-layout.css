@@ -745,3 +745,10 @@ body.care-map-page #detailSheet .care-detail-scroll{scroll-padding-block:56px 24
 @media(max-width:420px){body.care-map-page #detailSheet .care-popup-family-section{padding-inline:11px}body.care-map-page #detailSheet .care-popup-family-tabs{padding-inline:8px}body.care-map-page #detailSheet .care-popup-action-dock{padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){body.care-map-page #detailSheet :is(.care-popup-hero-track,.care-popup-hero-prev,.care-popup-hero-next){transition:none}}
 /** SOFTM-MOBILE-DETAIL END */
+
+/* SOFTM-LANDSCAPE 날짜:20261210 : 짧은 가로 화면에서도 헤더·하단 행동을 유지하며 본문을 스크롤 */
+@media(max-height:540px) and (orientation:landscape){
+ body.care-map-page #detailSheet,body.care-map-page #detailSheet[data-detail-expanded]{top:max(4px,env(safe-area-inset-top));bottom:max(4px,env(safe-area-inset-bottom));height:auto;max-height:calc(100dvh - 8px);min-height:0}
+ body.care-map-page #detailSheet .care-detail-scroll{flex:1;min-height:0;overflow-y:auto}
+ body.care-map-page #detailSheet .care-popup-hero{max-height:180px}
+}

@@ -26,7 +26,7 @@
  /** SOFTM-DEFAULT-SCORE END */
  function usesCenter(mode){return centerModes.has(mode);}
  /** SOFTM-SORT-DEFAULT-LABEL START 날짜:20261128 : 공단 평가점수순이 적용된 기본 상태는 긴 기술명 대신 기본 정렬로 표시 */
- function triggerText(mode,label,suffix){return mode==='rating'?'기본 정렬':'정렬 · '+label+suffix;}
+ function triggerText(mode,label,suffix){return mode==='rating'?'공단 평가점수순':'정렬 · '+label+suffix;} // SOFTM-SORT-EXPLICIT 날짜:20261210 : 기본 정렬의 실제 기준을 버튼에 표시
  /** SOFTM-SORT-DEFAULT-LABEL END */
  /** SOFTM-DISTANCE-FIRST START 날짜:20261126 : 목록의 내 위치 찾기 결과를 지도 없이도 같은 거리순 엔진에 적용 */
  function setCurrentPoint(point){

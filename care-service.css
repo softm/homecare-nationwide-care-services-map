@@ -373,3 +373,11 @@ body[data-page="care-facility"] .hc-main{width:min(100%,1080px);padding-top:20px
 /* SOFTM-ACCOUNT-ICON 날짜:20261206 : 한눈 공통 계정의 사용자 아이콘 */
 body.hc-integrated a.hc-account-link.hc-account-icon { width:44px; height:44px; min-width:44px; padding:0; display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; border-radius:50%; }
 body.hc-integrated a.hc-account-icon svg { width:24px; height:24px; }
+
+/* SOFTM-ACCOUNT-BADGE 날짜:20261210 : 로그인 회원 원형 이름 배지 */
+.hc-account-link.hc-account-icon{position:relative;display:grid;place-items:center;border-radius:50%;background:#235ada;color:white;font-weight:800;min-width:44px;width:44px;height:44px;padding:0}
+.hc-account-link.hc-account-icon:after{content:"";position:absolute;right:0;bottom:0;width:10px;height:10px;border:2px solid white;border-radius:50%;background:#12a875}
+
+/* SOFTM-COMPARE-MOBILE 날짜:20261211 : 단독 비교표에서도 지도 비교표의 모바일 열 너비를 동일하게 사용 */
+.hc-grid:has(.care-compare-workspace){grid-template-columns:minmax(0,1fr)}
+@media(max-width:640px){.hc-page .care-compare-matrix{grid-template-columns:repeat(var(--care-compare-count),minmax(0,1fr));min-width:0}.hc-page .care-compare-value,.hc-page .care-compare-facility{min-width:0;overflow-wrap:anywhere}}

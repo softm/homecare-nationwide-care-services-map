@@ -40,3 +40,13 @@
 @media(min-width:1180px){.compare-dialog .care-compare-cost-fields,.analysis-comparison .care-compare-cost-fields{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:640px){.care-compare-cost{padding:16px;border-radius:14px}.care-cost-heading{display:block}.care-cost-heading>a{display:inline-block;margin-top:10px}.care-cost-heading h3{font-size:20px}.care-compare-cost-fields{grid-template-columns:1fr;gap:12px}.care-compare-value[data-cost-index]>strong{font-size:17px}}
 /** SOFTM-PERSONAL-COST END */
+
+/* SOFTM-COMPARE-CLEAN 날짜:20261210 : 안내 사이드바 제거 후 표를 전체 폭으로 표시 */
+.care-compare-layout{grid-template-columns:minmax(0,1fr)}
+@media(max-width:640px){.care-compare-picker{display:none}}
+
+/* SOFTM-COMPARE-GRADE 날짜:20261210 : 지도 마커와 같은 등급 색 */
+.care-compare-grade{display:inline-block!important;padding:4px 10px;border-radius:999px;color:#fff!important;background:#718096}
+.care-compare-grade[data-grade=A]{background:#2577da}.care-compare-grade[data-grade=B]{background:#11a46c}.care-compare-grade[data-grade=C]{background:#e2a70e;color:#17221d!important}.care-compare-grade[data-grade=D]{background:#e27631}.care-compare-grade[data-grade=E]{background:#d64b55}
+
+.care-compare-value.is-best{background:#e9f8f0;box-shadow:inset 0 0 0 2px #2e9673}
