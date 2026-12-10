@@ -189,10 +189,10 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <!-- SOFTM-LOCATION-STARTUP END -->
 <script src="google-ads-config.js?v=20261010-1"></script>
 <script defer src="google-ads.js?v=20261010-1"></script> <!-- SOFTM-GOOGLE-ADS 날짜:20261010 : AdSense 승인 ID 입력 후 Auto ads·전면광고를 전역 로드 -->
-<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-service.css?v=20261211-error-report1"><!-- SOFTM-MOBILE-LIST-NAV 날짜:20261206 : 펼친 메뉴를 5칸으로 정리한 하단 메뉴 스타일 캐시 갱신 --><script type="module" src="care-shell.mjs?v=20261211-error-report1"></script><!-- SOFTM-MOBILE-LIST-NAV 날짜:20261206 : 목록 하단 메뉴 복원 버튼 적용 -->
+<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-service.css?v=20261211-error-report1"><!-- SOFTM-MOBILE-LIST-NAV 날짜:20261206 : 펼친 메뉴를 5칸으로 정리한 하단 메뉴 스타일 캐시 갱신 --><script type="module" src="care-shell.mjs?v=20261211-tray-restore1"></script><!-- SOFTM-MOBILE-LIST-NAV 날짜:20261206 : 목록 하단 메뉴 복원 버튼 적용 -->
 <!-- SOFTM-KEY 날짜:20261121 : 운영정보·상담 확인 공통 스타일 -->
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-service-facts.css?v=20261121-facts1">
-<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-basket-tray.css?v=20261211-error-report1">
+<link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-basket-tray.css?v=20261211-tray-restore1">
 </head>
 <body class="stitch-desktop care-map-page care-region-pending" data-care-workspace="search" data-care-view="list">
   <div class="hannun-startup" id="hannunStartup" role="status" aria-live="polite" aria-label="돌봄한눈 시작 화면"><div class="hannun-startup__card"><span class="hannun-startup__mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="m6 13 14-7 14 7-14 7Z"/><path d="m6 20 14 7 14-7M6 27l14 7 14-7"/></svg></span><strong>돌봄한눈</strong><p>서비스를 준비하고 있어요</p><span class="hannun-startup__track" aria-hidden="true"><i></i></span></div></div><script>(()=>{const e=document.getElementById('hannunStartup'),s=performance.now();let d=false;const r=()=>[...document.querySelectorAll('link[data-hannun-style]')].every(l=>l.rel==='stylesheet'&&l.sheet);const f=(force=false)=>{if(d)return;if(!force&&!r()){setTimeout(f,50);return}d=true;setTimeout(()=>{e.classList.add('is-ready');setTimeout(()=>e.remove(),320)},Math.max(0,360-(performance.now()-s)))};if(document.readyState==='complete')f();else addEventListener('load',()=>f(),{once:true});setTimeout(()=>f(true),8000)})();</script> <!-- SOFTM-REGION-ENTRY 날짜:20260913 : 자료 로딩 중에도 임의 전국 지도를 노출하지 않고 지역 진입 화면을 준비 -->
@@ -297,7 +297,7 @@ body.care-map-page :is(#splitMapType,[data-focus="layers"],[data-mobile-focus="l
 <link rel="preload" as="style" data-hannun-style onload="this.onload=null;this.rel='stylesheet'" href="care-basket-share.css?v=20260911"> <!-- SOFTM-BASKET-SHARE 날짜:20260911 : 모바일에서도 공유 링크와 확인 조작을 제공 -->
 <script src="map-share-state.js?v=20260916-view1"></script> <!-- SOFTM-SHARE-VIEW 날짜:20260916 : 초기 좌표 해석 전에 기존 공유 주소의 안내 문구를 분리 -->
 <script src="care-basket-share.js?v=20260915-text1"></script> <!-- SOFTM-SHARE-URL 날짜:20260915 : 안내 문구가 섞인 기존 공유 링크 복원을 즉시 적용 -->
-<script src="stitch-controls.js?v=20261211-error-report1"></script> <!-- SOFTM-PHONE-ONE-TAP 날짜:20261205 : 전화 링크에는 번호만 표시하고 동작 안내는 접근성 이름으로 유지 -->
+<script src="stitch-controls.js?v=20261211-tray-restore1"></script> <!-- SOFTM-PHONE-ONE-TAP 날짜:20261205 : 전화 링크에는 번호만 표시하고 동작 안내는 접근성 이름으로 유지 -->
 <script src="map-marker-placement.js?v=20260930-1"></script> <!-- SOFTM-MARKER-PLACEMENT 날짜:20260930 : 이름표가 위쪽 충돌만으로 숨지 않도록 주변 배치 계산을 먼저 연결 -->
 <script src="map-marker-labels.js?v=20261121-saved1"></script> <!-- SOFTM-SAVED-MARKER 날짜:20261121 : 마커 생성·선택·복원 시 담기 배지 동기화 -->
 <script src="care-route-report.js?v=20261211-error-report1"></script>

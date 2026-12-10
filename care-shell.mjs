@@ -2,7 +2,7 @@
 import { refreshSession, currentSession, api } from './care-member-api.mjs';
 import { TYPES, snapshot, applySnapshot, mergeSnapshots, switchOwner } from './care-workspace.mjs';
 import { escapeHtml as esc } from './care-photos-common.js';
-const paths={map:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6zm6-3v15m6-12v15',match:'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6',saved:'M6 3h12v18l-6-4-6 4V3z',records:'M7 4H4v17h16V4h-3M8 2h8v5H8V2zm0 10h8m-8 4h6'};
+const paths={map:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6zm6-3v15m6-12v15',search:'M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',match:'M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6',saved:'M6 3h12v18l-6-4-6 4V3z',records:'M7 4H4v17h16V4h-3M8 2h8v5H8V2zm0 10h8m-8 4h6'};
 export const icon=key=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key]||paths.map}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 export function notice(message,error=false){const el=document.getElementById('hcStatus');if(el){el.textContent=message;el.dataset.error=String(error);}}
 export async function task(button,fn){if(button)button.disabled=true;try{return await fn();}catch(e){notice(e.message,true);return null;}finally{if(button)button.disabled=false;}}
@@ -64,7 +64,7 @@ function renderShell(){
  const selected=map?'map':file==='care-analysis.html'?'match':['care-saved.html','care-compare.html','care-facility.html'].includes(file)?'saved':'records';
  const type=new URLSearchParams(location.search).get('type');
  const nav=document.createElement('nav');nav.className='hc-nav';nav.setAttribute('aria-label','주요 서비스');
- nav.innerHTML=[['map',mapTabUrl(type),'지도찾기'],['saved',`care-saved.html?type=${encodeURIComponent(type||'daycare')}&mode=list`,'담은기관'],['match',`care-analysis.html?type=${encodeURIComponent(type||'daycare')}`,'맞춤찾기'],['records','care-records.html','상담기록']].map(([key,url,label])=>`<a href="${url}" ${selected===key&&!file?.includes('account')&&!file?.includes('institution')?'aria-current="page"':''}>${icon(key)}<span>${label}</span></a>`).join('');
+ nav.innerHTML=[['map',mapTabUrl(type),'시설찾기'],['saved',`care-saved.html?type=${encodeURIComponent(type||'daycare')}&mode=list`,'담은기관'],['match',`care-analysis.html?type=${encodeURIComponent(type||'daycare')}`,'맞춤찾기'],['records','care-records.html','상담기록']].map(([key,url,label])=>`<a href="${url}" ${selected===key&&!file?.includes('account')&&!file?.includes('institution')?'aria-current="page"':''}>${icon(key==='map'?'search':key)}<span>${label}</span></a>`).join('');
  if(map)nav.addEventListener('click',event=>{const link=event.target.closest('a');if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;const currentType=new URLSearchParams(location.search).get('type');if(!TYPES.includes(currentType))return;if(link.getAttribute('href').startsWith('care-saved.html')){event.preventDefault();location.assign(`index.html?type=${encodeURIComponent(currentType)}&mode=${globalThis.CareListMode?.isList()?'list':'map'}&workspace=saved`);}else if(link.getAttribute('href').startsWith('care-analysis.html')&&!globalThis.CareListMode?.isList()&&globalThis.CareMapExperience?.openMatch?.()){event.preventDefault();}});
  document.body.append(nav);
  // SOFTM-SAVED-NAV 날짜:20261210 : 통합 지도에서 담은 기관 작업공간의 메뉴 선택 상태도 동기화

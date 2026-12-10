@@ -2,7 +2,7 @@ import './care-service-facts.mjs?v=20261121-facts1'; // SOFTM-KEY 날짜:2026112
 // SOFTM-PERSONAL-COST 날짜:20261121 : 시설 비교와 개별 상세에서 같은 월 본인부담 계산 제공
 /** SOFTM-MEMBERS START 날짜:20261120 : 실제 공개 자료와 기존 담기·비교 엔진을 새 탐색 화면에서 재사용 */
 import { LABELS,TYPES,basketIds,setBasket,activeIds,toggleActive,ensureRecord,prepareConsultations,write } from './care-workspace.mjs';
-import { notice,task,finishLoading,icon } from './care-shell.mjs?v=20261211-error-report1'; // SOFTM-DETAIL-BACK 날짜:20261205 : 상세 헤더 뒤로가기 버튼이 포함된 셸을 새 자산으로 로드
+import { notice,task,finishLoading,icon } from './care-shell.mjs?v=20261211-tray-restore1'; // SOFTM-DETAIL-BACK 날짜:20261205 : 상세 헤더 뒤로가기 버튼이 포함된 셸을 새 자산으로 로드
 import { refreshSession } from './care-member-api.mjs';
 import { escapeHtml as esc,mapBrowseUrl } from './care-photos-common.js?v=20261205-detail-map-browse2';
 import { mountPublicProfile } from './institution-content.js?v=20261205-detail-family1';

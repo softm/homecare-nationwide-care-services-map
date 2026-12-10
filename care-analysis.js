@@ -12,7 +12,7 @@ import './care-cost-preview.js?v=20261118-1';
 /** SOFTM-CANDIDATE-FACTS END */
 
 import { conditions as sharedConditions, saveConditions, ensureRecord, records as consultationRecords, saveRecord, questionId } from './care-workspace.mjs'; // SOFTM-MEMBERS 날짜:20261120 : 기존 조건·체크를 회원 작업공간과 연결
-import './care-shell.mjs?v=20261211-error-report1';
+import './care-shell.mjs?v=20261211-tray-restore1';
 import {recipientContext,recipientSummary,mountGuardianContact} from './care-recipient.mjs'; // SOFTM-GUARDIAN 날짜:20261120 : 대상자 조건과 보호자 연락처를 같은 상담 흐름에 연결
 import {recipientMatching} from './care-recipient-model.mjs';
 

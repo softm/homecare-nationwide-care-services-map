@@ -35,3 +35,9 @@ body.has-care-comparison-tray #list { padding-bottom:160px!important; scroll-pad
 body.stitch-desktop.care-map-page .stitch-compare-tray .care-tray-close{position:absolute;right:4px;top:2px;min-height:32px;width:32px;padding:0;background:transparent;color:#fff;font-size:24px}
 body.stitch-desktop.care-map-page .stitch-compare-tray .care-tray-saved{padding-right:24px}
 @media(max-width:1000px){body.stitch-desktop.care-map-page.has-care-comparison-tray[data-care-workspace="search"] .stitch-compare-tray:not([hidden]){bottom:calc(76px + env(safe-area-inset-bottom) + var(--care-list-ad-space,0px))}}
+
+/* SOFTM-TRAY-RESTORE 날짜:20261211 : 닫은 요약을 같은 화면에서 복구 */
+.care-tray-restore:not([hidden]){position:fixed;left:16px;bottom:calc(16px + var(--care-list-ad-space,0px));z-index:190;min-height:44px;padding:10px 16px;border:1px solid #c4d8d3;border-radius:24px;background:#fff;color:#154d45;font:inherit;font-weight:700;box-shadow:0 3px 14px #0002;cursor:pointer}
+.care-tray-restore[hidden]{display:none!important}
+body:has(#detailSheet:not([hidden])) .care-tray-restore,body.care-type-open .care-tray-restore,body.care-mobile-filters-open .care-tray-restore{display:none!important}
+@media(max-width:1000px){.care-tray-restore:not([hidden]){bottom:calc(76px + env(safe-area-inset-bottom) + var(--care-list-ad-space,0px))}}
