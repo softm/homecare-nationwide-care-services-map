@@ -10,6 +10,7 @@ import {memberInstitutionId} from '../institution-content.js';
 test('지도 찾기 탭은 유효한 명시적 유형만 전달한다', () => {
  for (const type of [null, '', 'unknown']) assert.equal(mapTabUrl(type), 'index.html');
  for (const type of workspace.TYPES) assert.equal(mapTabUrl(type), `index.html?type=${type}`);
+ for(const mode of ['list','map'])assert.equal(mapTabUrl('daycare',mode),`index.html?type=daycare&mode=${mode}`);
 });
 test('공통 메뉴는 지도 찾기 다음에 담은 기관과 맞춤 찾기를 표시한다',()=>{
  const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
@@ -60,7 +61,7 @@ test('보호자는 SNS 기본 탭을 쓰고 기관회원은 아이디 가입·�
  assert.match(memberApi,/careNativeAuth:v1/);
  assert.match(memberApi,/resumeNativeSocial/);
  assert.match(source,/resumeNativeSocial\(\)\|\|await refreshSession\(\)/);
- assert.match(html,/care-service\.css\?v=20261211-error-report1/);
+ assert.match(html,/care-service\.css\?v=20261211-nav-always1/);
  assert.match(css,/SOFTM-MEMBER-TABS START 날짜:20261205/);
 });
 /** SOFTM-ACCOUNT-SPLIT END */
@@ -75,7 +76,7 @@ test('담은 기관 화면은 별도 계정 저장 버튼을 요구하지 않는
  const source=readFileSync(new URL('../care-pages.mjs',import.meta.url),'utf8');
  const html=readFileSync(new URL('../care-facility.html',import.meta.url),'utf8');
  assert.doesNotMatch(source,/function heading[^\n]+data-storage-open/);
- assert.match(html,/care-pages\.mjs\?v=20261211-error-report1/);
+ assert.match(html,/care-pages\.mjs\?v=20261211-photo-click1/);
 });
 test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼을 제공한다',()=>{
  const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
@@ -87,8 +88,8 @@ test('단일 기관 상세 헤더는 로고 옆에 이전 화면 복귀 버튼�
  assert.match(shell,/href="\$\{mapTabUrl\(type\)\}"/);
  assert.match(css,/\.hc-header-brand-group\{[^}]*display:flex[^}]*align-items:center/);
  assert.match(css,/\.hc-detail-back\{[^}]*width:40px[^}]*height:40px[^}]*border-radius:50%/);
- assert.match(html,/care-service\.css\?v=20261211-error-report1/);
- assert.match(pages,/\.\/care-shell\.mjs\?v=20261211-tray-restore1/);
+ assert.match(html,/care-service\.css\?v=20261211-nav-always1/);
+ assert.match(pages,/\.\/care-shell\.mjs\?v=20261211-search-state1/);
 });
 /** SOFTM-PUBLIC-FIRST END */
 
@@ -110,7 +111,7 @@ test('전체 기관 상세는 정보·사진 보기를 전환하고 사진 주�
  assert.doesNotMatch(source,/지도와 상세 공개정보/);
  assert.match(html,/nhis-static-data\.js\?v=20261205-evaluation-history1/);
  assert.match(html,/photo-viewer\.js\?v=20261211-error-report1/);
- assert.match(html,/care-pages\.mjs\?v=20261211-error-report1/);
+ assert.match(html,/care-pages\.mjs\?v=20261211-photo-click1/);
  assert.match(html,/care-service\.css\?v=20261205-facility-badges-inside1/); // SOFTM-FACILITY-BADGES-IN-COMMON 날짜:20261205 : 유형·특성 뱃지의 기본정보 카드 내부 배치 캐시 버전 검증
  assert.match(css,/SOFTM-DETAIL-VIEW-MODE START 날짜:20261202/);
  assert.match(css,/\.hc-facility-photo:first-child\{grid-column:span 2;grid-row:span 2\}/);
@@ -134,7 +135,7 @@ test('기관 기본정보는 정보·사진 패널 밖에 한 번만 표시한�
  assert.match(comparison,/metricsFor\(type, source\)\.filter\(metric => !omittedMetrics\.has\(metric\.key\)\)/);
  assert.doesNotMatch(source,/single:true,type,source:manifest\[type\]\.source/);
  assert.match(html,/care-service\.css\?v=20261205-facility-badges-inside1/);
- assert.match(html,/care-pages\.mjs\?v=20261211-error-report1/);
+ assert.match(html,/care-pages\.mjs\?v=20261211-photo-click1/);
  const commonSummary=source.slice(source.indexOf('function facilityCommonSummary'),source.indexOf('/** SOFTM-DETAIL-COMMON-SUMMARY END'));
  assert.doesNotMatch(commonSummary,/hc-kicker/);
  assert.match(commonSummary,/hc-facility-common-head"><div class="hc-facility-badge-slot" data-facility-badges><\/div><span class="hc-facility-code">기관기호/);
@@ -191,7 +192,7 @@ test('모바일 기관 상세는 중복 기본정보 제목 없이 핵심 정보
  assert.match(css,/\.hc-facility-programs\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(css,/\.hc-facility-detail-metrics\{display:flex;flex-wrap:wrap/);
  assert.match(html,/care-service\.css\?v=20261205-facility-badges-inside1/);
- assert.match(html,/care-pages\.mjs\?v=20261211-error-report1/);
+ assert.match(html,/care-pages\.mjs\?v=20261211-photo-click1/);
 });
 /** SOFTM-MOBILE-DETAIL-DENSITY END */
 
@@ -218,7 +219,7 @@ test('전체 상세는 공단 정원과 남녀 현원이 모두 있을 때만 �
  assert.match(index,/\['대기',v\.reserved/);
  assert.match(index,/\['공석'/);
  assert.doesNotMatch(index,/\['예약',v\.reserved/);
- assert.match(html,/care-pages\.mjs\?v=20261211-error-report1/);
+ assert.match(html,/care-pages\.mjs\?v=20261211-photo-click1/);
  assert.match(css,/\.hc-facility-common-vacancy\[data-known=true\] dd/);
  assert.match(css,/\.hc-facility-detail-metrics>div\.hc-facility-vacancy\{border-color:#b9ddcf;background:#edf8f3\}/);
  assert.doesNotMatch(css,/\.hc-facility-vacancy\{display:grid;grid-template-columns:minmax\(0,1fr\) auto/);
@@ -239,7 +240,7 @@ test('전체 상세의 위치 영역은 네이버 지도와 기관 마커를 직
  assert.match(source,/care-photos-common\.js\?v=20261205-detail-map-browse2/);
  assert.match(html,/care-decision-summary\.js\?v=20261206-remaining-slots1/);
  assert.match(html,/care-facility-map\.js\?v=20261205-detail-map-link1/);
- assert.match(html,/care-pages\.mjs\?v=20261211-error-report1/);
+ assert.match(html,/care-pages\.mjs\?v=20261211-photo-click1/);
  assert.match(mapSource,/ncpKeyId=etfcybk8vf&submodules=geocoder/);
  assert.match(mapSource,/new root\.naver\.maps\.Map/);
  assert.match(mapSource,/new root\.naver\.maps\.Marker/);
@@ -282,7 +283,7 @@ test('기관 상세는 가족 선택 중심 7개 묶음 탭과 고정 행동을 
  assert.match(source,/profileHost\?\.dataset\.profileActive==='true'/);
  assert.match(source,/\.sf-item \[data-state="fresh"\],\.sf-item \[data-state="stale"\]/);
  assert.match(source,/addEventListener\('care:facts-loaded',syncSummary\)/);
- assert.match(html,/care-pages\.mjs\?v=20261211-error-report1/);
+ assert.match(html,/care-pages\.mjs\?v=20261211-photo-click1/);
  assert.match(source,/label==='기관 확인 가능 인원'&&ageDays>7/);
  assert.match(source,/\['운영시간','교통·방문 안내'\]\.includes\(label\)&&ageDays>90/);
  assert.match(html,/institution-content\.css\?v=20261205-detail-family1/);
@@ -393,7 +394,7 @@ test('navigation routes map actions to popups and list actions to dedicated page
  const map=readFileSync(new URL('../map-experience.js',import.meta.url),'utf8');
  for(const label of ['시설찾기','담은기관','맞춤찾기','상담기록'])assert.ok(shell.includes(label));
  assert.ok(shell.includes("globalThis.CareListMode?.isList()"));
- assert.ok(shell.includes("&workspace=saved"));
+ assert.ok(shell.includes("document.getElementById('careSavedTab')?.click()"));
  assert.ok(shell.includes("CareMapExperience?.openMatch?.()"));
  assert.ok(map.includes("void matchController.open()"));
  assert.ok(html.includes("function compareSelected(){if(CareListMode.isList())"));

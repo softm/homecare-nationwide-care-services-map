@@ -48,15 +48,24 @@ const cases=[
  {name:'institution-profile',url:'institution-portal.html',user:'institution'},
  {name:'institution-photos',url:'institution-portal.html',user:'institution',action:'photos'},
  {name:'institution-statistics',url:'institution-portal.html',user:'institution',action:'stats'},
+ {name:'report-map-image',url:'index.html?type=daycare&mode=map',action:'report-map-image'},
+ {name:'map-default-sort',url:'index.html?type=daycare&mode=map',action:'default-sort'},
  {name:'saved-empty',url:'care-saved.html'},
  {name:'saved-filled',url:'care-saved.html',seed:true},
  {name:'saved-list',url:'care-saved.html?type=daycare&mode=list',seed:true},
  ...['map','list'].map(mode=>({name:`tray-restore-${mode}`,url:`index.html?type=daycare&mode=${mode}`,action:'tray-restore',seed:true})),
+ ...['map','list'].map(mode=>({name:`layout-saved-${mode}`,url:`index.html?type=daycare&mode=${mode}&workspace=saved`,action:'saved-layout',seed:true,mode})),
  {name:'pwa-first',url:'index.html?type=daycare&mode=map',action:'pwa-first'},
  {name:'care-setup',url:'care-account.html?view=care-setup&return=care-compare.html',user:'personal'}, // SOFTM-PERSONAL-COST 날짜:20261121 : 가입 후 건너뛰기 가능한 등급 입력 화면
  ...['facility','home-care'].map(type=>({name:`cost-${type}`,url:`care-facility.html?type=${type}&id=${costRows[type].i}`,costType:type})),
  {name:'cost-profile',url:'care-compare.html',seed:true,user:'personal',recipient:true},
  {name:'comparison',url:'care-compare.html',seed:true},
+ {name:'report-download-options',action:'report-download-options',url:'index.html?type=daycare&mode=list&workspace=saved',seed:true},
+ {name:'popup-scroll-sync',action:'popup-scroll-sync',url:`index.html?type=daycare&mode=map&institution=${rows[0].i}`},
+ ...['map','list'].map(mode=>({name:`direct-saved-return-${mode}`,action:'saved-direct-return',url:`index.html?type=daycare&mode=${mode}&workspace=saved`})),
+ {name:'search-state-return',action:'search-state-return',url:'index.html?type=daycare&mode=list&lat=37.5663&lng=126.9018&z=14'},
+ {name:'facility-photo-open',action:'facility-photo-open',url:`care-facility.html?type=daycare&id=${rows[0].i}`},
+ {name:'facility-share',action:'facility-share',url:`care-facility.html?type=daycare&id=${rows[0].i}`},
  {name:'facility',url:`care-facility.html?type=daycare&id=${rows[0].i}`},
  {name:'records-empty',url:'care-records.html'},
  {name:'records-filled',url:'care-records.html',seed:true,user:'personal'},
@@ -182,7 +191,80 @@ async function run(c,width){
    const frame=page.frameLocator('#careMatchDialog iframe');await frame.locator('#analysisAddress').waitFor();await frame.locator('#analysisAddress').fill('서울특별시 중구 세종대로 110');await frame.locator('#analysisRadius').selectOption('5');assert.equal(await frame.locator('#analysisRadius').inputValue(),'5');assert.ok(await frame.locator('#analysisLocate').isVisible());await page.screenshot({path:`${out}/match-unified-open-${width}.png`});await page.locator('#careMatchDialog [data-match-close]').click();assert.equal(await page.locator('#careMatchDialog[open]').count(),0);
   }
   if(c.action==='tray-restore'){
-   const tray=page.locator('.stitch-compare-tray'),restore=page.locator('.care-tray-restore');await tray.waitFor({state:'visible'});await tray.locator('.care-tray-close').click();assert.ok(await tray.isHidden());await restore.waitFor({state:'visible'});await restore.click();assert.ok(await tray.isVisible());assert.ok(await restore.isHidden());assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('careCompare:v1:daycare')).length),3);assert.equal(await page.locator('.hc-nav a').first().textContent(),'시설찾기');
+   const tray=page.locator('.stitch-compare-tray'),restore=page.locator('.care-tray-restore');await tray.waitFor({state:'visible'});await tray.locator('.care-tray-close').click();assert.ok(await tray.isHidden());await restore.waitFor({state:'visible'});assert.equal(await restore.textContent(),'비교함 열기');assert.ok((await restore.boundingBox()).height>=52);await page.screenshot({path:`${out}/tray-restore-button-${width}.png`});await restore.click();assert.ok(await tray.isVisible());assert.ok(await restore.isHidden());assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('careCompare:v1:daycare')).length),3);assert.equal(await page.locator('.hc-nav a').first().textContent(),'시설찾기');
+  }
+  if(c.action==='saved-direct-return'){
+   await page.waitForFunction(()=>document.body.dataset.careWorkspace==='saved');await page.waitForTimeout(2500);
+   assert.equal(await page.locator('.care-saved-heading > [data-workspace="search"]').count(),0);
+   await page.locator('.hc-nav a').first().click();
+   await page.waitForFunction(()=>document.querySelectorAll('#list .row').length>0,{},{timeout:30000});
+   assert.equal(await page.locator('body').getAttribute('data-care-workspace'),'search');
+   await page.screenshot({path:`${out}/${c.name}-${width}-results.png`});
+  }
+  if(c.action==='report-download-options'){
+   await page.waitForFunction(()=>document.body.dataset.careWorkspace==='saved');
+   const button=page.locator('[data-route-report]');assert.ok(await button.isVisible());assert.ok(await button.isEnabled());await button.click();
+   async function checkDownloads(){
+    const dialog=page.locator('.care-report-dialog');await dialog.waitFor();
+    for(const format of ['png','pdf']){const pending=page.waitForEvent('download');await dialog.locator(`[data-format="${format}"]`).click();const file=await pending;assert.ok(file.suggestedFilename().endsWith('.'+format));await file.saveAs(`${out}/report-${width}-${Date.now()}.${format}`);}
+    const box=await dialog.boundingBox(),close=await dialog.locator('[data-close]').boundingBox();assert.ok(Math.abs((close.x+close.width/2)-(box.x+box.width/2))<3);await dialog.locator('[data-close]').click();
+   }
+   await checkDownloads();assert.ok(await button.isEnabled());
+   await page.locator('.care-saved-actions [data-basket-open]').click();await page.locator('[data-compare-report]').waitFor();await page.locator('[data-compare-report]').click();await checkDownloads();
+  }
+  if(c.action==='search-state-return'){
+   await page.locator('#list .row').first().waitFor();
+   const before=await page.locator('#list').innerHTML();await page.evaluate(()=>window.__searchStateToken='preserved');
+   await page.locator('.hc-nav a').nth(1).click();await page.waitForTimeout(300);assert.equal(await page.locator('body').getAttribute('data-care-workspace'),'saved');
+   await page.locator('.hc-nav a').first().click();await page.waitForTimeout(300);
+   assert.equal(await page.evaluate(()=>window.__searchStateToken),'preserved');assert.equal(await page.locator('#list').innerHTML(),before);
+  }
+  if(c.action==='popup-scroll-sync'){
+   const sheet=page.locator('#detailSheet');await sheet.waitFor({state:'visible'});
+   if(width<=1000)await page.evaluate(()=>CareDetailLayout.setExpanded(document.getElementById('detailSheet'),true));
+   assert.ok(await page.locator('[data-popup-family-section="photos"]').isVisible());
+   for(const id of ['facility','program-cost','photos']){
+    await page.locator(`[data-popup-family-section="${id}"]`).evaluate(el=>el.scrollIntoView({block:'start'}));await page.waitForTimeout(1600);
+    await page.locator(`[data-popup-family-section="${id}"]`).evaluate(el=>el.scrollIntoView({block:'start'}));await page.waitForTimeout(300);
+    assert.equal(await page.locator('[data-popup-family-tab][aria-current="true"]').getAttribute('data-popup-family-tab'),id);
+   }
+   const title=await page.locator('#detailSheet .care-detail-context').boundingBox(),box=await sheet.boundingBox();assert.ok(title.x>=box.x&&title.x+title.width<=box.x+box.width);assert.ok((await page.locator('#detailSheet .care-detail-context').textContent()).length>0);
+   await page.screenshot({path:`${out}/popup-scroll-sync-${width}.png`});
+  }
+  if(c.action==='facility-photo-open'){
+   const photo=page.locator('.hc-family-hero-slide[aria-hidden=false] [data-photo-viewer]');await photo.waitFor();await photo.click();await page.locator('.photo-viewer[open]').waitFor();await page.locator('.photo-viewer-close').click();
+   await photo.scrollIntoViewIfNeeded();const box=await photo.boundingBox();await page.mouse.move(box.x+box.width*.75,box.y+box.height*.5);await page.mouse.down();await page.mouse.move(box.x+box.width*.2,box.y+box.height*.5,{steps:12});await page.mouse.up();assert.equal(await page.locator('.photo-viewer[open]').count(),0);assert.ok((await page.locator('.hc-family-hero-count').textContent()).startsWith('2/'));
+   await page.locator('.hc-family-hero-slide[aria-hidden=false] [data-photo-viewer]').click();await page.locator('.photo-viewer[open]').waitFor();await page.locator('.photo-viewer-close').click();
+  }
+  if(c.action==='facility-share'){
+   const share=page.locator('[data-share-facility]');await share.waitFor();await share.scrollIntoViewIfNeeded();const button=await share.boundingBox(),card=await page.locator('.hc-family-identity').boundingBox();
+   assert.ok(button.width>=44&&button.height>=44);if(width<=760){assert.ok(Math.abs(button.y-card.y-10)<=2);assert.ok(Math.abs(card.x+card.width-button.x-button.width-10)<=2);}
+   const style=await share.locator('svg').evaluate(svg=>({stroke:getComputedStyle(svg).stroke,width:svg.getBoundingClientRect().width,height:svg.getBoundingClientRect().height}));assert.equal(style.stroke,'rgb(23, 108, 88)');assert.ok(style.width>=21&&style.height>=21);
+   await page.locator('.hc-family-identity').screenshot({path:`${out}/facility-share-${width}.png`});
+   await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.testFacilityShare=data;}}));await share.click();assert.ok(await page.evaluate(()=>window.testFacilityShare?.url===location.href));
+  }
+  if(c.action==='report-map-image'){
+   await page.waitForFunction(()=>typeof map!=='undefined'&&mapReady&&[...document.querySelectorAll('#naverMap img')].some(i=>i.naturalWidth>=256));
+   const image=await page.evaluate(async()=>{
+    const b=map.getBounds(),sw=b.getSW(),ne=b.getNE(),point=(x,y)=>({lng:sw.lng()+(ne.lng()-sw.lng())*x,lat:sw.lat()+(ne.lat()-sw.lat())*y});
+    const origin=point(.2,.25),stop=point(.8,.75),mid=point(.4,.6);
+    window.reportTestResult={origin:{label:'보고서 검증 출발지',point:origin},stops:[{id:'test',name:'보고서 검증 방문지',point:stop}],path:[[origin.lng,origin.lat],[mid.lng,mid.lat],[stop.lng,stop.lat]],distance:2200,duration:600000};
+    const canvas=await CareRouteReport.routeMap(window.reportTestResult,{map});const g=canvas.getContext('2d'),colors=new Set();for(let y=60;y<550;y+=11)for(let x=60;x<900;x+=11)colors.add([...g.getImageData(x,y,1,1).data].join(','));if(colors.size<100)throw new Error('지도 배경 이미지 색상 부족');
+    CareRouteReport.open(window.reportTestResult,[],{map});return canvas.toDataURL('image/png');
+   });await writeFile(`${out}/report-map-${width}.png`,Buffer.from(image.split(',')[1],'base64'));
+   for(const format of ['png','pdf']){const [download]=await Promise.all([page.waitForEvent('download'),page.locator(`.care-report-dialog [data-format=${format}]`).click()]);await download.saveAs(`${out}/report-${width}.${format}`);assert.ok((await stat(`${out}/report-${width}.${format}`)).size>30000);}
+   await page.locator('.care-report-dialog [data-close]').click();
+  }
+  if(c.action==='default-sort'){if(width<=1000){await page.locator('[data-mobile-focus=list]').click();await page.getByRole('button',{name:'전체 목록 보기',exact:false}).click();}await page.locator('.care-sort-trigger').waitFor({state:width<=1000?'attached':'visible'});assert.equal(await page.locator('#sort').inputValue(),'rating');assert.equal(await page.locator('.care-sort-trigger').textContent(),'기본 정렬 : 공단 평가점수순 ⌄');}
+  if(c.action==='saved-layout'){
+   await page.waitForFunction(()=>document.body.dataset.careWorkspace==='saved');
+   assert.ok(await page.locator('#careSavedPanel [data-basket-clear]>span').isHidden());
+   assert.equal(await page.locator('#careSavedItems .row').count(),3);assert.equal(await page.locator('#careSavedItems .care-basket-button').first().textContent(),'✓');assert.equal(await page.locator('#careSavedItems .care-basket-button').first().getAttribute('aria-pressed'),'true');if(c.mode==='list')assert.equal(await page.locator('#careSavedItems .stitch-detail').count(),0);if(width>1000){assert.equal(await page.locator('.care-saved-heading>div>p').count(),0);const clear=await page.locator('#careSavedPanel [data-basket-clear]').boundingBox(),share=await page.locator('.care-basket-share-button').boundingBox();assert.ok(share.x>clear.x&&Math.abs(share.y-clear.y)<3);assert.ok(await page.locator('#careSavedPanel [data-basket-clear] svg').isVisible());}
+   if(c.mode==='list')for(const view of ['cards','rows','compact']){await page.locator('#careSavedPanel [data-list-view="'+view+'"]').click();assert.equal(await page.locator('body').getAttribute('data-care-list-view'),view);assert.equal(await page.locator('#careSavedItems .row').count(),3);assert.equal(await page.locator('#careListViewToolbar [aria-pressed=true]').getAttribute('data-list-view'),view);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));await page.screenshot({path:`${out}/saved-${view}-${width}.png`});assert.equal(await page.locator('body').getAttribute('data-care-list-view'),view);}
+   if(c.mode==='map'){await page.screenshot({path:`${out}/saved-map-cards-${width}.png`});await page.locator('#careSavedItems .care-basket-button').first().click();assert.equal(await page.locator('#careSavedItems .row').count(),2);}
+   assert.equal(new URL(await page.locator('.hc-nav a').first().getAttribute('href'),page.url()).searchParams.get('mode'),c.mode);
+   assert.ok(await page.locator('.hc-nav a').first().isVisible());assert.equal(await page.locator('.hc-nav-toggle').count(),0);await page.locator('.hc-nav a').first().click();await page.waitForFunction(()=>document.body.dataset.careWorkspace==='search');assert.equal(await page.locator('body').getAttribute('data-care-mode'),c.mode);
+   if(c.mode==='list'){assert.equal(await page.locator('#careListViewToolbar [aria-pressed=true]').getAttribute('data-list-view'),'compact');assert.ok(await page.locator('.hc-nav a').nth(1).isVisible());await page.locator('.hc-nav a').nth(1).click();await page.waitForFunction(()=>document.body.dataset.careWorkspace==='saved');assert.equal(await page.locator('#careSavedPanel [data-list-view=compact]').getAttribute('aria-pressed'),'true');await page.locator('#careSavedItems [data-care-basket]').first().click();assert.equal(await page.locator('#careSavedItems .row').count(),2);}
   }
   if(c.action==='pwa-first'){assert.equal(await page.locator('#hannun-pwa-dialog[open]').count(),0);const result=await page.evaluate(()=>{const event=new Event('beforeinstallprompt',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;});assert.equal(result,false,'브라우저 기본 설치 안내를 차단하지 않음');}
   if(c.name.startsWith('saved-')){

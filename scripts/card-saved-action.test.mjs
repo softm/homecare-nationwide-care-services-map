@@ -10,16 +10,16 @@ const controls = fs.readFileSync(new URL('../stitch-controls.js', import.meta.ur
 
 test('PC 카드에는 담기·빼기만 남기고 담은 기관 보기 버튼을 반복하지 않는다', () => {
   assert.doesNotMatch(html, /data-popup-saved aria-label="담은 기관 보기"/);
-  assert.match(html, /<div class="care-row-save-group">\$\{CareMapExperience\.button\(c,true\)\}<\/div>/);
-  assert.match(html, /map-experience\.css\?v=20261206-row-actions2/);
-  assert.match(html, /map-experience\.js\?v=20261206-basket-highlight1/);
-  assert.match(html, /care-list-mode\.css\?v=20261206-cost-stat1/);
+  assert.match(html, /\$\{CareMapExperience\.button\(c,true\)\}/);
+  assert.match(html, /map-experience\.css\?v=20261211-error-report1/);
+  assert.match(html, /map-experience\.js\?v=20261211-no-order-help1/);
+  assert.match(html, /care-list-mode\.css\?v=20261211-saved-layout1/);
   assert.match(css, /grid-template-columns:minmax\(0,1fr\)/);
   assert.doesNotMatch(css, /\[data-popup-saved\] > span/);
 });
 
 test('담기와 빼기는 더하기·체크 아이콘, 행동 문구와 선택 카드 하이라이트로 구분한다', () => {
-  assert.match(experience, /active \? '빼기' : '담기'/);
+  assert.match(experience, /active \? '✓' : '\+'/);
   assert.match(experience, /active \? '✓ 비교에서 빼기' : '\+ 비교에 담기'/);
   assert.match(css, /M5 12h14M12 5v14/);
   assert.match(css, /m5 12 4 4L19 6/);
@@ -29,7 +29,7 @@ test('담기와 빼기는 더하기·체크 아이콘, 행동 문구와 선택 �
 });
 
 test('전화번호를 카드에 표시하고 한 번 누르면 실제 tel 링크로 연결한다', () => {
-  assert.match(html, /stitch-controls\.js\?v=20261205-phone-number-only1/);
+  assert.match(html, /stitch-controls\.js\?v=20261211-tray-emphasis1/);
   assert.match(controls, /link\.href = `tel:\$\{number\}`/);
   assert.match(controls, /link\.textContent = phone/);
   assert.doesNotMatch(controls, /link\.textContent = `\$\{phone\} 전화하기`/);
