@@ -60,8 +60,18 @@ def main() -> int:
     data = build_index()
     expected = encoded_index(data)
     if args.check:
-        if not OUTPUT.exists() or OUTPUT.read_bytes() != expected:
+        # gzip headers and deflate output can differ across Python/zlib versions.
+        # Compare the actual index content, not compressor-specific bytes.
+        try:
+            with gzip.open(OUTPUT, "rt", encoding="utf-8") as handle:
+                actual = json.load(handle)
+        except (OSError, EOFError, ValueError) as exc:
+            print(f"unreadable vacancy index: {OUTPUT.relative_to(ROOT)}: {exc}")
+            return 1
+        if actual != data:
             print(f"stale vacancy index: {OUTPUT.relative_to(ROOT)}")
+            print(f"expected complete={data['completeRecordCount']} vacant={data['vacantRecordCount']}")
+            print(f"actual complete={actual.get('completeRecordCount')} vacant={actual.get('vacantRecordCount')}" if isinstance(actual, dict) else "actual index is not an object")
             return 1
         print(f"vacancy index is current: {OUTPUT.relative_to(ROOT)}")
         return 0
