@@ -388,9 +388,9 @@ test('consultation preparation reuses records across entry points without losing
 });
 
 test('navigation routes map actions to popups and list actions to dedicated pages',()=>{
- const shell=fs.readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
- const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
- const map=fs.readFileSync(new URL('../map-experience.js',import.meta.url),'utf8');
+ const shell=readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const map=readFileSync(new URL('../map-experience.js',import.meta.url),'utf8');
  for(const label of ['지도찾기','담은기관','맞춤찾기','상담기록'])assert.ok(shell.includes(label));
  assert.ok(shell.includes("globalThis.CareListMode?.isList()"));
  assert.ok(shell.includes("&workspace=saved"));
