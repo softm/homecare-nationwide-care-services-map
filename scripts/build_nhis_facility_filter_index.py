@@ -146,14 +146,7 @@ def main() -> int:
     data = build_index()
     expected = encoded_index(data)
     if args.check:
-        # Validate decoded content independently of gzip encoder version.
-        try:
-            with gzip.open(OUTPUT, "rt", encoding="utf-8") as handle:
-                actual = json.load(handle)
-        except (OSError, EOFError, ValueError) as exc:
-            print(f"unreadable facility filter index: {OUTPUT.relative_to(ROOT)}: {exc}")
-            return 1
-        if actual != data:
+        if not OUTPUT.exists() or OUTPUT.read_bytes() != expected:
             print(f"stale facility filter index: {OUTPUT.relative_to(ROOT)}")
             return 1
         print(f"facility filter index is current: {OUTPUT.relative_to(ROOT)}")
