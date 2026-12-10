@@ -433,6 +433,17 @@ async function run(c,width){
     if(c.action==='analysis-prepare')await page.locator('[data-analysis-panel=compare] [data-analysis-go=prepare]').click();
    }
   }
+  // SOFTM-MOBILE-MODE-TOGGLE 날짜:20261206 : 모바일에서도 실제 버튼으로 지도·목록 왕복과 유형 보존 검증
+  if(c.name==='map-daycare'){
+   for(const target of ['map','list','map']){
+    await page.locator(`[data-care-mode-choice="${target}"]`).click();
+    await page.waitForFunction(value=>document.body.dataset.careMode===value,target);
+    assert.equal(await page.locator(`[data-care-mode-choice="${target}"]`).getAttribute('aria-pressed'),'true');
+    assert.equal(new URL(page.url()).searchParams.get('type'),'daycare');
+   }
+   await page.locator('[data-care-mode-choice="list"]').click({trial:true});
+   result.modeToggle='map-list-map passed';
+  }
   await page.waitForTimeout(150);
   // SOFTM-PERSONAL-COST 날짜:20261121 : 네 진입점에서 같은 비용 입력과 금액 갱신 확인
   if(['comparison','facility','cost-profile','analysis-compare','map-compare'].includes(c.name)||c.costType)result.personalCost=await verifyPersonalCost(page,{profile:!!c.recipient,type:c.costType||'daycare'});

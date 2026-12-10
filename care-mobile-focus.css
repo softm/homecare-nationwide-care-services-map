@@ -3,7 +3,9 @@
 .care-mobile-focus-query-status { display:none; } /* SOFTM-MOBILE-QUERY-STATE 날짜:20261027 : 모바일 전체 지도가 아닐 때 검색어 표식을 노출하지 않음 */
 @media(max-width:1000px) {
  body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"] { --care-focus-bottom:calc(var(--care-list-ad-space,0px) + 80px + env(safe-area-inset-bottom)); }
- body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"] :is(.stitch-app-header,.care-type-header,.care-menu-trigger,.care-workspace-tabs,.care-mode-toggle,.care-focus-controls,.care-view-switch) { display:none!important; }
+ body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"] :is(.stitch-app-header,.care-type-header,.care-menu-trigger,.care-workspace-tabs,.care-focus-controls,.care-view-switch) { display:none!important; }
+ /* SOFTM-MOBILE-MODE-TOGGLE 날짜:20261206 : 전체 지도에서도 기존 목록·지도 전환과 선택 상태를 유지 */
+ body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"] .care-mode-toggle { display:flex; z-index:184; }
  body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"][data-care-workspace] .layout>.map-card.card { position:fixed!important; inset:0!important; visibility:visible!important; pointer-events:auto!important; width:100%!important; height:100dvh!important; }
  body.stitch-desktop.care-map-page.care-map-focus.care-mobile-focus-active[data-care-mode="map"] .care-mobile-focus:not([hidden]) { display:block; position:absolute; inset:0; pointer-events:none; z-index:85; color:#153c35; }
  .care-mobile-focus button,.care-mobile-focus input { pointer-events:auto; box-sizing:border-box; font:inherit; }
