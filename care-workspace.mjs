@@ -11,12 +11,13 @@ const legacySaved=type=>[...new Set(read(`careCompare:v1:${type}`,[]).map(String
 const legacyActive=type=>read(`careCompareActive:v1:${type}`,[]).map(String).filter(id=>legacySaved(type).includes(id)).slice(0,3);
 export function savedStates(type){
  const saved=new Set(legacySaved(type)),active=new Set(legacyActive(type)),removed=removedBasketIds(type);
+ const initialized=store()?.getItem(stateKey(type))!==null;
  const previous=read(stateKey(type),[]),map=new Map(previous.map(r=>[String(r.institutionId),r]));
  const ids=new Set([...map.keys(),...saved,...removed]);
  const next=[...ids].map(institutionId=>{
   const old=map.get(institutionId),isSaved=saved.has(institutionId),isCompare=isSaved&&active.has(institutionId);
   const changed=old&&(old.isSaved!==isSaved||old.isCompare!==isCompare);
-  return {institutionId,isSaved,isCompare,createdAt:old?.createdAt??null,updatedAt:changed?Math.max(Date.now(),(old.updatedAt??0)+1):old?.updatedAt??null};
+  return {institutionId,isSaved,isCompare,createdAt:old?old.createdAt??null:initialized&&isSaved?Date.now():null,updatedAt:changed?Math.max(Date.now(),(old.updatedAt??0)+1):old?old.updatedAt??null:initialized?Date.now():null};
  });
  store()?.setItem(stateKey(type),JSON.stringify(next));return next;
 }
