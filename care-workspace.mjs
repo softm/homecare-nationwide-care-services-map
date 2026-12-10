@@ -57,13 +57,15 @@ export function publicComparison(row,context={}){
  return {grade,evaluationYear:Number.isInteger(year)&&year>=2000&&year<=2100?year:null,capacity:Number.isInteger(capacity)&&capacity>=0?capacity:null,nursing:Number.isInteger(nursing)&&nursing>=0?nursing:null,caregivers:row.staffMissing?null:Number.isInteger(caregivers)&&caregivers>=0?caregivers:null,designatedDate:/^\d{4}-\d{2}-\d{2}$/.test(row.d||'')?row.d:'',sourceDate:String(context.sourceDate||'').slice(0,40)};
 }
 export function ensureRecord(type,row,questions=[],context={}){
+ if(!TYPES.includes(type)||row?.i===undefined||row.i===null||!String(row.i).trim())throw new Error('상담 기관을 확인해 주세요.');
  const key=`${type}:${row.i}`,existing=records().find(r=>r.key===key);
  const defaults=['현재 입소·이용 가능한 자리와 대기 기간은 어떻게 되나요?','본인부담금과 비급여를 포함한 실제 월 비용은 얼마인가요?','필요한 돌봄을 제공하는 인력과 야간 대응을 확인할 수 있나요?','가족 방문과 상담은 어떻게 진행되나요?'];
  const list=[...new Set([...questions,...defaults])].map(text=>({id:questionId(text),text,answer:'',checked:false}));
- const comparison=publicComparison(row,context);
+ const comparison=publicComparison(row,{sourceDate:context.sourceDate||existing?.comparison?.sourceDate||''});
  if(existing){const previous=new Map(existing.questions.map(q=>[q.id,q]));const additions=list.filter(q=>!previous.has(q.id)),changed=JSON.stringify(existing.comparison)!==JSON.stringify(comparison);if(!additions.length&&!changed)return existing;existing.questions.push(...additions);existing.comparison=comparison;return saveRecord(existing);}
  return saveRecord({key,type,institutionId:String(row.i),name:row.n||'',address:row.a||'',phone:row.phone||'',status:'preparing',visitAt:'',questions:list,comparison,notes:'',checklist:[['space','생활공간·이동 동선 확인'],['hygiene','청결·식사 환경 확인'],['staff','담당 인력과 응급 대응 확인'],['cost','계약서·비용 항목 확인']].map(([id,text])=>({id,text,checked:false}))});
 }
+export function prepareConsultations(type,rows,context={}){return [...new Map(rows.map(row=>[String(row.i),row])).values()].map(row=>ensureRecord(type,row,[],context));}
 /** SOFTM-FAMILY-COMPARE-SHARE END */
 /** SOFTM-SAVED-FLAGS 날짜:20261210 : 서버 스냅샷에 삭제 상태까지 보존 */
 function snapshotStates(value,type){
