@@ -27,7 +27,28 @@ export function cleanWorkspace(value) {
  const conditions=value.conditions&&typeof value.conditions==='object'?{type:TYPES.includes(value.conditions.type)?value.conditions.type:'daycare',address:text(value.conditions.address,160),radius:[1,3,5,10].includes(Number(value.conditions.radius))?Number(value.conditions.radius):3,preferences:strings(value.conditions.preferences,20),province:text(value.conditions.province,40),city:text(value.conditions.city,40)}:null;
  const consultations=(Array.isArray(value.consultations)?value.consultations:[]).map(cleanRecord);
  if(new Set(consultations.map(r=>r.key)).size!==consultations.length)fail('duplicate_records','같은 기관의 상담 기록이 중복되었습니다.');
- return {v:1,baskets,activeCompare,conditions,consultations};
+ // SOFTM-SAVED-FLAGS 날짜:20261210 : 기존 배열과 신규 기관별 상태를 함께 검증
+ const savedStates={};
+ for(const type of TYPES){
+  const incoming=value.savedStates?.[type];
+  if(incoming!==undefined&&!Array.isArray(incoming))fail('invalid_saved_states','담기 상태 형식을 확인해 주세요.');
+  const map=new Map();
+  const timestamp=v=>v===null||v===undefined?null:Number.isSafeInteger(v)&&v>=0?v:fail('invalid_saved_timestamp','담기 상태 시각을 확인해 주세요.');
+  for(const row of incoming||[]){
+   if(!row||typeof row.institutionId!=='string'||!row.institutionId.length||row.institutionId.length>256||typeof row.isSaved!=='boolean'||typeof row.isCompare!=='boolean'||(!row.isSaved&&row.isCompare)||map.has(row.institutionId))fail('invalid_saved_state','기관별 담기 상태를 확인해 주세요.');
+   map.set(row.institutionId,{institutionId:row.institutionId,isSaved:row.isSaved,isCompare:row.isCompare,createdAt:timestamp(row.createdAt),updatedAt:timestamp(row.updatedAt)});
+  }
+  if(incoming===undefined){
+   for(const institutionId of baskets[type])map.set(institutionId,{institutionId,isSaved:true,isCompare:activeCompare[type].includes(institutionId),createdAt:null,updatedAt:null});
+  }else{
+   const rows=[...map.values()];
+   if(rows.filter(r=>r.isCompare).length>3)fail('invalid_saved_state','한 번에 최대 3곳까지 비교할 수 있습니다.');
+   baskets[type]=rows.filter(r=>r.isSaved).map(r=>r.institutionId);
+   activeCompare[type]=rows.filter(r=>r.isCompare).map(r=>r.institutionId);
+  }
+  savedStates[type]=[...map.values()];
+ }
+ return {v:1,baskets,activeCompare,savedStates,conditions,consultations};
 }
 export function shareSnapshot(value) {
  if(value.records?.length>3)fail('share_limit','한 번에 3곳까지 공유할 수 있습니다.');

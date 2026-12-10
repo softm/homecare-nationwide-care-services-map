@@ -346,3 +346,32 @@ test('대상자 입력 복귀 위치만 보존하고 외부 로그인 복귀 주
  for(const url of ['https://example.invalid/care-account.html#careRecipient','//example.invalid/care-account.html','javascript:alert(1)'])assert.equal(safeReturn(url),'care-account.html');
 });
 /** SOFTM-RECIPIENT-RETURN END */
+
+test('saved flags preserve creation and removal history across snapshots',()=>{
+ reset();workspace.setBasket('daycare',['a']);const created=workspace.savedStates('daycare')[0].createdAt;
+ workspace.toggleActive('daycare','a');const selected=workspace.snapshot();
+ workspace.toggleActive('daycare','a');const deselected=workspace.snapshot();
+ assert.deepEqual(workspace.mergeSnapshots(selected,deselected).activeCompare.daycare,[]);
+ workspace.setBasket('daycare',[]);const removed=workspace.snapshot();
+ reset();workspace.applySnapshot(removed);
+ assert.deepEqual(workspace.mergeSnapshots(selected,workspace.snapshot()).baskets.daycare,[]);
+ workspace.setBasket('daycare',['a']);const row=workspace.savedStates('daycare')[0];
+ assert.equal(row.createdAt,created);assert.equal(row.isSaved,true);assert.equal(row.isCompare,false);
+});
+test('legacy arrays migrate without invented creation dates',()=>{
+ reset();workspace.applySnapshot({v:1,baskets:{daycare:['a','b']},activeCompare:{daycare:['b']},consultations:[]});
+ assert.deepEqual(workspace.savedStates('daycare'),[
+ {institutionId:'a',isSaved:true,isCompare:false,createdAt:null,updatedAt:null},
+ {institutionId:'b',isSaved:true,isCompare:true,createdAt:null,updatedAt:null}]);
+});
+
+test('legacy map writes update flags and preserve removal on sync',()=>{
+ const data=reset();workspace.snapshot();
+ data.set('careCompare:v1:daycare',JSON.stringify(['map-id']));
+ let row=workspace.savedStates('daycare')[0];assert.equal(row.isSaved,true);assert.ok(row.createdAt>0);
+ data.set('careCompareActive:v1:daycare',JSON.stringify(['map-id']));
+ const selected=workspace.snapshot();assert.equal(selected.savedStates.daycare[0].isCompare,true);
+ data.set('careCompare:v1:daycare','[]');data.set('careCompareRemoved:v1:daycare','["map-id"]');
+ const removed=workspace.snapshot();assert.equal(removed.savedStates.daycare[0].isSaved,false);assert.equal(removed.savedStates.daycare[0].isCompare,false);
+ assert.deepEqual(workspace.mergeSnapshots(selected,removed).baskets.daycare,[]);
+});

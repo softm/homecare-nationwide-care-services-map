@@ -4,12 +4,45 @@ export const TYPES=Object.keys(LABELS);
 const store=()=>{try{return globalThis.sessionStorage;}catch{return null;}};
 export function read(key,fallback){try{return JSON.parse(store()?.getItem(key)||'null')??fallback;}catch{return fallback;}}
 export function write(key,value){const s=store();if(!s)throw new Error('브라우저 저장소를 사용할 수 없습니다.');s.setItem(key,JSON.stringify(value));globalThis.dispatchEvent?.(new CustomEvent('care:workspace-change'));}
+/** SOFTM-SAVED-FLAGS 날짜:20261210 : 기관별 상태와 기존 지도 저장 키 호환 */
+const stateKey=type=>`careSavedState:v2:${type}`;
 const removedBasketIds=type=>new Set(read(`careCompareRemoved:v1:${type}`,[]).map(String));
-const saveRemovedBasketIds=(type,ids)=>store()?.setItem(`careCompareRemoved:v1:${type}`,JSON.stringify([...ids]));
-export const basketIds=type=>[...new Set(read(`careCompare:v1:${type}`,[]).map(String))].filter(id=>!removedBasketIds(type).has(id));
-export const activeIds=type=>read(`careCompareActive:v1:${type}`,[]).filter(id=>basketIds(type).includes(id)).slice(0,3);
-export function setBasket(type,ids){const before=basketIds(type),next=[...new Set(ids.map(String))],removed=removedBasketIds(type);before.filter(id=>!next.includes(id)).forEach(id=>removed.add(id));next.forEach(id=>removed.delete(id));saveRemovedBasketIds(type,removed);write(`careCompare:v1:${type}`,next);write(`careCompareActive:v1:${type}`,activeIds(type));}
-export function toggleActive(type,id){const ids=activeIds(type);if(ids.includes(id))write(`careCompareActive:v1:${type}`,ids.filter(v=>v!==id));else {if(ids.length>=3)throw new Error('한 번에 최대 3곳까지 비교할 수 있습니다.');write(`careCompareActive:v1:${type}`,[...ids,id]);}}
+const legacySaved=type=>[...new Set(read(`careCompare:v1:${type}`,[]).map(String))].filter(id=>!removedBasketIds(type).has(id));
+const legacyActive=type=>read(`careCompareActive:v1:${type}`,[]).map(String).filter(id=>legacySaved(type).includes(id)).slice(0,3);
+export function savedStates(type){
+ const saved=new Set(legacySaved(type)),active=new Set(legacyActive(type)),removed=removedBasketIds(type);
+ const initialized=store()?.getItem(stateKey(type))!==null;
+ const previous=read(stateKey(type),[]),map=new Map(previous.map(r=>[String(r.institutionId),r]));
+ const ids=new Set([...map.keys(),...saved,...removed]);
+ const next=[...ids].map(institutionId=>{
+  const old=map.get(institutionId),isSaved=saved.has(institutionId),isCompare=isSaved&&active.has(institutionId);
+  const changed=old&&(old.isSaved!==isSaved||old.isCompare!==isCompare);
+  return {institutionId,isSaved,isCompare,createdAt:old?old.createdAt??null:initialized&&isSaved?Date.now():null,updatedAt:changed?Math.max(Date.now(),(old.updatedAt??0)+1):old?old.updatedAt??null:initialized?Date.now():null};
+ });
+ store()?.setItem(stateKey(type),JSON.stringify(next));return next;
+}
+function persistStates(type,rows){
+ const s=store();if(!s)throw new Error('브라우저 저장소를 사용할 수 없습니다.');
+ s.setItem(stateKey(type),JSON.stringify(rows));
+ s.setItem(`careCompareRemoved:v1:${type}`,JSON.stringify(rows.filter(r=>!r.isSaved).map(r=>r.institutionId)));
+ s.setItem(`careCompare:v1:${type}`,JSON.stringify(rows.filter(r=>r.isSaved).map(r=>r.institutionId)));
+ s.setItem(`careCompareActive:v1:${type}`,JSON.stringify(rows.filter(r=>r.isSaved&&r.isCompare).map(r=>r.institutionId)));
+ globalThis.dispatchEvent?.(new CustomEvent('care:workspace-change'));
+}
+export const basketIds=type=>savedStates(type).filter(r=>r.isSaved).map(r=>r.institutionId);
+export const activeIds=type=>savedStates(type).filter(r=>r.isSaved&&r.isCompare).map(r=>r.institutionId).slice(0,3);
+export function setBasket(type,ids){
+ const next=new Set(ids.map(String)),rows=savedStates(type),known=new Set(rows.map(r=>r.institutionId)),now=Date.now();
+ for(const r of rows){const isSaved=next.has(r.institutionId);if(r.isSaved!==isSaved){r.isSaved=isSaved;r.isCompare=false;r.updatedAt=Math.max(now,(r.updatedAt??0)+1);}}
+ for(const institutionId of next)if(!known.has(institutionId))rows.push({institutionId,isSaved:true,isCompare:false,createdAt:now,updatedAt:now});
+ persistStates(type,rows);
+}
+export function toggleActive(type,id){
+ id=String(id);const rows=savedStates(type),row=rows.find(r=>r.institutionId===id&&r.isSaved);
+ if(!row)throw new Error('담은 기관만 비교할 수 있습니다.');
+ if(!row.isCompare&&rows.filter(r=>r.isSaved&&r.isCompare).length>=3)throw new Error('한 번에 최대 3곳까지 비교할 수 있습니다.');
+ row.isCompare=!row.isCompare;row.updatedAt=Math.max(Date.now(),(row.updatedAt??0)+1);persistStates(type,rows);
+}
 export const conditions=()=>read('careUnifiedConditions:v1',null);
 export function saveConditions(value){write('careUnifiedConditions:v1',value);write('careMatch:v1',{active:true,type:value.type,preferences:value.preferences||[]});}
 export const records=()=>read('careMemberRecords:v1',[]);
@@ -32,9 +65,32 @@ export function ensureRecord(type,row,questions=[],context={}){
  return saveRecord({key,type,institutionId:String(row.i),name:row.n||'',address:row.a||'',phone:row.phone||'',status:'preparing',visitAt:'',questions:list,comparison,notes:'',checklist:[['space','생활공간·이동 동선 확인'],['hygiene','청결·식사 환경 확인'],['staff','담당 인력과 응급 대응 확인'],['cost','계약서·비용 항목 확인']].map(([id,text])=>({id,text,checked:false}))});
 }
 /** SOFTM-FAMILY-COMPARE-SHARE END */
-export function snapshot(){return {v:1,baskets:Object.fromEntries(TYPES.map(t=>[t,basketIds(t)])),activeCompare:Object.fromEntries(TYPES.map(t=>[t,activeIds(t)])),conditions:conditions(),consultations:records()};}
-export function applySnapshot(value){if(value?.v!==1)throw new Error('저장본 형식을 확인해 주세요.');for(const type of TYPES){write(`careCompare:v1:${type}`,value.baskets?.[type]||[]);write(`careCompareActive:v1:${type}`,(value.activeCompare?.[type]||[]).slice(0,3));}write('careMemberRecords:v1',value.consultations||[]);if(value.conditions)saveConditions(value.conditions);else {store()?.removeItem('careUnifiedConditions:v1');store()?.removeItem('careMatch:v1');}}
-export function mergeSnapshots(remote,local){const result={...local,conditions:local.conditions||remote?.conditions||null,baskets:{},activeCompare:{}};for(const type of TYPES){const removed=removedBasketIds(type);result.baskets[type]=[...new Set([...(remote?.baskets?.[type]||[]),...(local.baskets[type]||[])].map(String))].filter(id=>!removed.has(id));const allowed=new Set(result.baskets[type]),selected=local.activeCompare[type]?.length?local.activeCompare[type]:(remote?.activeCompare?.[type]||[]);result.activeCompare[type]=selected.map(String).filter(id=>allowed.has(id)).slice(0,3);}const map=new Map((remote?.consultations||[]).map(r=>[r.key,r]));for(const record of local.consultations)map.set(record.key,record);result.consultations=[...map.values()];return result;}
-export function clearWorkspace(){const s=store();if(!s)return;for(let i=s.length-1;i>=0;i--){const key=s.key(i);if(/^(careCompare:|careCompareRemoved:|careCompareActive:|careConsultation:|careMember|careUnifiedConditions:|careMatch:|careAnalysisDraft:|careInstitutionDraft:|careOAuthProof$)/.test(key))s.removeItem(key);}globalThis.dispatchEvent?.(new CustomEvent('care:workspace-change'));}
+/** SOFTM-SAVED-FLAGS 날짜:20261210 : 서버 스냅샷에 삭제 상태까지 보존 */
+function snapshotStates(value,type){
+ if(Array.isArray(value?.savedStates?.[type]))return value.savedStates[type].map(r=>({...r}));
+ const active=new Set((value?.activeCompare?.[type]||[]).map(String));
+ return [...new Set((value?.baskets?.[type]||[]).map(String))].map(institutionId=>({institutionId,isSaved:true,isCompare:active.has(institutionId),createdAt:null,updatedAt:null}));
+}
+function projectStates(value,states){
+ return {...value,savedStates:states,baskets:Object.fromEntries(TYPES.map(t=>[t,states[t].filter(r=>r.isSaved).map(r=>r.institutionId)])),activeCompare:Object.fromEntries(TYPES.map(t=>[t,states[t].filter(r=>r.isSaved&&r.isCompare).map(r=>r.institutionId).slice(0,3)]))};
+}
+export function snapshot(){return projectStates({v:1,conditions:conditions(),consultations:records()},Object.fromEntries(TYPES.map(t=>[t,savedStates(t)])));}
+export function applySnapshot(value){if(value?.v!==1)throw new Error('저장본 형식을 확인해 주세요.');for(const type of TYPES)persistStates(type,snapshotStates(value,type));write('careMemberRecords:v1',value.consultations||[]);if(value.conditions)saveConditions(value.conditions);else {store()?.removeItem('careUnifiedConditions:v1');store()?.removeItem('careMatch:v1');}}
+export function mergeSnapshots(remote,local){
+ const states={};
+ for(const type of TYPES){
+  const map=new Map(snapshotStates(remote,type).map(r=>[r.institutionId,r]));
+  for(const row of snapshotStates(local,type)){
+   const previous=map.get(row.institutionId);
+   if(!previous||(row.updatedAt??0)>(previous.updatedAt??0)||((row.updatedAt??0)===(previous.updatedAt??0)&&(!row.isSaved||(!row.isCompare&&previous.isSaved===row.isSaved))))map.set(row.institutionId,row);
+  }
+  const rows=[...map.values()],selected=rows.filter(r=>r.isSaved&&r.isCompare).sort((a,b)=>(b.updatedAt??0)-(a.updatedAt??0));
+  for(const row of selected.slice(3))map.set(row.institutionId,{...row,isCompare:false});
+  states[type]=[...map.values()];
+ }
+ const map=new Map((remote?.consultations||[]).map(r=>[r.key,r]));for(const record of local.consultations)map.set(record.key,record);
+ return projectStates({...local,conditions:local.conditions||remote?.conditions||null,consultations:[...map.values()]},states);
+}
+export function clearWorkspace(){const s=store();if(!s)return;for(let i=s.length-1;i>=0;i--){const key=s.key(i);if(/^(careSavedState:|careCompare:|careCompareRemoved:|careCompareActive:|careConsultation:|careMember|careUnifiedConditions:|careMatch:|careAnalysisDraft:|careInstitutionDraft:|careOAuthProof$)/.test(key))s.removeItem(key);}globalThis.dispatchEvent?.(new CustomEvent('care:workspace-change'));}
 export function switchOwner(userId){const s=store();if(!s)return;const previous=s.getItem('careWorkspaceOwner');if(previous&&previous!==userId)clearWorkspace();if(userId)s.setItem('careWorkspaceOwner',userId);else s.removeItem('careWorkspaceOwner');}
 /** SOFTM-MEMBERS END */
