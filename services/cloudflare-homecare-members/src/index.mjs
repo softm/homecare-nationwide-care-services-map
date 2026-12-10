@@ -109,7 +109,25 @@ async function workspace(request,env,user) {
  if(request.method==='GET'){const row=await sql(env.DB,'SELECT * FROM workspaces WHERE user_id=?',user.id).first();return output({workspace:row?JSON.parse(row.payload):null,revision:row?.revision||0});}
  const expected=Number(request.headers.get('If-Match'));
  if(!request.headers.has('If-Match')||!Number.isSafeInteger(expected)||expected<0)fail('revision_required','저장본을 먼저 확인해 주세요.',428);
- const value=cleanWorkspace(await jsonBody(request)),payload=JSON.stringify(value);
+ const incoming=await jsonBody(request),value=cleanWorkspace(incoming);
+ // Older clients submit only ID arrays. Preserve existing metadata and tombstones at the matching revision.
+ if(expected>0){
+  const previous=await sql(env.DB,'SELECT payload FROM workspaces WHERE user_id=? AND revision=?',user.id,expected).first();
+  if(previous){
+   const prior=cleanWorkspace(JSON.parse(previous.payload));
+   for(const type of Object.keys(value.savedStates)){
+    if(Array.isArray(incoming.savedStates?.[type]))continue;
+    const next=new Map(value.savedStates[type].map(r=>[r.institutionId,r]));
+    for(const old of prior.savedStates[type]){
+     const row=next.get(old.institutionId),isSaved=!!row,isCompare=!!row?.isCompare;
+     next.set(old.institutionId,{...old,isSaved,isCompare,updatedAt:old.isSaved!==isSaved||old.isCompare!==isCompare?Math.max(Date.now(),(old.updatedAt??0)+1):old.updatedAt});
+    }
+    for(const row of next.values())if(!prior.savedStates[type].some(old=>old.institutionId===row.institutionId)){row.createdAt=Date.now();row.updatedAt=row.createdAt;}
+    value.savedStates[type]=[...next.values()];
+   }
+  }
+ }
+ const payload=JSON.stringify(value);
  const row=expected===0?await sql(env.DB,'INSERT INTO workspaces(user_id,payload,revision,updated_at) VALUES(?,?,1,?) ON CONFLICT(user_id) DO NOTHING RETURNING revision',user.id,payload,now()).first():await sql(env.DB,'UPDATE workspaces SET payload=?,revision=revision+1,updated_at=? WHERE user_id=? AND revision=? RETURNING revision',payload,now(),user.id,expected).first();
  if(!row)fail('conflict','다른 기기에서 저장한 자료가 있습니다. 저장본을 확인해 주세요.',409);
  return output({revision:row.revision});
