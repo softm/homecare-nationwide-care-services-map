@@ -386,3 +386,16 @@ test('consultation preparation reuses records across entry points without losing
  assert.deepEqual(workspace.basketIds('daycare'),[]);
  workspace.ensureRecord('facility',row);assert.equal(workspace.records().length,2);
 });
+
+test('navigation routes map actions to popups and list actions to dedicated pages',()=>{
+ const shell=fs.readFileSync(new URL('../care-shell.mjs',import.meta.url),'utf8');
+ const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const map=fs.readFileSync(new URL('../map-experience.js',import.meta.url),'utf8');
+ for(const label of ['지도찾기','담은기관','맞춤찾기','상담기록'])assert.ok(shell.includes(label));
+ assert.ok(shell.includes("globalThis.CareListMode?.isList()"));
+ assert.ok(shell.includes("&workspace=saved"));
+ assert.ok(shell.includes("CareMapExperience?.openMatch?.()"));
+ assert.ok(map.includes("void matchController.open()"));
+ assert.ok(html.includes("function compareSelected(){if(CareListMode.isList())"));
+ assert.ok(html.includes('id="compareTitle">비교표'));
+});
