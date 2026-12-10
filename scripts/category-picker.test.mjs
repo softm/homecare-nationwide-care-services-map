@@ -44,9 +44,10 @@ test('category changes retain region and map but clear incompatible constraints'
 test('유형 선택과 지도 도구는 같은 버전의 복원된 창을 불러온다',()=>{
  const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  // SOFTM-TYPE-GRID 날짜:20261129 : 설치본에서 이전 형태의 스타일 또는 이전 전용 창을 섞어 읽지 않도록 검사
- for(const asset of ['care-category-picker.js','care-category-picker.css','care-mobile-focus.js','care-mobile-focus.css']){
+ for(const asset of ['care-category-picker.js','care-category-picker.css','care-mobile-focus.js']){
   assert.ok(index.includes(asset+'?v=20261129-type-grid1'),asset);
  }
+ assert.match(index,/care-mobile-focus\.css\?v=20261210-mobile-toggle1/); // SOFTM-MOBILE-MODE-POSITION 날짜:20261210 : 변경된 모바일 토글 배치 자산 검사
  assert.match(index,/care-list-mode\.js\?v=20261129-mobile-popup1/);
 });
 /** SOFTM-QUICK-START-REMOVE START 날짜:20261126 : 기존 검색·위치 영역과 중복되는 첫 방문 안내 카드를 다시 만들지 않는지 검증 */

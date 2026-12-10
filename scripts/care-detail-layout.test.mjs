@@ -185,8 +185,8 @@ test('누락·부분 수집·등록한 링크 형식에 따라 유효한 연락 
  assert.match(partial, /준비 중/);
  assert.match(render({fields:{'홈페이지 주소':'care.example.org/visit'}}), /href="https:\/\/care\.example\.org\/visit"/);
  assert.doesNotMatch(render({fields:{'홈페이지 주소':'<menu>','전화번호':'문의','이메일주소':'없음'}}), /href=|<menu>/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-score-emphasis1/);
- assert.match(mapHtml,/care-detail-layout\.js\?v=20261206-category-tabs1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261210-detail-save1/);
+ assert.match(mapHtml,/care-detail-layout\.js\?v=20261210-detail-save1/);
  assert.ok(mapHtml.indexOf('care-detail-group care-detail-evidence') < mapHtml.indexOf('care-detail-group care-detail-contact'));
 });
 /** SOFTM-CONTACT-INFO END */
@@ -227,15 +227,15 @@ test('상세 상단은 유형·기관명·주소·핵심지표 순으로 한 번
  const service=mapHtml.indexOf('id="detailServiceRow"'),name=mapHtml.indexOf('id="detailName"'),location=mapHtml.indexOf('id="detailLocation"'),decision=mapHtml.indexOf('id="detailDecision"'),photo=mapHtml.indexOf('data-detail-page-entry'),action=mapHtml.indexOf('id="detailBasketAction"'),body=mapHtml.indexOf('id="detailBody"');
  assert.ok(service>=0&&service<name&&name<location&&location<decision&&decision<photo&&photo<action&&action<body);
  assert.match(mapHtml,/care-detail-name-bar"><h3 class="care-detail-name-row" id="detailName"><\/h3><a class="care-detail-full-link" id="detailFullPage"[^>]*>전체 상세<\/a>/);
- assert.match(detailLayoutJs,/label\.textContent = '핵심 정보'/);
+ assert.doesNotMatch(detailLayoutJs,/textContent = '핵심 정보'/); // SOFTM-DETAIL-LABEL 날짜:20261210 : 반복 안내 문구 제거 확인
  assert.match(mapHtml,/id="detailBasketAction" hidden aria-hidden="true"/);
  assert.doesNotMatch(mapHtml,/care-detail-action-row/);
  assert.match(detailLayoutCss,/\.care-detail-name-row \{[\s\S]*?flex: 1 1 auto;[\s\S]*?word-break: keep-all;[\s\S]*?overflow-wrap: anywhere;/);
  assert.doesNotMatch(detailLayoutCss,/\.care-detail-name-row \{[^}]*text-overflow: ellipsis;/);
  assert.match(detailLayoutCss,/\.care-detail-name-bar \{[\s\S]*?display: flex;[\s\S]*?align-items: flex-start;/);
  assert.match(detailLayoutCss,/\.care-detail-full-link \{[\s\S]*?flex: none;[\s\S]*?white-space: nowrap;/);
- assert.match(mapHtml,/care-detail-layout\.css\?v=20261206-score-emphasis1/);
- assert.match(mapHtml,/care-detail-layout\.js\?v=20261206-category-tabs1/);
+ assert.match(mapHtml,/care-detail-layout\.css\?v=20261210-detail-save1/);
+ assert.match(mapHtml,/care-detail-layout\.js\?v=20261210-detail-save1/);
  assert.match(mapHtml,/CareDecisionSummary\.renderReview\(c,TYPE,\{source:[^\n]+hideReview:true/);
  assert.doesNotMatch(mapHtml,/detailDecision'\)\.insertAdjacentHTML\('beforeend',[^\n]+data-service-facts-id/);
  assert.match(mapHtml,/care-decision-summary\.css\?v=20261206-score-emphasis1/);
@@ -262,8 +262,8 @@ test('상세 상단은 유형·기관명·주소·핵심지표 순으로 한 번
 /** SOFTM-POPUP-ACTION-DOCK START 날짜:20261206 : 하단 행동 세 개와 비교함 상태 표현을 첨부 화면 기준으로 고정 */
 test('상세 하단은 전화·길찾기·비교함을 표시하고 비교함 상태를 즉시 구분한다',()=>{
  assert.match(mapHtml,/id="detailActionDock" aria-label="기관 주요 행동"/);
- assert.match(mapHtml,/saved\?'✓ 비교함 있음': '\+ 비교함 담기'|saved\?'✓ 비교함 있음':'\+ 비교함 담기'/);
- assert.match(mapHtml,/data-popup-fixed-compare aria-pressed="\$\{saved\}"/);
+ assert.match(mapHtml,/button\.textContent=saved\?'− 빼기':'\+ 담기'/);
+ assert.match(mapHtml,/button\.setAttribute\('aria-pressed',String\(saved\)\)/);
  assert.match(detailLayoutCss,/\[data-popup-fixed-compare\]\{border-color:#176c58;background:#176c58;color:#fff\}/);
  assert.match(detailLayoutCss,/\[data-popup-fixed-compare\]\[aria-pressed="true"\]\{border-color:#eee7dc;background:#eee7dc;color:#41423f\}/);
  assert.match(detailLayoutCss,/#detailPhone\{color:#1646d8\}/);

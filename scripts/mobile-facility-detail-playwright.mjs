@@ -42,7 +42,13 @@ try{
  const compact=await sheet.boundingBox();assert.ok(compact.height>450&&compact.height<590,`요약 높이 ${compact.height}`);
  assert.equal(await page.locator('#detailActionDock :is(a,button)').count(),3);
  assert.equal(await page.locator('#detailBasketAction').isVisible(),false,'상단 중복 비교 행동 숨김');
- assert.equal(await page.getByRole('button',{name:/비교함 담기|비교함에서 빼기/}).count(),1,'비교 행동은 하단에 한 번만 표시');
+ // SOFTM-DETAIL-SAVE 날짜:20261210 : 실제 담기·빼기 왕복, 전화 링크와 열린 팝업 보존 검증
+ const save=page.locator('[data-popup-fixed-compare]'),phone=await page.locator('#detailPhone').getAttribute('href');
+ assert.equal(await page.locator('.care-detail-context').textContent(),'');
+ await save.click();assert.equal(await save.getAttribute('aria-pressed'),'true');assert.match(await save.textContent(),/빼기/);
+ assert.equal(await page.locator('#detailPhone').getAttribute('href'),phone);
+ await save.click();assert.equal(await save.getAttribute('aria-pressed'),'false');assert.match(await save.textContent(),/담기/);
+ assert.equal(await sheet.isVisible(),true);
  assert.equal(await page.locator('.care-detail-evidence h3').count(),0,'평가·기관현황 중복 제목 제거');
  assert.ok(await page.locator('.care-detail-fact-strip .metric').count()>=2,'보조 현황은 압축 카드로 표시');
  const featureBadge=page.locator('#detailDecision .care-feature-badge').first();

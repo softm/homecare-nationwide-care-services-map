@@ -74,7 +74,7 @@ test('목록이 열리면 하단 오버레이를 숨기고 닫히면 기본 표�
  assert.match(mobileFocusCss,/care-focus-list:is\(\[data-care-sheet="split"\],\[data-care-sheet="list"\]\) \.care-mobile-focus-dock \{ display:none!important; \}/);
  assert.doesNotMatch(mobileFocusCss,/care-focus-list\[data-care-workspace\]\[data-care-sheet="split"\][^\{]+\{[^}]*bottom:calc\(var\(--care-focus-bottom\) \+ 74px\)/);
  assert.match(mobileFocusSource,/function closeSheet\(\)[\s\S]+body\.classList\.remove\('care-focus-list', 'care-focus-saved'\)/);
- assert.match(mapHtml,/care-mobile-focus\.css\?v=20261206-mobile-mode-toggle1/);
+ assert.match(mapHtml,/care-mobile-focus\.css\?v=20261210-mobile-toggle1/);
 });
 /** SOFTM-RESET-VISIBILITY START 날짜:20261118 : 비활성 초기화가 빈 화면에서 계속 보이는 회귀를 방지 */
 test('조건 초기화는 적용 조건이 있을 때만 표시한다',()=>{

@@ -83,7 +83,7 @@ const cases=[
  {name:'map-hospital',url:'index.html?type=nursing-hospital'},
  ...['daycare','facility','nursing-hospital'].map(type=>({name:`map-detail-switch-${type}`,url:`index.html?type=${type}&lat=37.5663&lng=126.9018&z=14`,action:'map-detail-switch'})),
  ...['daycare','facility','nursing-hospital'].map(type=>({name:`map-saved-markers-${type}`,url:`index.html?type=${type}&lat=37.5663&lng=126.9018&z=14`,action:'map-saved-markers'})), // SOFTM-SAVED-MARKER 날짜:20261121 : 공단 시설·재가·병원을 같은 공개 지도 위치와 담기 시나리오로 검증
- ...['menu','types','filter','advanced','match-1','match-2','match-3','saved','compare','detail','list','full'].map(action=>({name:`map-${action}`,url:'index.html?type=daycare',action:`map-${action}`,seed:['saved','compare'].includes(action)})),
+ ...['menu','types','filter','advanced','match-1','match-2','match-3','saved','compare','detail','list','full'].map(action=>({name:`map-${action}`,url:action==='detail'?`index.html?type=daycare&mode=map&institution=${rows[0].i}`:'index.html?type=daycare',institution:action==='detail'?rows[0].i:undefined,action:`map-${action}`,seed:['saved','compare'].includes(action)})), // SOFTM-DETAIL-SAVE 날짜:20261210 : 전체 상세 링크와 구분해 실제 지도 팝업 진입을 검증
  ...['facility','home-nursing','welfare-equipment','nursing-hospital'].map(type=>({name:`map-detail-${type}`,url:`index.html?type=${type}`,action:'map-detail'})), // SOFTM-DETAIL-ESSENTIALS 날짜:20261121 : 유형별 지도 상세에서 핵심 정보와 조작을 검증
  /** SOFTM-DETAIL-SPECIALTIES START 날짜:20261129 : 실제 서비스 1·2·4개와 미등재·자료 실패·병원 사례를 검증 */
  {name:'map-specialties-one',url:'index.html?mode=list&type=daycare&institution=25115000420',institution:'25115000420',action:'map-detail',specialties:['인지활동형 프로그램 제공기관']},
@@ -170,6 +170,16 @@ async function run(c,width){
   await page.evaluate(()=>document.fonts.ready);
   await page.waitForTimeout(c.name.startsWith('map-')?4500:500);
   if(await page.locator('#welcomeAdDialog[open]').count())await page.locator('#welcomeAdClose').click();
+  // SOFTM-SAVED-MAP 날짜:20261210 : 기존 주소의 목록·지도 진입, 저장자료 보존과 주요 기능 접근 검사
+  if(c.name.startsWith('saved-')){
+   await page.waitForFunction(()=>document.body.dataset.careWorkspace==='saved',null,{timeout:20000});
+   assert.equal(new URL(page.url()).searchParams.get('mode'),'map');
+   assert.equal(await page.locator('.hc-nav a[aria-current=page]').textContent(),'담은기관');
+   assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('careCompare:v1:daycare')||'[]').length),c.seed?3:0);
+   if(c.seed){await page.locator('#careSavedPanel [data-route-edit]').waitFor({state:'visible'});await page.locator('#careSavedPanel [data-basket-open]').first().click();await page.locator('#compareLayer').waitFor({state:'visible'});}
+   else await page.locator('#careSavedPanel .care-saved-empty').waitFor({state:'visible'});
+   result.savedEntry='saved map and data preserved';
+  }
   /** SOFTM-BRAND-LOGO START 날짜:20261122 : 화면별 공통 헤더가 투명 배경 새 로고를 실제로 불러오는지 검증 */
   const expectedBrand='dolbom-hannun-icon-20261122-tight.png'; // SOFTM-BRAND-TIGHT 날짜:20261122 : CSS 크기 확대 없이 내부 여백을 줄인 자산을 검증
   if(c.name==='map-daycare')assert.ok((await page.locator('.stitch-brand-icon').getAttribute('src')).endsWith(expectedBrand),'지도 헤더 새 로고');
@@ -317,12 +327,20 @@ async function run(c,width){
     }
     /** SOFTM-DETAIL-SPECIALTIES END */
     await page.locator('#detailSheet').waitFor({state:'visible',timeout:15000});
+    // SOFTM-DETAIL-SAVE 날짜:20261210 : 모바일/PC의 실제 담기·빼기 왕복과 전화 링크 보존
+    const save=page.locator('[data-popup-fixed-compare]');
+    const before=await save.getAttribute('aria-pressed'),phone=await page.locator('#detailPhone').getAttribute('href');
+    await save.click();assert.notEqual(await save.getAttribute('aria-pressed'),before);
+    await page.screenshot({path:`${out}/${c.name}-${width}-saved.png`,animations:'disabled'});
+    await save.click();assert.equal(await save.getAttribute('aria-pressed'),before);
+    assert.equal(await page.locator('#detailPhone').getAttribute('href'),phone);
+    assert.ok(!(await page.locator('.care-detail-context').textContent()).includes('핵심 정보'));
     /** SOFTM-DETAIL-ESSENTIALS START 날짜:20261129 : 지도에서는 핵심 지표와 접을 수 있는 서비스 행을 검증 */
     const review=page.locator('#detailDecision');
     await review.locator('.care-decision-grid').first().waitFor({state:'visible'});
     assert.equal(await review.locator('.care-decision-review').count(),0,'지도 상세의 상담 묶음은 숨김');
     if(c.specialties)result.specialties=await verifyDetailSpecialties(page,{expected:c.specialties,out,name:c.name,width});
-    await review.screenshot({path:`${out}/${c.name}-${width}-summary.png`,animations:'disabled'});
+    await page.locator('#detailSheet').screenshot({path:`${out}/${c.name}-${width}-summary.png`,animations:'disabled'}); // SOFTM-DETAIL-SAVE 날짜:20261210 : display:contents 요약 래퍼 대신 실제 팝업 박스를 기록
     /** SOFTM-DETAIL-ESSENTIALS END */
     await page.locator('#detailSheet .care-detail-toolbar button').last().click({trial:true});
     for(const button of await page.locator('#detailSheet .care-detail-footer button').all())if(await button.isVisible()&&await button.isEnabled())await button.click({trial:true});
@@ -442,6 +460,7 @@ async function run(c,width){
     assert.equal(new URL(page.url()).searchParams.get('type'),'daycare');
    }
    await page.locator('[data-care-mode-choice="list"]').click({trial:true});
+   if(width<=1000)assert.ok(await page.evaluate(()=>{const toggle=document.querySelector('.care-mode-toggle').getBoundingClientRect();return [...document.querySelectorAll('.care-mobile-focus-side button')].every(button=>{const r=button.getBoundingClientRect();return !r.width||toggle.right<=r.left||toggle.left>=r.right||toggle.bottom<=r.top||toggle.top>=r.bottom;});}),'모드 토글과 우측 지도 도구가 겹치지 않음');
    result.modeToggle='map-list-map passed';
   }
   await page.waitForTimeout(150);
