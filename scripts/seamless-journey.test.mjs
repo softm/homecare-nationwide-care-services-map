@@ -106,7 +106,7 @@ test('두 번째 후속 인포그래픽은 평가·정원·인력을 단정 없�
   assert.match(topic, /id="evidence-guide"/);
   assert.match(topic, /평가가 높고 정원이 크면 더 좋은 기관일까요/);
   assert.equal((topic.match(/<li>/g) || []).length, 4);
-  for (const text of ['평가는 연도부터 확인', '정원은 빈자리가 아닙니다', '인력은 기준일의 공개 현황', '미평가·미확인은 낮은 점수가 아닙니다']) assert.match(topic, new RegExp(text));
+  for (const text of ['평가는 연도부터 확인', '정원은 남은자리가 아닙니다', '인력은 기준일의 공개 현황', '미평가·미확인은 낮은 점수가 아닙니다']) assert.match(topic, new RegExp(text));
   assert.match(topic, /href="index\.html">기관 공개정보 비교하기/);
   assert.match(topic, /국민건강보험공단/);
   assert.match(topic, /건강보험심사평가원/);
