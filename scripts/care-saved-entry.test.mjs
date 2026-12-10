@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {savedMapUrl} from '../care-saved-entry.mjs';
 const base='https://dolbomhannun.kr/care-saved.html';
-test('지정 유형을 유지하고 단일 기관 제한 없이 담은 지도에 진입한다',()=>{
+test('지정 유형을 유지하고 단일 기관 제한 없이 요청한 담은 목록에 진입한다',()=>{
  const url=new URL(savedMapUrl(base+'?type=home-care&institution=1&mode=list','daycare'));
- assert.equal(url.pathname,'/index.html');assert.equal(url.search,'?type=home-care&mode=map&workspace=saved');
+ assert.equal(url.pathname,'/index.html');assert.equal(url.search,'?type=home-care&mode=list&workspace=saved');
 });
 test('유효한 최근 유형, 저장된 유형, 기본 유형 순으로 선택한다',()=>{
  assert.equal(new URL(savedMapUrl(base,'facility')).searchParams.get('type'),'facility');

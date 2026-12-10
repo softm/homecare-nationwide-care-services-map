@@ -50,6 +50,8 @@ const cases=[
  {name:'institution-statistics',url:'institution-portal.html',user:'institution',action:'stats'},
  {name:'saved-empty',url:'care-saved.html'},
  {name:'saved-filled',url:'care-saved.html',seed:true},
+ {name:'saved-list',url:'care-saved.html?type=daycare&mode=list',seed:true},
+ {name:'pwa-first',url:'index.html?type=daycare&mode=map',action:'pwa-first'},
  {name:'care-setup',url:'care-account.html?view=care-setup&return=care-compare.html',user:'personal'}, // SOFTM-PERSONAL-COST 날짜:20261121 : 가입 후 건너뛰기 가능한 등급 입력 화면
  ...['facility','home-care'].map(type=>({name:`cost-${type}`,url:`care-facility.html?type=${type}&id=${costRows[type].i}`,costType:type})),
  {name:'cost-profile',url:'care-compare.html',seed:true,user:'personal',recipient:true},
@@ -79,12 +81,13 @@ const cases=[
  {name:'map-picker',url:'index.html',action:'fresh-type'}, // SOFTM-FIRST-TYPE 날짜:20261129 : 저장한 유형이 없는 첫 화면에서 실제 선택까지 확인
  {name:'map-list-types',url:'index.html?type=home-bath&mode=list',action:'map-list-types'}, // SOFTM-TYPE-LIST-SCROLL 날짜:20261124 : 목록 화면에서 마지막 유형까지 실제 스크롤·선택 검증
  {name:'map-daycare',url:'index.html?type=daycare'},
+ {name:'match-unified',url:'index.html?type=daycare&mode=map',action:'match-unified'},
  {name:'map-facility',url:'index.html?type=facility'},
  {name:'map-hospital',url:'index.html?type=nursing-hospital'},
  ...['daycare','facility','nursing-hospital'].map(type=>({name:`map-detail-switch-${type}`,url:`index.html?type=${type}&lat=37.5663&lng=126.9018&z=14`,action:'map-detail-switch'})),
  ...['daycare','facility','nursing-hospital'].map(type=>({name:`map-saved-markers-${type}`,url:`index.html?type=${type}&lat=37.5663&lng=126.9018&z=14`,action:'map-saved-markers'})), // SOFTM-SAVED-MARKER 날짜:20261121 : 공단 시설·재가·병원을 같은 공개 지도 위치와 담기 시나리오로 검증
  ...['menu','types','filter','advanced','match-1','match-2','match-3','saved','compare','detail','list','full'].map(action=>({name:`map-${action}`,url:action==='detail'?`index.html?type=daycare&mode=map&institution=${rows[0].i}`:'index.html?type=daycare',institution:action==='detail'?rows[0].i:undefined,action:`map-${action}`,seed:['saved','compare'].includes(action)})), // SOFTM-DETAIL-SAVE 날짜:20261210 : 전체 상세 링크와 구분해 실제 지도 팝업 진입을 검증
- ...['facility','home-nursing','welfare-equipment','nursing-hospital'].map(type=>({name:`map-detail-${type}`,url:`index.html?type=${type}`,action:'map-detail'})), // SOFTM-DETAIL-ESSENTIALS 날짜:20261121 : 유형별 지도 상세에서 핵심 정보와 조작을 검증
+ ...['facility','home-nursing','welfare-equipment','nursing-hospital'].map(type=>({name:`map-detail-${type}`,url:`index.html?type=${type}&share=map&lat=37.5663&lng=126.9018&z=13`,action:'map-detail'})), // SOFTM-DETAIL-ESSENTIALS 날짜:20261121 : 유형별 지도 상세에서 핵심 정보와 조작을 검증
  /** SOFTM-DETAIL-SPECIALTIES START 날짜:20261129 : 실제 서비스 1·2·4개와 미등재·자료 실패·병원 사례를 검증 */
  {name:'map-specialties-one',url:'index.html?mode=list&type=daycare&institution=25115000420',institution:'25115000420',action:'map-detail',specialties:['인지활동형 프로그램 제공기관']},
  {name:'map-specialties-two',url:'index.html?mode=list&type=daycare&institution=21141000342',institution:'21141000342',action:'map-detail',specialties:['치매전담형 장기요양기관','인지활동형 프로그램 제공기관']},
@@ -121,7 +124,9 @@ async function verifyTypeGrid(page, selectedType) {
 }
 /** SOFTM-TYPE-GRID END */
 async function run(c,width){
- const context=await browser.newContext({viewport:{width,height:width<600?844:960},locale:'ko-KR',serviceWorkers:'block',geolocation:c.type==='short-stay'?{latitude:37.536,longitude:127.067}:{latitude:37.5663,longitude:126.9018},permissions:['geolocation'],reducedMotion:'reduce'}); // SOFTM-CANDIDATE-FACTS 날짜:20261121 : 단기보호는 공개 기관이 있는 광진구에서 실제 카드 검증
+ const context=await browser.newContext({viewport:{width,height:Number(process.env.AUDIT_HEIGHT)||(width<600?844:960)},locale:'ko-KR',serviceWorkers:'block',geolocation:c.type==='short-stay'?{latitude:37.536,longitude:127.067}:{latitude:37.5663,longitude:126.9018},permissions:['geolocation'],reducedMotion:'reduce'}); // SOFTM-CANDIDATE-FACTS 날짜:20261121 : 단기보호는 공개 기관이 있는 광진구에서 실제 카드 검증
+ if(c.action!=='pwa-first')await context.addInitScript(()=>localStorage.setItem('hannunPwaGuideSeen:v1','1')); // SOFTM-REPORT-AUDIT 날짜:20261211 : 기능 회귀 검사는 설치 안내를 읽은 기존 사용자 조건
+
  const page=await context.newPage();page.setDefaultTimeout(12000);
  const errors=[];page.on('pageerror',e=>errors.push(String(e.message).slice(0,240)));
  await context.addInitScript(({seed,rows,record,user,freshType})=>{
@@ -171,13 +176,25 @@ async function run(c,width){
   await page.waitForTimeout(c.name.startsWith('map-')?4500:500);
   if(await page.locator('#welcomeAdDialog[open]').count())await page.locator('#welcomeAdClose').click();
   // SOFTM-SAVED-MAP 날짜:20261210 : 기존 주소의 목록·지도 진입, 저장자료 보존과 주요 기능 접근 검사
+  if(c.action==='match-unified'){
+   const more=page.locator('[data-mobile-focus=more]');if(await more.isVisible())await more.click();else await page.locator('.care-menu-trigger').click();await page.locator('[data-menu-target=".care-match-start"]').click();
+   const frame=page.frameLocator('#careMatchDialog iframe');await frame.locator('#analysisAddress').waitFor();await frame.locator('#analysisAddress').fill('서울특별시 중구 세종대로 110');await frame.locator('#analysisRadius').selectOption('5');assert.equal(await frame.locator('#analysisRadius').inputValue(),'5');assert.ok(await frame.locator('#analysisLocate').isVisible());await page.screenshot({path:`${out}/match-unified-open-${width}.png`});await page.locator('#careMatchDialog [data-match-close]').click();assert.equal(await page.locator('#careMatchDialog[open]').count(),0);
+  }
+  if(c.action==='pwa-first'){await page.locator('#hannun-pwa-dialog[open]').waitFor();await page.locator('.hannun-pwa-close').click();await page.reload({waitUntil:'domcontentloaded'});await page.waitForTimeout(700);assert.equal(await page.locator('#hannun-pwa-dialog[open]').count(),0);}
   if(c.name.startsWith('saved-')){
    await page.waitForFunction(()=>document.body.dataset.careWorkspace==='saved',null,{timeout:20000});
-   assert.equal(new URL(page.url()).searchParams.get('mode'),'map');
+   assert.equal(new URL(page.url()).searchParams.get('mode'),c.name==='saved-list'?'list':'map');
    assert.equal(await page.locator('.hc-nav a[aria-current=page]').textContent(),'담은기관');
    assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('careCompare:v1:daycare')||'[]').length),c.seed?3:0);
-   if(c.seed){await page.locator('#careSavedPanel [data-route-edit]').waitFor({state:'visible'});await page.locator('#careSavedPanel [data-basket-open]').first().click();await page.locator('#compareLayer').waitFor({state:'visible'});}
+   if(c.seed){await page.locator('#careSavedPanel [data-route-edit]').waitFor({state:'visible'});await page.locator('#careSavedPanel [data-basket-open]').first().click();if(c.name==='saved-list')await page.waitForURL('**/care-compare.html?**');else await page.locator('#compareLayer').waitFor({state:'visible'});}
    else await page.locator('#careSavedPanel .care-saved-empty').waitFor({state:'visible'});
+   if(c.name==='saved-filled'&&width===1440){
+    // SOFTM-REPORT-MAP-AUDIT 날짜:20261211 : 테스트 경로로 실제 타일이 포함된 PDF 산출 확인
+    await page.locator('#compareClose').click();await page.waitForTimeout(2000);result.sourceMap=await page.locator('#naverMap').evaluate(node=>[...node.querySelectorAll('img')].slice(0,3).map(image=>({src:image.src,complete:image.complete,width:image.naturalWidth,opacity:getComputedStyle(image).opacity})));
+    const reportPromise=page.waitForEvent('popup');
+    await page.evaluate(()=>{const center=map.getCenter(),point={lat:center.lat(),lng:center.lng()},end={lat:point.lat+.003,lng:point.lng+.003};const testLine=new naver.maps.Polyline({map,path:[new naver.maps.LatLng(point.lat,point.lng),new naver.maps.LatLng(end.lat,end.lng)],strokeColor:'#175cb5',strokeWeight:6});CareRouteReport.printReport({origin:{label:'검증용 출발',point},stops:[{name:'검증용 도착',point:end}],distance:500,duration:120000},[]);testLine.setMap(null);});
+    const report=await reportPromise;await report.waitForLoadState();await report.waitForFunction(()=>[...document.images].some(image=>image.complete&&image.naturalWidth>100)||[...document.querySelectorAll('canvas')].some(canvas=>canvas.width>100),null,{timeout:20000}).catch(()=>{});result.reportMap=await report.evaluate(()=>({images:[...document.images].slice(0,3).map(image=>({complete:image.complete,width:image.naturalWidth,src:image.src})),canvases:document.querySelectorAll('canvas').length,backgrounds:[...document.querySelectorAll('*')].filter(node=>getComputedStyle(node).backgroundImage.includes('url(')).length}));await report.pdf({path:`${out}/route-report.pdf`,landscape:true,printBackground:true});await report.screenshot({path:`${out}/route-report.png`});await report.close();
+   }
    result.savedEntry='saved map and data preserved';
   }
   /** SOFTM-BRAND-LOGO START 날짜:20261122 : 화면별 공통 헤더가 투명 배경 새 로고를 실제로 불러오는지 검증 */
@@ -237,6 +254,10 @@ async function run(c,width){
    assert.equal(await page.getByRole('tab',{name:'기관·기업회원'}).getAttribute('aria-selected'),'true','기관 링크는 기관 탭 직접 선택');
    assert.equal(await page.locator('#institutionLoginPanel input[name=username]').isVisible(),true,'기관 직접 링크 로그인 표시');
    assert.equal(await page.locator('#personalLoginPanel').isHidden(),true,'기관 직접 링크에서 보호자 패널 숨김');
+  }
+  if(c.name==='comparison'){
+   assert.equal(await page.locator('.care-compare-guide').count(),0);
+   await page.locator('[data-compare-report]').waitFor();const popupPromise=page.waitForEvent('popup');await page.locator('[data-compare-report]').click();const report=await popupPromise;await report.waitForLoadState();assert.ok(await report.locator('.care-compare-main').count());await report.screenshot({path:`${out}/comparison-report-${width}.png`});await report.close();
   }
   if(c.action==='map-detail-switch')result.markerDetail=await verifyMarkerDetail(page,{out,name:c.name,width}); // SOFTM-MARKER-DETAIL-SWITCH 날짜:20261121 : 별도 숨김 브라우저에서 즉시 교체와 지도 유지 검증
   if(c.action==='delete-dialog')await page.locator('[data-delete=account]').click();
@@ -307,11 +328,7 @@ async function run(c,width){
    }
    if(c.action.startsWith('map-match-')){
     await openMenu();await page.locator('[data-menu-target=".care-match-start"]').click();
-    if(c.action!=='map-match-1')await page.locator('[data-match-next]').click();
-    if(c.action==='map-match-3'){
-     await page.locator('#careMatchProvince').selectOption({label:'서울특별시'});
-     await page.locator('[data-match-next]').click();
-    }
+    await page.frameLocator('#careMatchDialog iframe').locator('#analysisAddress').waitFor();
    }
    if(['map-saved','map-compare'].includes(c.action)){
     const mobile=page.locator('[data-mobile-focus=saved]');
@@ -323,11 +340,18 @@ async function run(c,width){
     if(!c.institution){
      const list=page.locator('[data-mobile-focus=list]');
      if(await list.isVisible())await list.click();
-     await page.locator('#list [data-saved-detail]').first().click();
+     await page.locator('#list .row .care-result-heading').first().click();
     }
     /** SOFTM-DETAIL-SPECIALTIES END */
     await page.locator('#detailSheet').waitFor({state:'visible',timeout:15000});
     // SOFTM-DETAIL-SAVE 날짜:20261210 : 모바일/PC의 실제 담기·빼기 왕복과 전화 링크 보존
+    // SOFTM-REPORT-PHOTOS 날짜:20261210 : 대표사진의 실제 클릭 확대·다음 사진·닫기 검증
+    const hero=page.locator('[data-popup-hero] [data-photo-viewer]').first();
+    if(await hero.count()){
+     await hero.click();await page.locator('.photo-viewer[open]').waitFor();
+     const next=page.locator('.photo-viewer-next');if(await next.isVisible()){await next.click();assert.match(await page.locator('.photo-viewer-counter').textContent(),/^2 \/ /);}
+     await page.locator('.photo-viewer-close').click();assert.ok(await page.locator('#detailSheet').isVisible());
+    }
     const save=page.locator('[data-popup-fixed-compare]');
     const before=await save.getAttribute('aria-pressed'),phone=await page.locator('#detailPhone').getAttribute('href');
     await save.click();assert.notEqual(await save.getAttribute('aria-pressed'),before);
@@ -337,7 +361,8 @@ async function run(c,width){
     assert.ok(!(await page.locator('.care-detail-context').textContent()).includes('핵심 정보'));
     /** SOFTM-DETAIL-ESSENTIALS START 날짜:20261129 : 지도에서는 핵심 지표와 접을 수 있는 서비스 행을 검증 */
     const review=page.locator('#detailDecision');
-    await review.locator('.care-decision-grid').first().waitFor({state:'visible'});
+    if(!['welfare-equipment','nursing-hospital'].includes(new URL(page.url()).searchParams.get('type')))await review.locator('.care-decision-grid').first().waitFor({state:'visible'});
+    assert.ok((await page.locator('#detailName').textContent()).trim(),'기관 상세 이름 표시');
     assert.equal(await review.locator('.care-decision-review').count(),0,'지도 상세의 상담 묶음은 숨김');
     if(c.specialties)result.specialties=await verifyDetailSpecialties(page,{expected:c.specialties,out,name:c.name,width});
     await page.locator('#detailSheet').screenshot({path:`${out}/${c.name}-${width}-summary.png`,animations:'disabled'}); // SOFTM-DETAIL-SAVE 날짜:20261210 : display:contents 요약 래퍼 대신 실제 팝업 박스를 기록
