@@ -126,12 +126,12 @@ function criteriaFor(type) {
 }
 function renderCriteria() {
     const type = $('analysisType').value;
-    $('analysisCriteria').innerHTML = '<legend class="analysis-sr">희망 조건</legend>' + criteriaFor(type).map(item => `<label><input type="checkbox" value="${esc(item.id)}"><span>${esc(item.label)}</span></label>`).join('');
+    $('analysisCriteria').innerHTML = '<legend class="analysis-sr">희망 조건</legend>' + criteriaFor(type).map(item => `<label><input type="checkbox" value="${esc(item.id)}"${item.id === 'evaluation-ab' ? ' checked' : ''}><span>${esc(item.label)}</span></label>`).join('');
     /** SOFTM-ANALYSIS-SIMPLE START 날짜:20261206 : 유형에 맞는 실제 조건만 즉시 갱신 */
     $('analysisCriteria').closest('details').open = true;
     syncTypeChoices();
     /** SOFTM-ANALYSIS-SIMPLE END */
-    $('analysisPreferenceCount').textContent = type === 'nursing-hospital' ? '위치로 확인' : '선택 안 함'; // SOFTM-ANALYSIS-GUIDE 날짜:20261121 : 추가 조건이 없는 유형의 상태를 구분
+    $('analysisPreferenceCount').textContent = type === 'nursing-hospital' ? '위치로 확인' : '1개 선택'; // SOFTM-ANALYSIS-GUIDE 날짜:20261121 : 추가 조건이 없는 유형의 상태를 구분
     $('analysisMap').href = `index.html?type=${encodeURIComponent(type)}`;
     updateConditionSummary(); // SOFTM-GUIDED-COMPARE 날짜:20261119 : 유형 변경 즉시 오른쪽 조건 요약을 같은 값으로 갱신
 }
