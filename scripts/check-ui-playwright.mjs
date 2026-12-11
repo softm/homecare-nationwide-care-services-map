@@ -210,7 +210,12 @@ async function run(c,width){
     const box=await dialog.boundingBox(),close=await dialog.locator('[data-close]').boundingBox();assert.ok(Math.abs((close.x+close.width/2)-(box.x+box.width/2))<3);await dialog.locator('[data-close]').click();
    }
    await checkDownloads();assert.ok(await button.isEnabled());
+   const positions=await page.locator('.care-saved-actions>button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));assert.equal(positions.length,3);assert.ok(Math.max(...positions)-Math.min(...positions)<2);assert.equal(await button.evaluate(n=>getComputedStyle(n,'::before').display),'none');
    await page.locator('.care-saved-actions [data-basket-open]').click();await page.locator('[data-compare-report]').waitFor();await page.locator('[data-compare-report]').click();await checkDownloads();
+   await page.goBack();await page.waitForFunction(()=>document.body.dataset.careWorkspace==='saved');
+   while(await page.locator('#careSavedItems [data-care-basket]').count())await page.locator('#careSavedItems [data-care-basket]').first().click();
+   assert.ok(await page.locator('.care-saved-actions [data-basket-open]').isVisible());assert.ok(await page.locator('.care-saved-actions [data-basket-open]').isDisabled());assert.ok(await page.locator('.care-saved-actions [data-route-edit]').isDisabled());
+
   }
   if(c.action==='search-state-return'){
    await page.locator('#list .row').first().waitFor();
