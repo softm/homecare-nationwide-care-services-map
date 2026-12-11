@@ -259,7 +259,8 @@
         bar.querySelector('[data-route-edit]').disabled = !selected.length;
         bar.querySelector('[data-basket-clear]').hidden = !selected.length;
         bar.querySelector('.care-saved-empty').hidden = !!selected.length;
-        bar.querySelector('.care-saved-actions').hidden = routePanel || !selected.length;
+        bar.querySelector('.care-saved-actions').hidden = routePanel;
+        bar.querySelector(routePanel?'.care-route-actions':'.care-saved-actions').append(bar.querySelector('[data-route-report]'));
         if (bar.querySelector('.care-insights')) bar.querySelector('.care-insights').hidden = routePanel || !selected.length; // SOFTM-CARE-INSIGHTS 날짜:20260910 : 빈 비교함과 경로 편집에서는 설명 영역을 감춤
         bar.querySelector('.care-route-actions').hidden = !routePanel;
         bar.querySelector('[data-route-run]').disabled = !selected.length || selected.length > 16 || !originState.origin || originState.phase === 'loading' || busy();

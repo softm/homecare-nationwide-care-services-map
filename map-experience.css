@@ -947,3 +947,8 @@ body.stitch-desktop.care-map-page .row .care-row-save-group > button[aria-presse
 .vacancy-switch[hidden]{display:none!important}
 
 .care-report-dialog>[data-close]{display:flex;margin:16px auto 0}
+
+.care-saved-actions:not([hidden]),.care-route-actions:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.care-saved-footer [data-route-report]::before{display:none}
+.care-saved-footer :is(.care-saved-actions,.care-route-actions)>button{min-width:0;padding:10px 6px;white-space:nowrap;min-height:44px}
+.care-saved-footer button:disabled{background:#eef2f6;color:#66798a;border-color:#dce5ee;cursor:default;opacity:.65}
