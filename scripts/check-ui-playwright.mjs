@@ -61,6 +61,8 @@ const cases=[
  {name:'cost-profile',url:'care-compare.html',seed:true,user:'personal',recipient:true},
  {name:'comparison',url:'care-compare.html',seed:true},
  {name:'report-download-options',action:'report-download-options',url:'index.html?type=daycare&mode=list&workspace=saved',seed:true},
+ {name:'list-default-location',action:'list-default-location',url:'index.html?type=daycare&mode=list'},
+ {name:'list-default-location-denied',action:'list-default-location-denied',url:'index.html?type=daycare&mode=list'},
  {name:'popup-scroll-sync',action:'popup-scroll-sync',url:`index.html?type=daycare&mode=map&institution=${rows[0].i}`},
  ...['map','list'].map(mode=>({name:`direct-saved-return-${mode}`,action:'saved-direct-return',url:`index.html?type=daycare&mode=${mode}&workspace=saved`})),
  {name:'search-state-return',action:'search-state-return',url:'index.html?type=daycare&mode=list&lat=37.5663&lng=126.9018&z=14'},
@@ -137,6 +139,7 @@ async function run(c,width){
  const context=await browser.newContext({viewport:{width,height:Number(process.env.AUDIT_HEIGHT)||(width<600?844:960)},locale:'ko-KR',serviceWorkers:'block',geolocation:c.type==='short-stay'?{latitude:37.536,longitude:127.067}:{latitude:37.5663,longitude:126.9018},permissions:['geolocation'],reducedMotion:'reduce'}); // SOFTM-CANDIDATE-FACTS 날짜:20261121 : 단기보호는 공개 기관이 있는 광진구에서 실제 카드 검증
  if(c.action!=='pwa-first')await context.addInitScript(()=>localStorage.setItem('hannunPwaGuideSeen:v1','1')); // SOFTM-REPORT-AUDIT 날짜:20261211 : 기능 회귀 검사는 설치 안내를 읽은 기존 사용자 조건
 
+ if(c.action==='list-default-location-denied')await context.clearPermissions();
  const page=await context.newPage();page.setDefaultTimeout(12000);
  const errors=[];page.on('pageerror',e=>errors.push(String(e.message).slice(0,240)));
  await context.addInitScript(({seed,rows,record,user,freshType})=>{
@@ -216,6 +219,12 @@ async function run(c,width){
    while(await page.locator('#careSavedItems [data-care-basket]').count())await page.locator('#careSavedItems [data-care-basket]').first().click();
    assert.ok(await page.locator('.care-saved-actions [data-basket-open]').isVisible());assert.ok(await page.locator('.care-saved-actions [data-basket-open]').isDisabled());assert.ok(await page.locator('.care-saved-actions [data-route-edit]').isDisabled());
 
+  }
+  if(c.action==='list-default-location'){
+   await page.waitForFunction(()=>document.querySelector('#city').value&&document.querySelectorAll('#list .row').length>0,null,{timeout:30000});assert.equal(await page.locator('#sort').inputValue(),'distance');assert.ok((await page.locator('#province').inputValue()).includes('서울'));
+  }
+  if(c.action==='list-default-location-denied'){
+   await page.locator('#list .row').first().waitFor({timeout:30000});assert.equal(await page.locator('#city').inputValue(),'');
   }
   if(c.action==='search-state-return'){
    await page.locator('#list .row').first().waitFor();
