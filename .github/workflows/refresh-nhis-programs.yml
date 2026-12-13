@@ -1,0 +1,113 @@
+name: Refresh NHIS programs by service
+run-name: NHIS 프로그램 급여별 재수집 · 배치 ${{ inputs.limit }}곳
+# SOFTM-PROGRAM-SERVER 날짜:20261213 : 프로그램만 서버에서 보완하며 성공 자료를 먼저 게시하고 다음 배치를 연결
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 이번 배치 기관 수 (최대 1000)
+        default: '500'
+        required: true
+        type: string
+      continue_batches:
+        description: 저장·배포 확인 후 남은 기관 자동 계속
+        default: true
+        type: boolean
+permissions:
+  contents: write
+  actions: write
+  pages: write
+concurrency:
+  group: nhis-static-refresh
+  cancel-in-progress: false
+jobs:
+  programs:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: 프로그램 수집 회귀 검사
+        run: |
+          python scripts/test_nhis_programs.py
+          python scripts/test_nhis_program_batch.py
+      - name: 급여별 프로그램 원문 수집
+        env:
+          BATCH_LIMIT: ${{ inputs.limit }}
+        run: python -u scripts/refresh_nhis_programs.py --limit "$BATCH_LIMIT" --workers 3 --max-seconds 900
+      - name: 프로그램 검색 인덱스와 데이터 검증
+        run: |
+          python scripts/build_nhis_facility_filter_index.py
+          python scripts/validate_nhis_static.py
+          npm run check:facility-filters
+      - name: 검증된 서버 데이터 커밋과 푸시
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          python - <<'PY'
+          import collections, datetime, os, subprocess
+          from pathlib import Path
+          roots = ['data/nhis/details', 'data/nhis/checkpoints/programs-v1.json', 'data/nhis/facility-filter-index.json.gz', 'source-data/nhis/programs']
+          assert not subprocess.check_output(['git', 'diff', '--cached', '--name-only']).strip()
+          changed = subprocess.check_output(['git', 'diff', '--name-only', '-z', '--', *roots]).split(b'\0')
+          added = subprocess.check_output(['git', 'ls-files', '--others', '--exclude-standard', '-z', '--', *roots]).split(b'\0')
+          groups = collections.defaultdict(list)
+          for raw in sorted(set(changed + added)):
+              if not raw: continue
+              p = Path(os.fsdecode(raw))
+              assert p.is_file() and p.name != '.DS_Store' and p.stat().st_size < 31457280
+              groups[str(p.parent)].append(str(p))
+          date = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).strftime('%Y%m%d')
+          for parent, files in sorted(groups.items()):
+              subprocess.run(['git', 'add', '--', *files], check=True)
+              staged = subprocess.check_output(['git', 'diff', '--cached', '--name-only']).decode().splitlines()
+              assert {str(Path(p).parent) for p in staged} == {parent}
+              subprocess.run(['git', 'commit', '-m', date + '_' + parent.replace('/', '_') + '_급여별프로그램_서버수집'], check=True)
+          PY
+          for attempt in 1 2 3; do
+            git fetch origin "$GITHUB_REF_NAME"
+            git rebase "origin/$GITHUB_REF_NAME"
+            if git push origin "HEAD:$GITHUB_REF_NAME"; then exit 0; fi
+          done
+          exit 1
+      - name: 데이터 제공 사이트 배포 요청 및 확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq .status
+          python - <<'PY'
+          import json, time, requests
+          from pathlib import Path
+          local = json.loads(Path('data/nhis/checkpoints/programs-v1.json').read_text())
+          url = 'https://softm.github.io/homecare-nationwide-care-services-map/data/nhis/checkpoints/programs-v1.json'
+          for attempt in range(45):
+              try:
+                  response = requests.get(url, params={'run': local['updatedAt'], 'attempt': attempt}, timeout=10)
+                  if response.ok and response.json().get('updatedAt') == local['updatedAt']:
+                      print('운영 데이터 게시 확인:', local['completedInstitutions'], '/', local['totalInstitutions'])
+                      break
+              except (requests.RequestException, ValueError):
+                  pass
+              time.sleep(10)
+          else:
+              raise RuntimeError('커밋은 저장됐지만 운영 데이터 게시를 확인하지 못했습니다. 다음 배치는 시작하지 않습니다.')
+          PY
+      - name: 남은 프로그램 배치 연속 실행
+        if: inputs.continue_batches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(python -c "import json; print(json.load(open('data/nhis/checkpoints/programs-v1.json'))['status'])")
+          if [ "$state" = running ]; then
+            gh workflow run refresh-nhis-programs.yml --ref "$GITHUB_REF_NAME" -f limit=500 -f continue_batches=true
+          else
+            echo "프로그램 수집 상태: $state"
+          fi
