@@ -1,3 +1,5 @@
+import {createShare,listShares,changeShare,visitShare,resolveFamily,cleanActivity} from './share-activity.mjs';
+import {guestRecords} from './guest-records.mjs';
 import {inboxInstitutions,inboxList,updateInbox,receiverSettings} from './consultation-inbox.mjs';
 import {saveConsultation,consultationNotification,listConsultations,cleanConsultations} from './consultations.mjs';
 import {managedFacts,changeFacts,enrollPilot,pilotDashboard,publicFacts} from '../../homecare-service-facts.mjs'; // SOFTM-KEY 날짜:20261121 : 기존 회원 인증에 시범운영 항목 권한 연결
@@ -143,7 +145,7 @@ export async function completeDeletion(env,userId,accountDelete) {
  const tasks=[sql(env.INSTITUTIONS_DB,'DELETE FROM registration_events WHERE registration_id IN(SELECT id FROM member_registrations WHERE user_id=?) OR actor_id=?',userId,userId),sql(env.INSTITUTIONS_DB,'DELETE FROM member_registrations WHERE user_id=?',userId),sql(env.INSTITUTIONS_DB,'DELETE FROM member_document_deletions WHERE user_id=?',userId)];
  if(accountDelete)tasks.push(sql(env.INSTITUTIONS_DB,"UPDATE institution_memberships SET status='revoked',updated_at=datetime('now') WHERE user_id=?",userId));
  await env.INSTITUTIONS_DB.batch(tasks);
- await env.DB.batch([sql(env.DB,'DELETE FROM shares WHERE user_id=?',userId),sql(env.DB,'DELETE FROM workspaces WHERE user_id=?',userId),sql(env.DB,'DELETE FROM care_recipients WHERE user_id=?',userId),sql(env.DB,'DELETE FROM consultation_receivers WHERE user_id=?',userId),sql(env.DB,'DELETE FROM sessions WHERE user_id=?',userId),...(accountDelete?[sql(env.DB,'DELETE FROM users WHERE id=?',userId)]:[]),sql(env.DB,'DELETE FROM deletion_jobs WHERE user_id=?',userId)]);
+ await env.DB.batch([sql(env.DB,'DELETE FROM share_activity WHERE user_id=?',userId),sql(env.DB,'DELETE FROM shares WHERE user_id=?',userId),sql(env.DB,'DELETE FROM workspaces WHERE user_id=?',userId),sql(env.DB,'DELETE FROM care_recipients WHERE user_id=?',userId),sql(env.DB,'DELETE FROM consultation_receivers WHERE user_id=?',userId),sql(env.DB,'DELETE FROM sessions WHERE user_id=?',userId),...(accountDelete?[sql(env.DB,'DELETE FROM users WHERE id=?',userId)]:[]),sql(env.DB,'DELETE FROM deletion_jobs WHERE user_id=?',userId)]);
 }
 async function requestDeletion(request,env,user,accountDelete) {
  const body=await jsonBody(request,10000);
@@ -153,6 +155,7 @@ async function requestDeletion(request,env,user,accountDelete) {
  await completeDeletion(env,user.id,accountDelete);
  return output({deleted:true},200,{'Set-Cookie':cookie(env)});
 }
+async function activitySession(request,env,mutate){if(!token(request,env))return null;try{return await session(request,env,{csrf:mutate});}catch(e){if(e.code==='authentication_required')return null;throw e;}}
 async function route(request,env) {
  const url=new URL(request.url),path=url.pathname,mutate=!['GET','HEAD','OPTIONS'].includes(request.method);
  if(path==='/health')return output({service:'homecare-members',status:'ok',billingEnabled:false});
@@ -162,6 +165,19 @@ async function route(request,env) {
  if(path==='/api/consultation-requests'&&request.method==='POST'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await saveConsultation(request,env,user,await jsonBody(request,14000)),201);}
  if(path==='/api/consultation-requests/notification'&&request.method==='POST'){if(token(request,env))await session(request,env,{csrf:true});const body=await jsonBody(request,1000);if(!['start','finish'].includes(body.action))fail('invalid_notification','요청을 확인해 주세요.');return output(await consultationNotification(request,env,body,body.action));}
  if(path==='/api/admin/consultation-requests'&&request.method==='GET'){await admin(request,env);return output(await listConsultations(env));}
+ // Share activity uses the existing account session or a separate guest capability.
+ if(path.startsWith('/api/activity/shares')){
+  const user=await activitySession(request,env,mutate);
+  if(path==='/api/activity/shares'&&request.method==='GET')return output(await listShares(request,env,user));
+  if(path==='/api/activity/shares'&&request.method==='POST')return output(await createShare(request,env,user,await jsonBody(request)),201);
+  const shareId=path.match(/^\/api\/activity\/shares\/([a-f0-9-]{36})$/i)?.[1];
+  if(shareId&&['PATCH','DELETE'].includes(request.method))return output(await changeShare(request,env,user,shareId,request.method==='PATCH'?await jsonBody(request,1000):{}));
+ }
+ if(path==='/api/activity/visit'&&request.method==='POST')return output(await visitShare(request,env,await jsonBody(request,1000)));
+ if(path==='/api/guest/records'&&['GET','PUT'].includes(request.method)){
+  await activitySession(request,env,mutate);
+  return output(await guestRecords(request,env,mutate?await jsonBody(request):null));
+ }
  if(path==='/api/auth/providers'&&request.method==='GET')return output(await providerPublicStates(env));
  if(path==='/api/auth/signup'&&request.method==='POST')return signup(request,env);
  if(path==='/api/auth/login'&&request.method==='POST')return login(request,env);
@@ -181,7 +197,7 @@ async function route(request,env) {
  if(path==='/api/me/shares'&&request.method==='GET') {const user=await session(request,env,{complete:true});return output((await sql(env.DB,'SELECT id,expires_at,created_at,viewed_at FROM shares WHERE user_id=? ORDER BY created_at DESC',user.id).all()).results);}
  if(path==='/api/me/shares'&&request.method==='POST') {const user=await session(request,env,{complete:true,csrf:true}),body=await jsonBody(request),snapshot=shareSnapshot(body),secret=random(),sid=id();await sql(env.DB,'INSERT INTO shares(id,token_hash,user_id,payload,expires_at,created_at) VALUES(?,?,?,?,?,?)',sid,await sha(secret),user.id,JSON.stringify(snapshot),now()+AGE,now()).run();return output({id:sid,url:`${env.WEB_ORIGIN}/care-share.html#${secret}`,expiresAt:now()+AGE},201);}
  if((match=path.match(/^\/api\/me\/shares\/([\w-]+)$/))&&request.method==='DELETE') {const user=await session(request,env,{complete:true,csrf:true});await sql(env.DB,'DELETE FROM shares WHERE id=? AND user_id=?',match[1],user.id).run();return output({revoked:true});}
- if(path==='/api/shared'&&request.method==='POST') {await rateLimit(request,env,'share',60);const body=await jsonBody(request,10000),row=await sql(env.DB,'SELECT * FROM shares WHERE token_hash=? AND expires_at>?',await sha(String(body.token||'')),now()).first();if(!row)fail('share_expired','공유가 만료되었거나 중단되었습니다.',404);await sql(env.DB,'UPDATE shares SET viewed_at=? WHERE id=?',now(),row.id).run();return output({...JSON.parse(row.payload),expiresAt:row.expires_at});}
+ if(path==='/api/shared'&&request.method==='POST') {await rateLimit(request,env,'share',60);const body=await jsonBody(request,10000),activity=await resolveFamily(request,env,body);if(activity)return output(activity);const row=await sql(env.DB,'SELECT * FROM shares WHERE token_hash=? AND expires_at>?',await sha(String(body.token||'')),now()).first();if(!row)fail('share_expired','공유가 만료되었거나 중단되었습니다.',404);await sql(env.DB,'UPDATE shares SET viewed_at=? WHERE id=?',now(),row.id).run();return output({...JSON.parse(row.payload),expiresAt:row.expires_at});}
  if(path==='/api/registrations'&&['GET','POST'].includes(request.method)){const user=await session(request,env,{csrf:mutate});if(user.kind!=='institution')fail('institution_account_required','기관회원으로 로그인해 주세요.',403);return output(request.method==='GET'?await listRegistrations(env,user):await saveRegistration(env,user,await jsonBody(request,15000)));}
  if((match=path.match(/^\/api\/registrations\/([\w-]+)\/(document|submit)$/))) {const user=await session(request,env,{csrf:mutate});if(match[2]==='document'&&request.method==='POST')return output(await uploadDocument(request,env,user,match[1]));if(match[2]==='document'&&request.method==='GET')return downloadDocument(env,user,match[1]);if(match[2]==='submit'&&request.method==='POST')return output(await submitRegistration(env,user,match[1],await jsonBody(request,10000)));}
  if(path==='/api/admin/registrations'&&request.method==='GET')return output(await listRegistrations(env,await admin(request,env),true));
@@ -224,11 +240,12 @@ export async function handleRequest(request,env) {
  /** SOFTM-GUARDIAN END */
  const headers=new Headers(response.headers),origin=request.headers.get('Origin');
  headers.set('Cache-Control','no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');headers.set('Vary','Origin');
- if(origin&&allowedOrigin(origin,env)){headers.set('Access-Control-Allow-Origin',origin);headers.set('Access-Control-Allow-Credentials','true');headers.set('Access-Control-Allow-Headers','Content-Type, X-CSRF-Token, If-Match');headers.set('Access-Control-Allow-Methods','GET, POST, PUT, PATCH, DELETE, OPTIONS');}
+ if(origin&&allowedOrigin(origin,env)){headers.set('Access-Control-Allow-Origin',origin);headers.set('Access-Control-Allow-Credentials','true');headers.set('Access-Control-Allow-Headers','Content-Type, X-CSRF-Token, If-Match, X-Care-Guest');headers.set('Access-Control-Allow-Methods','GET, POST, PUT, PATCH, DELETE, OPTIONS');}
  return new Response(response.body,{status:response.status,headers});
 }
 export async function handleScheduled(env) {
  await cleanConsultations(env);
+ await cleanActivity(env);
  await env.DB.batch([sql(env.DB,'DELETE FROM sessions WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM oauth_states WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM auth_codes WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM shares WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM rate_limits WHERE expires_at<?',now())]);
  for(const job of (await sql(env.DB,'SELECT * FROM deletion_jobs LIMIT 20').all()).results){try{await completeDeletion(env,job.user_id,Boolean(job.account_delete));}catch{ /* 다음 실행에서 재시도하며 개인정보를 로그에 남기지 않습니다. */ }}
  for(const job of (await sql(env.INSTITUTIONS_DB,'SELECT * FROM member_document_deletions LIMIT 50').all()).results){try{await fileStorage(env,'DOCUMENTS').delete(job.r2_key);await sql(env.INSTITUTIONS_DB,'DELETE FROM member_document_deletions WHERE r2_key=?',job.r2_key).run();}catch{}} // SOFTM-SUPABASE-STORAGE 날짜:20261121 : 저장소 장애 시 대기열을 남겨 다음 실행에서 재시도
