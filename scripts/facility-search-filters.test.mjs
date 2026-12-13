@@ -10,24 +10,28 @@ const index = JSON.parse(gunzipSync(fs.readFileSync(new URL('../data/nhis/facili
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('요양시설 상세검색 인덱스는 공개 상세자료의 실제 조건만 제공한다', () => {
-  const expected = {
-    'facility-waitlist': 1562,
-    'facility-male-majority': 194,
-    'facility-female-majority': 5937,
-    'program-cognitive-function': 1138,
-    'program-cognitive-stimulation': 62,
-    'program-reality-orientation': 98,
-    'program-exercise-assistance': 22,
-    'program-exercise-therapy': 110,
-    'program-music': 3165,
-    'program-family': 933,
-    'facility-dining-wash': 5162,
-  };
-  assert.deepEqual(index.totals, expected);
-  assert.equal(index.coverage.genderCurrent, 6241);
-  assert.equal(index.coverage.waitlist, 3847);
-  assert.equal(index.coverage.programs, 6452);
-  assert.ok(index.recordCount > 6000);
+  // Live collection changes counts. The --check step compares the entire
+  // index with current source documents; here verify its schema and totals.
+  const features = [
+    'facility-waitlist', 'facility-male-majority', 'facility-female-majority',
+    'program-cognitive-function', 'program-cognitive-stimulation',
+    'program-reality-orientation', 'program-exercise-assistance',
+    'program-exercise-therapy', 'program-music', 'program-family',
+    'facility-dining-wash',
+  ];
+  assert.deepEqual(index.features, features);
+  assert.deepEqual(Object.keys(index.totals).sort(), [...features].sort());
+  assert.equal(index.recordCount, Object.keys(index.records).length);
+  const facilityRows = JSON.parse(gunzipSync(fs.readFileSync(new URL('../data/care/facility.json.gz', import.meta.url))));
+  const institutionIds = new Set(facilityRows.map(row => String(row.i)));
+  for (const [id, mask] of Object.entries(index.records)) {
+    assert.ok(institutionIds.has(id), `unknown institution: ${id}`);
+    assert.ok(Number.isInteger(mask) && mask > 0 && mask < (1 << features.length), id);
+  }
+  for (const key of ['genderCurrent', 'waitlist', 'programs']) {
+    const count = index.coverage[key] ?? 0;
+    assert.ok(Number.isInteger(count) && count >= 0 && count <= institutionIds.size, key);
+  }
   for (const [key, total] of Object.entries(index.totals)) {
     const bit = 1 << index.features.indexOf(key);
     assert.equal(Object.values(index.records).filter(mask => mask & bit).length, total, key);
