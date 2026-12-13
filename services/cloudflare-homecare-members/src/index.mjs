@@ -1,3 +1,4 @@
+import {inboxInstitutions,inboxList,updateInbox,receiverSettings} from './consultation-inbox.mjs';
 import {saveConsultation,consultationNotification,listConsultations,cleanConsultations} from './consultations.mjs';
 import {managedFacts,changeFacts,enrollPilot,pilotDashboard,publicFacts} from '../../homecare-service-facts.mjs'; // SOFTM-KEY 날짜:20261121 : 기존 회원 인증에 시범운영 항목 권한 연결
 /** SOFTM-MEMBERS START 날짜:20261120 : 돌봄한눈 전용 인증·회원 기록·기관 가입 API */
@@ -142,7 +143,7 @@ export async function completeDeletion(env,userId,accountDelete) {
  const tasks=[sql(env.INSTITUTIONS_DB,'DELETE FROM registration_events WHERE registration_id IN(SELECT id FROM member_registrations WHERE user_id=?) OR actor_id=?',userId,userId),sql(env.INSTITUTIONS_DB,'DELETE FROM member_registrations WHERE user_id=?',userId),sql(env.INSTITUTIONS_DB,'DELETE FROM member_document_deletions WHERE user_id=?',userId)];
  if(accountDelete)tasks.push(sql(env.INSTITUTIONS_DB,"UPDATE institution_memberships SET status='revoked',updated_at=datetime('now') WHERE user_id=?",userId));
  await env.INSTITUTIONS_DB.batch(tasks);
- await env.DB.batch([sql(env.DB,'DELETE FROM shares WHERE user_id=?',userId),sql(env.DB,'DELETE FROM workspaces WHERE user_id=?',userId),sql(env.DB,'DELETE FROM care_recipients WHERE user_id=?',userId),sql(env.DB,'DELETE FROM sessions WHERE user_id=?',userId),...(accountDelete?[sql(env.DB,'DELETE FROM users WHERE id=?',userId)]:[]),sql(env.DB,'DELETE FROM deletion_jobs WHERE user_id=?',userId)]);
+ await env.DB.batch([sql(env.DB,'DELETE FROM shares WHERE user_id=?',userId),sql(env.DB,'DELETE FROM workspaces WHERE user_id=?',userId),sql(env.DB,'DELETE FROM care_recipients WHERE user_id=?',userId),sql(env.DB,'DELETE FROM consultation_receivers WHERE user_id=?',userId),sql(env.DB,'DELETE FROM sessions WHERE user_id=?',userId),...(accountDelete?[sql(env.DB,'DELETE FROM users WHERE id=?',userId)]:[]),sql(env.DB,'DELETE FROM deletion_jobs WHERE user_id=?',userId)]);
 }
 async function requestDeletion(request,env,user,accountDelete) {
  const body=await jsonBody(request,10000);
@@ -202,6 +203,13 @@ async function route(request,env) {
   if(match[3]==='service-facts'&&request.method==='PUT')return output(await changeFacts(env.INSTITUTIONS_DB,match[2],user,await jsonBody(request,20000),operator));
  }
  // SOFTM-KEY END
+ if(path==='/api/institution-inbox'&&request.method==='GET')return output(await inboxInstitutions(env,await session(request,env,{complete:true})));
+ if((match=path.match(/^\/api\/institution-inbox\/([^/]+)(?:\/(receivers|[a-f0-9-]{36}))?$/i))){
+  const user=await session(request,env,{complete:true,csrf:mutate}),institutionId=decodeURIComponent(match[1]);
+  if(!match[2]&&request.method==='GET')return output(await inboxList(env,user,institutionId,url));
+  if(match[2]==='receivers'&&['GET','PUT'].includes(request.method))return output(await receiverSettings(env,user,institutionId,mutate?await jsonBody(request,2000):null));
+  if(match[2]&&request.method==='PATCH')return output(await updateInbox(env,user,institutionId,match[2],await jsonBody(request,1000)));
+ }
  if(path.startsWith('/api/institutions/')) {const user=await session(request,env,{complete:true,csrf:mutate});if(user.kind!=='institution')fail('institution_account_required','기관회원으로 로그인해 주세요.',403);if(path==='/api/institutions/claim')fail('registration_required','기관 가입 화면에서 증빙과 함께 신청해 주세요.',403);if(!env.INSTITUTIONS)fail('service_unavailable','기관 서비스에 연결하지 못했습니다.',503);const headers=new Headers(request.headers);headers.set('Authorization',`Bearer ${token(request,env)}`);headers.delete('Cookie');return env.INSTITUTIONS.fetch(new Request(`https://institution.internal${path}${url.search}`,{method:request.method,headers,body:mutate?request.body:undefined,duplex:'half'}));}
  fail('not_found','요청한 기능을 찾지 못했습니다.',404);
 }
