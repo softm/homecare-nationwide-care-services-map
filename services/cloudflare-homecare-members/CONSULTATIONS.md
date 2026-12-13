@@ -28,3 +28,13 @@ Web3Forms 공개 키 방식은 브라우저 발송을 사용합니다. 별도 �
 5. 운영 환경에서 승인된 테스트 접수 1건의 DB 저장, Web3Forms 성공 응답, 운영자 수신함 도착을 각각 확인합니다. 로컬 모의 메일 테스트는 실제 수신 검증을 대체하지 않습니다.
 
 로컬 자동 테스트: `npm test` (서버), 웹 저장소 `node --test tests/consultation-request.test.mjs`.
+
+## 기관 상담 수신함 (2026-12-14)
+
+- `0005_consultation_inbox.sql`은 별도 동의 버전 `institution-consultation-20261214`와 `institutionConsent:true`로 접수한 건만 기관 수신함에 연결합니다. 기존 접수건은 자동 이관하지 않습니다. 접수 저장과 수신함 연결은 한 DB batch에서 처리합니다.
+- 연결키는 `institution_id`입니다. 같은 기관의 급여유형은 원문에 별도로 보존합니다. 권한은 `INSTITUTIONS_DB.institution_memberships`의 승인된 owner/editor와 정지되지 않은 기관을 매 요청 검증합니다. 가입·기관기호 입력만으로 열람할 수 없습니다.
+- `GET /api/institution-inbox`: 승인 기관별 총수·새 상담 수·최신 순번. 신청인 개인정보는 포함하지 않습니다.
+- `GET /api/institution-inbox/:institutionId?status=all&before=:seq`: 50건 단위 수신함. `PATCH /:requestId`로 read/in_progress/completed 변경. 변경은 세션 CSRF 검증을 거칩니다.
+- `GET/PUT /api/institution-inbox/:institutionId/receivers`: 담당자별 수신 휴대폰 저장. **TODO: 사용자 요청으로 문자 발송은 제외. 현재 smsReady=false, 활성화 요청은 거부하며 실제 문자 발송 코드는 없음.**
+- 웹·앱이 열린 동안 공통 웹 셸에서 신규 순번을 확인합니다(전면 약 20초, 백그라운드 약 60초, 브라우저 절전으로 지연될 수 있음). 초기 접속은 기준값만 설정하며 기존 건을 새 알림으로 반복하지 않습니다. 시스템 알림은 기기별 명시적 허용 후 일반 문구만 표시합니다. 앱 종료 상태 원격 푸시는 이번 범위가 아닙니다.
+- `dolbomhannun/scripts/serve-local.py`는 loopback Host/Origin과 두 POST 경로만 허용하는 비회원 접수 프록시를 제공합니다. 운영 쿠키·토큰을 복사하지 않습니다. 로컬 회원 API 인증 설정은 그대로 유지합니다.
