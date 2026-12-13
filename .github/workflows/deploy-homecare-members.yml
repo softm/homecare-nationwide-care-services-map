@@ -42,9 +42,23 @@ jobs:
         working-directory: services/cloudflare-homecare-members
         run: npm run check
 
+      - name: Record D1 recovery bookmark and current schema
+        working-directory: services/cloudflare-homecare-members
+        run: |
+          npx wrangler d1 time-travel info DB --json
+          npx wrangler d1 execute DB --remote --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name" --json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
       - name: Apply members D1 migrations
         working-directory: services/cloudflare-homecare-members
         run: npx wrangler d1 migrations apply DB --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      - name: Verify consultation schema
+        working-directory: services/cloudflare-homecare-members
+        run: npx wrangler d1 execute DB --remote --command "SELECT name FROM sqlite_master WHERE name='consultation_requests'; PRAGMA foreign_key_list(consultation_requests);" --json
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
