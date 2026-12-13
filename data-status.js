@@ -363,6 +363,53 @@ async function loadWorkflowRuns() {
   }
 }
 
+// Published counts and live execution are intentionally separate.
+export function programRunState(checkpoint, run) {
+  if (run && ['in_progress', 'queued', 'waiting', 'pending', 'requested'].includes(run.status)) return { label: '서버 수집·검증·게시 진행 중', tone: 'running' };
+  if (run?.status === 'completed' && run.conclusion !== 'success') return { label: '서버 실행 중단 · 로그 확인 필요', tone: 'error' };
+  if (!checkpoint) return { label: '게시 진행률 확인 불가', tone: 'warn' };
+  if (checkpoint.status === 'completed' && checkpoint.remainingInstitutions === 0) return { label: '전체 수집 완료', tone: 'good' };
+  if (checkpoint.status === 'paused' || checkpoint.status === 'completed_with_failures') return { label: '수집 중단 · 실패 내역 확인 필요', tone: 'warn' };
+  return { label: run ? '다음 배치 연결 대기' : '서버 실행 상태 확인 불가', tone: 'warn' };
+}
+let programTimer = 0;
+async function loadProgramStatus() {
+  window.clearTimeout(programTimer);
+  const [checkpointResult, runsResult] = await Promise.allSettled([
+    fetchJson('data/nhis/checkpoints/programs-v1.json'),
+    fetchJson(GITHUB_RUNS_URL.replace('refresh-nhis-static.yml', 'refresh-nhis-programs.yml'))
+  ]);
+  const checkpoint = checkpointResult.status === 'fulfilled' ? checkpointResult.value : null;
+  const run = runsResult.status === 'fulfilled' ? runsResult.value.workflow_runs?.[0] : null;
+  const state = programRunState(checkpoint, run);
+  const card = document.getElementById('programStatus');
+  card.replaceChildren(badge(state.label, state.tone));
+  if (checkpoint) {
+    const rate = percentOf(checkpoint.completedInstitutions, checkpoint.totalInstitutions);
+    const progress = document.createElement('progress');
+    progress.max = 100;
+    progress.value = rate ?? 0;
+    progress.setAttribute('aria-label', '운영 게시 완료 기관 비율');
+    card.append(createElement('p', '', `운영 게시 완료 ${formatNumber(checkpoint.completedInstitutions)} / ${formatNumber(checkpoint.totalInstitutions)}곳 · ${rate ?? '—'}%`), progress);
+    card.append(createElement('p', '', `급여종류 ${formatNumber(checkpoint.completedServices)} / ${formatNumber(checkpoint.totalServices)}개 · 남은 기관 ${formatNumber(checkpoint.remainingInstitutions)}곳`));
+    card.append(createElement('p', '', `현재 실패 기록 ${formatNumber(Object.keys(checkpoint.failures || {}).length)}개 급여 · 재시도 한도 초과 ${formatNumber(checkpoint.blockedServices)}개`));
+    card.append(createElement('p', 'table-note', `최근 게시 ${formatKoreanDate(checkpoint.updatedAt)} · 500곳씩 검증·게시 후 전체 완료까지 자동 연결`));
+    const failures = Object.entries(checkpoint.failures || {});
+    if (failures.length) {
+      const details = createElement('details');
+      details.append(createElement('summary', '', '실패 내역 보기'));
+      for (const [key, value] of failures) details.append(createElement('p', '', `${key} · ${value.attempts ?? '—'}회 · ${value.lastError || '오류 내용 없음'}`));
+      card.append(details);
+    }
+  }
+  if (run) {
+    const link = createElement('a', 'text-link', `최근 실행 #${run.run_number} · ${normalizeWorkflowRun(run).status}`);
+    link.href = `https://github.com/softm/homecare-nationwide-care-services-map/actions/runs/${Number(run.id)}`;
+    card.append(link);
+  }
+  programTimer = window.setTimeout(() => { if (!document.hidden) loadProgramStatus(); }, AUTO_REFRESH_MS);
+}
+
 let refreshing = false;
 async function refreshAll() {
   if (refreshing) return;
@@ -378,7 +425,7 @@ async function refreshAll() {
     document.getElementById('publishStateLabel').textContent = '자료 확인 실패';
     document.getElementById('publishedAt').textContent = '잠시 후 최신 상태 확인을 다시 눌러 주세요.';
   });
-  await Promise.allSettled([published, loadWorkflowRuns()]);
+  await Promise.allSettled([published, loadWorkflowRuns(), loadProgramStatus()]);
   button.disabled = false;
   button.textContent = '최신 상태 확인';
   refreshing = false;
@@ -387,7 +434,7 @@ async function refreshAll() {
 if (typeof document !== 'undefined') {
   document.getElementById('refreshStatus')?.addEventListener('click', refreshAll);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !workflowTimer) loadWorkflowRuns();
+    if (!document.hidden) { loadWorkflowRuns(); loadProgramStatus(); }
   });
   refreshAll();
 }
