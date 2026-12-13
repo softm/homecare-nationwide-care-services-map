@@ -30,7 +30,7 @@ def main():
     catalog = read(DATA / "catalog.json")
     evaluations = read(DATA / "evaluations.json")
     assert manifest.get("schemaVersion") == 1, "manifest schemaVersion이 1이 아닙니다."
-    assert manifest.get("detailProfile") == "official-page-tabs-11-14-19-v1", "공단 화면 보완 상세 규격이 아닙니다." # SOFTM-NHIS-OFFICIAL-PAGE 날짜:20260903 : 예전 상세 규격의 배포를 차단
+    assert manifest.get("detailProfile") in {"official-page-tabs-11-14-19-v1", "official-page-tabs-11-14-17-19-v3"}, "공단 화면 보완 상세 규격이 아닙니다." # SOFTM-PROGRAM-SERVER 날짜:20261213 : 프로그램 원문 순환 보완 중에는 기존 상세와 새 규격을 함께 검증
     assert isinstance(manifest.get("completedShards"), list), "manifest completedShards가 없습니다."
     assert all(isinstance(manifest.get(key), int) for key in ("updatedCount", "unchangedCount", "failureCount")), "manifest 처리 건수 필드가 없습니다."
     # /** SOFTM-NHIS-GZIP START 날짜:20260903 : 배포 용량을 줄인 압축 상세의 수량·기관기호·내부 실패를 전체 검사 */

@@ -41,9 +41,9 @@ MAX_DAILY_CALLS = 900_000  # SOFTM-NHIS-API-LIMIT 날짜:20260903 : 운영계정
 SCHEMA_VERSION = 1
 
 # /** SOFTM-NHIS-OFFICIAL-PAGE START 날짜:20260903 : OpenAPI에 없는 기본정보·근속·CCTV도 공단 상세 화면과 같은 항목으로 보존 */
-OFFICIAL_DETAIL_TABS = (11, 14, 19)
-OFFICIAL_TAB_LABELS = {11: "기본정보", 14: "인력현황", 19: "CCTV현황"}
-DETAIL_PROFILE = "official-page-tabs-11-14-19-v1"
+OFFICIAL_DETAIL_TABS = (11, 14, 17, 19)
+OFFICIAL_TAB_LABELS = {11: "기본정보", 14: "인력현황", 17: "프로그램운영", 19: "CCTV현황"}
+DETAIL_PROFILE = "official-page-tabs-11-14-17-19-v3"
 # /** SOFTM-NHIS-OFFICIAL-PAGE END */
 
 PROVINCE_CODES = ["11", "26", "27", "28", "29", "30", "31", "36", "41", "43", "44", "46", "47", "48", "50", "51", "52"]  # SOFTM-NHIS-REGION-CODE 날짜:20260903 : 특별자치도 전환 뒤 강원·전북 기관이 목록 수집에서 누락되지 않도록 현행 시도코드 사용
@@ -462,6 +462,32 @@ def is_facility_service(service_code: str) -> bool:
     return service_code in {"A01", "A02", "A03", "A04", "A05", "B03", "B04", "C03", "C04", "S41"} or bool(re.fullmatch(r"[GHIM][3-9][1-9]", service_code))
 
 
+def official_programs(tables: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
+    """Preserve the complete schedule from the selected service's public table."""
+    for table in tables:
+        rows = table.get("rows", [])
+        if not rows:
+            continue
+        headers = [clean(c.get("text", "")).replace(" ", "") for c in rows[0].get("cells", [])]
+        if not all(label in headers for label in ("프로그램명", "주기(시간)", "장소")):
+            continue
+        result = []
+        for row in rows[1:]:
+            cells = row.get("cells", [])
+            if len(cells) != len(headers):
+                continue
+            values = {key: clean(cell.get("text", "")) for key, cell in zip(headers, cells)}
+            label = values.get("프로그램종류", "")
+            result.append({"type": {"인지기능향상": "1", "운동보조": "2", "기타": "3"}.get(label, label),
+                           "typeName": label, "name": values["프로그램명"],
+                           "targetCount": number(re.sub(r"[^0-9.]", "", values.get("대상(명)", ""))),
+                           "cycle": values["주기(시간)"], "place": values["장소"]})
+        # SOFTM-PROGRAM-SCOPE 날짜:20261213 : 원문의 명시적 빈 목록은 API 통합 프로그램으로 대체하지 않음
+        if result or any("데이터가 존재하지 않습니다" in clean(cell.get("text")) for row in rows[1:] for cell in row.get("cells", [])):
+            return result
+    return None
+
+
 def parse_official_detail_tab(page_html: str, tab: int, service_code: str) -> dict[str, Any]:
     parser = OfficialDetailTableParser()
     parser.feed(page_html)
@@ -473,6 +499,16 @@ def parse_official_detail_tab(page_html: str, tab: int, service_code: str) -> di
         "tab": tab, "label": OFFICIAL_TAB_LABELS[tab], "collectedAt": now_iso(),
         "lastModifiedDate": iso_date(changed_match.group(1)) if changed_match else "", "tables": tables,
     }
+    if tab == 17:
+        # /** SOFTM-PROGRAM-SCOPE START 날짜:20261213 : 전체 또는 다른 급여 응답이 선택 급여 자료로 저장되지 않게 확인 */
+        selected = re.search(r"\$\([\"']#search_type[\"']\)\.val\([\"']([^\"']*)[\"']\)", page_html)
+        if not selected or selected.group(1) != service_code:
+            raise ValueError("프로그램 원문의 선택 급여종류가 요청과 다릅니다.")
+        result["programs"] = official_programs(tables)
+        if result["programs"] is None:
+            raise ValueError("프로그램 원문에서 목록 또는 명시적 빈 결과를 확인하지 못했습니다.")
+        result["serviceCode"] = service_code
+        # /** SOFTM-PROGRAM-SCOPE END */
     if tab == 11:
         fields: dict[str, str] = {}
         for row in (tables[0].get("rows", []) if tables else []):
@@ -489,6 +525,8 @@ def request_official_detail_tab(session: requests.Session, institution_id: str, 
         "paymtVltClsfcTypeCd": "", "paymtVltClsfcTypeCdSusi": "", "paymtVltMgmtNo": "",
         "paymtVltMgmtNo2": "", "paymtVltMgmtNoOld": "", "showVlt": "Y", "vltMgmtYyyy": "",
     }
+    if tab == 17:
+        params["searchType"] = service_code
     last_error: Exception | None = None
     for attempt in range(4):
         try:
@@ -542,7 +580,10 @@ def fetch_detail(client: DataGoClient, institution: dict[str, Any], service_code
     failures.extend(official_failures)
     if official_page.get("tabs", {}).get("19"):
         sections["cctv"] = official_page["tabs"]["19"].get("tables", [])
-    unavailable = ["photos"] + ([] if sections.get("cctv") is not None else ["cctv"])
+    programs = official_page.get("tabs", {}).get("17", {}).get("programs")
+    if include_official_page:
+        sections["programs"] = programs  # SOFTM-PROGRAM-SCOPE 날짜:20261213 : 급여별 원문 실패를 기관 전체 API 프로그램으로 채우지 않음
+    unavailable = ["photos"] + ([] if sections.get("cctv") is not None else ["cctv"]) + ([] if sections.get("programs") is not None else ["programs"])
     # /** SOFTM-NHIS-OFFICIAL-PAGE END */
     return {
         "serviceCode": service_code, "collectedAt": now_iso(), "sections": sections,
@@ -559,6 +600,10 @@ def merge_detail_document(existing: dict[str, Any], institution: dict[str, Any],
     official_page = detail.get("officialPage", {})
     official_page["tabs"] = {**previous_tabs, **official_page.get("tabs", {})}
     detail["officialPage"] = official_page
+    programs = official_page.get("tabs", {}).get("17", {}).get("programs")
+    if programs is not None:
+        detail["sections"]["programs"] = programs
+        detail["unavailableSections"] = [item for item in detail.get("unavailableSections", []) if item != "programs"]  # SOFTM-PROGRAM-SCOPE 날짜:20261213 : 보존한 원문이 있으면 미수집 표시 해제
     if "19" in official_page["tabs"]:
         detail["sections"]["cctv"] = official_page["tabs"]["19"].get("tables", [])
         detail["unavailableSections"] = [item for item in detail["unavailableSections"] if item != "cctv"]
