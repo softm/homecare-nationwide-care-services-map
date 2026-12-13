@@ -323,3 +323,12 @@ npm run check:facility-filters
 <!-- SOFTM-NHIS-PUSH START 날짜:20260917 : 자동 수집 재실행과 동시 코드 반영의 실패 원인을 구분 -->
 자동 수집 재실행은 해당 브랜치의 최신 커밋에서 시작한다. 수집·검증 후 반영 직전에 원격 브랜치를 가져와 rebase하며, 푸시 경합은 최대 3회 시도한다. 충돌은 실패로 남기고 강제 푸시하지 않는다. 공공데이터 서버 연결 시간 초과는 수집 단계의 외부 접속 오류이며 Node.js 액션 런타임 경고와 구분한다.
 <!-- SOFTM-NHIS-PUSH END -->
+
+## 급여별 프로그램 서버 재수집 (2026-12-13)
+
+- `refresh-nhis-programs.yml`을 main에서 수동 실행한다. 기본 500기관·최대 동시 3기관이며 프로그램운영(17)만 조회한다. `continue_batches=true`이면 서버 커밋과 Pages 공개 확인 후 다음 배치를 호출한다.
+- `scripts/refresh_nhis_programs.py`는 GitHub Actions에서만 실제 수집한다. 로컬 수집 데이터는 운영에 푸시하지 않는다.
+- `data/nhis/checkpoints/programs-v1.json`에 전체·완료 기관/급여 수와 실패별 시도 횟수를 기록한다. 3회 실패는 `blockedServices`로 남기며 모두 완료했다고 표시하지 않는다. 제한 응답이나 연속 실패는 `paused`로 중단한다.
+- `searchType` 선택값을 검증한 원문만 저장한다. 빈 결과는 `[]`로 보존하고 다른 급여의 프로그램을 채우지 않는다. 원문 표·주소·수집일은 `source-data/nhis/programs/NN/{기관기호}.json.gz`에 보존한다.
+- 기존 상세·사진 수집과 `nhis-static-refresh` 동시 실행 그룹을 공유한다. 프로그램 외 상세는 변경하지 않으며, 프로그램 검색 인덱스와 정적 데이터 검증을 통과한 결과만 부모 디렉토리별로 커밋한다.
+- Actions 토큰의 푸시만으로 Pages 게시가 되지 않으므로 Pages build API를 호출하고 공개 체크포인트가 같은 수집일로 갱신됐는지 확인한다.

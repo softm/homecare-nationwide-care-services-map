@@ -169,3 +169,5 @@
 
 회원 API는 `api.dolbomhannun.kr` → Cloudflare Pages `softm-homecare-api` → `MEMBERS` 서비스 바인딩 → `softm-homecare-members`로 연결한다. 권한 DNS에는 이 서브도메인의 CNAME만 추가하며 기존 GitHub Pages 지도와 전체 네임서버는 유지한다. 게이트웨이에 저장소 비밀키나 DB를 추가하지 않는다. 공개 Bearer 헤더를 제거하고 기존 Secure·HttpOnly·SameSite=Lax 쿠키·Origin·CSRF 검증을 유지한다. 이전 `api.homecare.designboard.net`은 새 API 실사용과 세션 전환을 확인할 때까지 허용한다. <!-- SOFTM-DOMAIN-MIGRATION 날짜:20261124 : 새 API 주소와 안전한 이전 기간을 함께 정의 -->
 <!-- SOFTM-SUPABASE-STORAGE END -->
+
+- 급여별 프로그램 재수집은 `refresh-nhis-programs.yml`의 GitHub 서버 배치로 실행한다. 별도 API 서버·비밀키를 추가하지 않고 기존 GitHub Pages 데이터 주소를 유지한다. 배치별 검증·진행 상태·공개 확인은 `docs/DATA_COLLECTION.md`의 급여별 프로그램 서버 재수집 항목을 따른다. <!-- SOFTM-PROGRAM-SERVER 날짜:20261213 -->
