@@ -48,10 +48,13 @@ test('취소한 검색은 후속 위치 요청을 시작하지 않음', async ()
     assert.equal(env.calls.length, 1);
 });
 /** SOFTM-LOCATION-WEBVIEW START 날짜:20261206 : WebView의 prompt·권한 조회 미지원도 실제 저정밀 위치 성공 여부로 판단 */
-test('첫 화면 위치 확인은 허용·미결정·권한 조회 미지원 모두 저정밀 위치를 실제 시도한다', async () => {
-    const granted=device([{code:3}]);granted.navigator.permissions={query:async()=>({state:'granted'})};
-    await assert.rejects(api.requestPosition(granted,{quick:true}),error=>error.reason==='timeout');
-    assert.equal(granted.calls.length,1);assert.deepEqual(granted.calls[0],{enableHighAccuracy:false,timeout:5000,maximumAge:300000});
+test('첫 화면 위치 확인은 저정밀 실패 뒤 짧은 정밀 재시도로 공급자 준비 지연을 복구한다', async () => {
+    const granted=device([{code:3},point]);granted.navigator.permissions={query:async()=>({state:'granted'})};
+    assert.deepEqual(await api.requestPosition(granted,{quick:true}),point);
+    assert.deepEqual(granted.calls,[
+        {enableHighAccuracy:false,timeout:5000,maximumAge:300000},
+        {enableHighAccuracy:true,timeout:7000,maximumAge:0}
+    ]);
     const prompt=device([point]);prompt.navigator.permissions={query:async()=>({state:'prompt'})};
     assert.deepEqual(await api.requestPosition(prompt,{quick:true}),point);assert.equal(prompt.calls.length,1);
     const unsupported=device([point]);
@@ -67,7 +70,7 @@ test('사용자가 직접 요청하면 저정밀 5초와 고정밀 10초 안에�
 test('지도와 맞춤찾기는 단축된 위치 확인 자산을 함께 불러온다', () => {
     for (const file of ['index.html','care-analysis.html']) {
         const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');
-        assert.match(source,/care-location\.js\?v=20261206-fast2/);
+        assert.match(source,/care-location\.js\?v=20261214-retry1/);
         assert.doesNotMatch(source,/care-location\.js\?v=20261202-permission1/);
     }
 });
