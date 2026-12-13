@@ -40,8 +40,10 @@
         });
         const firstTimeout = 5000;
         return attempt(false, firstTimeout, quick ? 300000 : 60000).catch(error => {
-            if (quick || !isCurrent() || !['timeout', 'unavailable'].includes(error.reason)) throw error;
-            return attempt(true, 10000, 0);
+            if (!isCurrent() || !['timeout', 'unavailable'].includes(error.reason)) throw error;
+            // 첫 화면에서도 위치 공급자가 막 깨어나는 삼성 WebView를 위해 한 번만 정밀 재시도합니다.
+            // 수동 조회보다 짧게 제한해 초기 화면이 오래 멈추지 않게 합니다.
+            return attempt(true, quick ? 7000 : 10000, 0);
         });
         /** SOFTM-LOCATION-WEBVIEW END */
     }
