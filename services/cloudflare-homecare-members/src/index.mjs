@@ -1,3 +1,4 @@
+import {saveConsultation,consultationNotification,listConsultations,cleanConsultations} from './consultations.mjs';
 import {managedFacts,changeFacts,enrollPilot,pilotDashboard,publicFacts} from '../../homecare-service-facts.mjs'; // SOFTM-KEY 날짜:20261121 : 기존 회원 인증에 시범운영 항목 권한 연결
 /** SOFTM-MEMBERS START 날짜:20261120 : 돌봄한눈 전용 인증·회원 기록·기관 가입 API */
 import { fail, now, random, id, sha, equal, password, username, hashPassword, verifyPassword, text, cookie, token, allowedOrigin, requireOrigin, jsonBody, sql, publicUser, profile, rateLimit, TERMS } from './security.mjs';
@@ -157,6 +158,9 @@ async function route(request,env) {
  if(request.method==='OPTIONS')return new Response(null,{status:204});
  if(mutate)requireOrigin(request,env);
  const origin=request.headers.get('Origin');if(origin&&!allowedOrigin(origin,env))fail('origin_denied','허용되지 않은 출처입니다.',403);
+ if(path==='/api/consultation-requests'&&request.method==='POST'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await saveConsultation(request,env,user,await jsonBody(request,14000)),201);}
+ if(path==='/api/consultation-requests/notification'&&request.method==='POST'){if(token(request,env))await session(request,env,{csrf:true});const body=await jsonBody(request,1000);if(!['start','finish'].includes(body.action))fail('invalid_notification','요청을 확인해 주세요.');return output(await consultationNotification(request,env,body,body.action));}
+ if(path==='/api/admin/consultation-requests'&&request.method==='GET'){await admin(request,env);return output(await listConsultations(env));}
  if(path==='/api/auth/providers'&&request.method==='GET')return output(await providerPublicStates(env));
  if(path==='/api/auth/signup'&&request.method==='POST')return signup(request,env);
  if(path==='/api/auth/login'&&request.method==='POST')return login(request,env);
@@ -216,6 +220,7 @@ export async function handleRequest(request,env) {
  return new Response(response.body,{status:response.status,headers});
 }
 export async function handleScheduled(env) {
+ await cleanConsultations(env);
  await env.DB.batch([sql(env.DB,'DELETE FROM sessions WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM oauth_states WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM auth_codes WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM shares WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM rate_limits WHERE expires_at<?',now())]);
  for(const job of (await sql(env.DB,'SELECT * FROM deletion_jobs LIMIT 20').all()).results){try{await completeDeletion(env,job.user_id,Boolean(job.account_delete));}catch{ /* 다음 실행에서 재시도하며 개인정보를 로그에 남기지 않습니다. */ }}
  for(const job of (await sql(env.INSTITUTIONS_DB,'SELECT * FROM member_document_deletions LIMIT 50').all()).results){try{await fileStorage(env,'DOCUMENTS').delete(job.r2_key);await sql(env.INSTITUTIONS_DB,'DELETE FROM member_document_deletions WHERE r2_key=?',job.r2_key).run();}catch{}} // SOFTM-SUPABASE-STORAGE 날짜:20261121 : 저장소 장애 시 대기열을 남겨 다음 실행에서 재시도
