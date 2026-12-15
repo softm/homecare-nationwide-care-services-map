@@ -33,7 +33,7 @@ jobs:
       - name: Install and verify workers
         run: |
           npm --prefix services/cloudflare-homecare-members ci
-          npm --prefix services/cloudflare-homecare ci
+          npm --prefix services/cloudflare-homecare install --no-audit --no-fund --package-lock=false
           npm --prefix services/cloudflare-homecare-members run check
           npm --prefix services/cloudflare-homecare test
       - name: Verify existing secrets and deployment access
