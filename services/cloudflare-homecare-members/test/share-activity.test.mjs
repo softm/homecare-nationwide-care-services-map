@@ -63,3 +63,16 @@ test('owner detail and reissue preserve original family link and revoke all alia
  for(const url of [created.url,alias.body.data.url])assert.equal((await c.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,404);
  assert.equal((await c.call(path+'/reissue',{method:'POST',headers:h,body:{}})).status,404);
 });
+
+test('verified guest owner visits are excluded while other visitors count',async()=>{
+ const env=environment(),c=client(env),h=head();
+ const created=(await c.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'detail',type:'daycare',ids:[note.institutionId]}})).body.data;
+ for(const headers of [h,head()])assert.equal((await c.call('/api/activity/visit',{method:'POST',headers,body:{id:created.id,eventId:crypto.randomUUID(),visitor:random()}})).status,200);
+ assert.equal((await c.call('/api/activity/shares',{headers:h})).body.data[0].visits,1);
+});
+test('authenticated owner family views do not count',async()=>{
+ const env=environment(),c=client(env),d=client(env);await c.social('owner-visit');await d.social('other-visit');
+ const created=(await c.call('/api/activity/shares',{method:'POST',body:{kind:'family',records:[note]}})).body.data;
+ for(const viewer of [c,d])assert.equal((await viewer.call('/api/shared',{method:'POST',body:{token:created.url.split('#')[1],eventId:crypto.randomUUID(),visitor:random()}})).status,200);
+ assert.equal((await c.call('/api/activity/shares')).body.data[0].visits,1);
+});
