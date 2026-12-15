@@ -96,7 +96,7 @@ async function login(request,env) {
  await rateLimit(request,env,'login',20); const body=await jsonBody(request,10000);
  const login=username(body.username);
  await rateLimit(request,env,`login:${await sha(login)}`,8);
- const user=await sql(env.DB,"SELECT u.*,c.password_hash FROM users u JOIN credentials c ON c.user_id=u.id WHERE u.username=? AND u.kind='institution'",login).first();
+ const user=await sql(env.DB,"SELECT u.*,c.password_hash FROM users u JOIN credentials c ON c.user_id=u.id WHERE u.username=? AND (u.kind='institution' OR EXISTS (SELECT 1 FROM administrators a WHERE a.user_id=u.id))",login).first();
  // 존재하지 않는 아이디에도 같은 비용을 적용해 계정 존재 여부를 응답 시간으로 노출하지 않습니다.
  const dummy='scrypt$16384$8$5$0123456789abcdef0123456789abcdef$'+'0'.repeat(128);
  if(!await verifyPassword(body.password,user?.password_hash||dummy)||!user)fail('login_failed','아이디 또는 비밀번호를 확인해 주세요.',401);
@@ -104,7 +104,7 @@ async function login(request,env) {
 }
 async function recovery(request,env) {
  await rateLimit(request,env,'recovery',6);const body=await jsonBody(request,10000);
- const user=await sql(env.DB,"SELECT u.id,c.recovery_hash FROM users u JOIN credentials c ON c.user_id=u.id WHERE u.username=? AND u.kind='institution'",username(body.username)).first();
+ const user=await sql(env.DB,"SELECT u.id,c.recovery_hash FROM users u JOIN credentials c ON c.user_id=u.id WHERE u.username=? AND (u.kind='institution' OR EXISTS (SELECT 1 FROM administrators a WHERE a.user_id=u.id))",username(body.username)).first();
  if(!user||!equal(await sha(String(body.recoveryCode||'')),user.recovery_hash))fail('recovery_failed','아이디와 복구코드를 확인해 주세요.',401);
  const next=random(),hash=await hashPassword(body.password);
  const result=await sql(env.DB,'UPDATE credentials SET password_hash=?,recovery_hash=? WHERE user_id=? AND recovery_hash=? RETURNING user_id',hash,await sha(next),user.id,user.recovery_hash).first();
@@ -115,7 +115,7 @@ async function recovery(request,env) {
 async function emailEnroll(request,env,confirm=false){
  if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
  const user=await session(request,env,{csrf:true});
- if(user.kind!=='institution')fail('institution_account_required','기관회원 전용 기능입니다.',403);
+ if(user.kind!=='institution'&&!await sql(env.DB,'SELECT user_id FROM administrators WHERE user_id=?',user.id).first())fail('institution_account_required','이메일 인증 권한이 없습니다.',403);
  await rateLimit(request,env,'email-enroll',10);
  const body=await jsonBody(request,10000),credential=await sql(env.DB,'SELECT password_hash,recovery_hash FROM credentials WHERE user_id=?',user.id).first();
  if(!credential||!await verifyPassword(body.currentPassword,credential.password_hash))fail('invalid_password','현재 비밀번호를 확인해 주세요.',401);
@@ -134,7 +134,7 @@ async function emailResetRequest(request,env){
  if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
  await rateLimit(request,env,'email-reset-request',5);
  const body=await jsonBody(request,10000),login=username(body.username),email=normalizeEmail(body.email);
- const user=await sql(env.DB,"SELECT u.id,c.recovery_hash FROM users u JOIN credentials c ON c.user_id=u.id JOIN member_emails e ON e.user_id=u.id WHERE u.username=? AND u.kind='institution' AND e.email=? AND e.verified_at>0 AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=u.id)",login,email).first();
+ const user=await sql(env.DB,"SELECT u.id,c.recovery_hash FROM users u JOIN credentials c ON c.user_id=u.id JOIN member_emails e ON e.user_id=u.id WHERE u.username=? AND (u.kind='institution' OR EXISTS (SELECT 1 FROM administrators a WHERE a.user_id=u.id)) AND e.email=? AND e.verified_at>0 AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=u.id)",login,email).first();
  if(!user)return output({challengeId:id(),expiresIn:300});
  try{return output(await issueEmailChallenge(request,env,{purpose:'reset',email,userId:user.id,username:login,credentialSnapshot:user.recovery_hash}));}
  catch(e){if(e.code==='rate_limited'||e.code==='email_delivery_failed')return output({challengeId:id(),expiresIn:300});throw e;}
@@ -143,7 +143,7 @@ async function emailResetConfirm(request,env){
  if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
  await rateLimit(request,env,'email-reset-confirm',15);
  const body=await jsonBody(request,10000),login=username(body.username);
- const user=await sql(env.DB,"SELECT id FROM users WHERE username=? AND kind='institution'",login).first();
+ const user=await sql(env.DB,"SELECT u.id FROM users u WHERE u.username=? AND (u.kind='institution' OR EXISTS (SELECT 1 FROM administrators a WHERE a.user_id=u.id))",login).first();
  const row=await verifyEmailChallenge(request,env,{challengeId:body.challengeId,code:body.code,purpose:'reset',userId:user?.id||null});
  const result=await resetVerifiedPassword(env,row,body.password);
  return output(result,200,{'Set-Cookie':cookie(env)});
@@ -248,7 +248,7 @@ async function route(request,env) {
   const user=await session(request,env);
   if(env.EMAIL_ENABLED!=='true')return output({enabled:false,email:null,verified:false});
   const row=await sql(env.DB,'SELECT email,verified_at FROM member_emails WHERE user_id=?',user.id).first();
-  return output({enabled:user.kind==='institution',email:row?.email||null,verified:Boolean(row?.verified_at)});
+  return output({enabled:user.kind==='institution'||Boolean(await sql(env.DB,'SELECT user_id FROM administrators WHERE user_id=?',user.id).first()),email:row?.email||null,verified:Boolean(row?.verified_at)});
  }
  if(path==='/api/auth/email/enroll/request'&&request.method==='POST')return emailEnroll(request,env);
  if(path==='/api/auth/email/enroll/confirm'&&request.method==='POST')return emailEnroll(request,env,true);
@@ -260,7 +260,7 @@ async function route(request,env) {
  if(path==='/api/auth/session'&&request.method==='GET') {const user=await session(request,env);return output({user:publicUser(user),csrf:user.csrf,isAdmin:Boolean(await sql(env.DB,'SELECT user_id FROM administrators WHERE user_id=?',user.id).first())});}
  if(path==='/api/auth/logout'&&request.method==='POST') {const user=await session(request,env,{csrf:true});await sql(env.DB,'DELETE FROM sessions WHERE token_hash=?',user.token_hash).run();return output({loggedOut:true},200,{'Set-Cookie':cookie(env)});}
  if(path==='/api/auth/complete'&&request.method==='POST') {const user=await session(request,env,{csrf:true}),body=await jsonBody(request,10000);if(user.kind!=='personal'||body.terms!==true)fail('invalid_onboarding','가입 정보를 확인해 주세요.');const p=profile(body);await sql(env.DB,"UPDATE users SET name=?,phone=?,province=?,city=?,onboarding='complete',terms_version=?,updated_at=? WHERE id=?",p.name,p.phone,p.province,p.city,TERMS,now(),user.id).run();return sessionResponse(env,await sql(env.DB,'SELECT * FROM users WHERE id=?',user.id).first(),200,user.token_hash);}
- if(path==='/api/auth/password'&&request.method==='POST') {const user=await session(request,env,{csrf:true});if(user.kind!=='institution')fail('institution_account_required','비밀번호 변경은 기관·기업회원 계정에서만 사용합니다.',403);const body=await jsonBody(request,10000),c=await sql(env.DB,'SELECT * FROM credentials WHERE user_id=?',user.id).first();if(!c||!await verifyPassword(body.currentPassword,c.password_hash))fail('invalid_password','현재 비밀번호를 확인해 주세요.',401);const recoveryCode=random();await env.DB.batch([sql(env.DB,'UPDATE credentials SET password_hash=?,recovery_hash=? WHERE user_id=?',await hashPassword(body.password),await sha(recoveryCode),user.id),sql(env.DB,'DELETE FROM sessions WHERE user_id=?',user.id)]);const s=await newSession(env,user.id);return output({recoveryCode,csrf:s.csrf,user:publicUser(user)},200,{'Set-Cookie':cookie(env,s.raw,AGE)});}
+ if(path==='/api/auth/password'&&request.method==='POST') {const user=await session(request,env,{csrf:true});if(user.kind!=='institution'&&!await sql(env.DB,'SELECT user_id FROM administrators WHERE user_id=?',user.id).first())fail('institution_account_required','비밀번호 변경 권한이 없습니다.',403);const body=await jsonBody(request,10000),c=await sql(env.DB,'SELECT * FROM credentials WHERE user_id=?',user.id).first();if(!c||!await verifyPassword(body.currentPassword,c.password_hash))fail('invalid_password','현재 비밀번호를 확인해 주세요.',401);const recoveryCode=random();await env.DB.batch([sql(env.DB,'UPDATE credentials SET password_hash=?,recovery_hash=? WHERE user_id=?',await hashPassword(body.password),await sha(recoveryCode),user.id),sql(env.DB,'DELETE FROM sessions WHERE user_id=?',user.id)]);const s=await newSession(env,user.id);return output({recoveryCode,csrf:s.csrf,user:publicUser(user)},200,{'Set-Cookie':cookie(env,s.raw,AGE)});}
  if(path==='/api/me/profile'&&request.method==='PATCH') {const user=await session(request,env,{complete:true,csrf:true}),body=await jsonBody(request,10000);if(!user.username)profile(body);if(await sql(env.DB,'SELECT user_id FROM care_recipients WHERE user_id=?',user.id).first())validateGuardian(body.name,body.phone);await sql(env.DB,'UPDATE users SET name=?,phone=?,province=?,city=?,notifications=?,updated_at=? WHERE id=?',text(body.name,80),text(body.phone,30),text(body.province,30),text(body.city,40),body.notifications===false?0:1,now(),user.id).run();return output(publicUser(await sql(env.DB,'SELECT * FROM users WHERE id=?',user.id).first()));}
  // SOFTM-GUARDIAN 날짜:20261120 : 상담 연락처는 대상자가 아니라 가입한 보호자 계정에서 조회
  if(path==='/api/me/care-recipient'&&['GET','PUT','DELETE'].includes(request.method))return recipientRoute(request,env,await session(request,env,{complete:true,csrf:mutate}));
