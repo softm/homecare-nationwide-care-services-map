@@ -69,4 +69,4 @@ export async function resolveFamily(request,env,body,user=null){
  if(body.eventId)await logVisit(env,row,body,request,user);
  return {...JSON.parse(row.payload),expiresAt:row.expires_at};
 }
-export async function cleanActivity(env){await env.DB.batch([sql(env.DB,'DELETE FROM share_activity WHERE expires_at<=?',now()),sql(env.DB,'DELETE FROM guest_records WHERE expires_at<=?',now())]);}
+export async function cleanActivity(env){await env.DB.batch([sql(env.DB,'UPDATE share_activity SET payload=NULL WHERE expires_at<=? AND payload IS NOT NULL',now()),sql(env.DB,'DELETE FROM guest_records WHERE expires_at<=?',now())]);}
