@@ -243,3 +243,11 @@ Node 22.13 이상을 사용한다. 이 PC의 기본 Node 20은 설치된 Wrangle
 - 운영 파일은 로컬 배포 산출물과 SHA-256이 일치했다: `care-gap-map.html` `d74047c24f640ea05080be44ee6488bca747caf59a151e44c8d466a8e113055a`, `care-gap-map.css` `ba498e581da59244db0f1e5767b5d58403229166289ea07b161bf6c836cca7ef`, `care-gap-map.js` `b86146f1d460e428d6ce2c42c443114868da6baa6728c5e8e3862c548859ceb3`, `care-gap-engine.js` `cd0a4c3720999f5f68418e1926276867130bba24f8562b311c98ff77c8f259f3`, `data/care-gap/regions.json` `88cdc2d535d564415ea53528da2fcf54be1d746a50fe74ed98b32f01b8d44934`.
 
 <!-- SOFTM-CARE-GAP-LIVE END -->
+
+
+## 2026-12-15 Supabase 교체 프로젝트 전환 예정
+
+- 기존 프로젝트 `feaouitfpiqjjqdxrtfx`의 기록은 보존한다. 신규 프로젝트 `sumdkxpjwgfpkzjgxgxh`로 회원·기관 Worker의 URL을 변경하는 PR #10을 준비했다. 아직 운영 배포하지 않았다.
+- 운영자 D1 Console 확인 결과 증빙·사진 참조 및 두 삭제 대기열은 모두 0건이었다. 전환 직전 재확인하고 복구 지점과 기존 Worker 버전을 확보한다.
+- 신규 비공개 버킷과 두 Worker의 신규 secret 연결을 확인한 뒤 전환한다. secret은 Git에 기록하지 않는다. D1, R2, Android는 변경하지 않는다.
+- 전환 후 증빙 및 사진 업로드·조회·교체·삭제, 권한 차단과 관리자 심사를 검증한다. 기존 프로젝트의 고아 파일 및 신규 프로젝트 실제 연결은 아직 확인하지 않았다.

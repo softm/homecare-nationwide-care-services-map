@@ -1,0 +1,23 @@
+name: Verify Supabase storage workers
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Audit legacy project references
+        run: |
+          git grep -n -I 'feaouitfpiqjjqdxrtfx' -- . ':!.github/workflows/verify-supabase-storage.yml' || test "$?" -eq 1
+          if git grep -n -I 'feaouitfpiqjjqdxrtfx' -- services/cloudflare-homecare/wrangler.jsonc services/cloudflare-homecare-members/wrangler.jsonc; then exit 1; fi
+      - name: Member worker tests
+        run: npm --prefix services/cloudflare-homecare-members run check
+      - name: Institution worker tests
+        if: always()
+        run: npm --prefix services/cloudflare-homecare test
