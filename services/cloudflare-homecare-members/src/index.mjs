@@ -1,3 +1,4 @@
+import {issueEmailChallenge,verifyEmailChallenge,resetVerifiedPassword,normalizeEmail} from './email-auth.mjs';
 import {createShare,listShares,getShare,reissueShare,changeShare,visitShare,resolveFamily,cleanActivity} from './share-activity.mjs';
 import {guestRecords} from './guest-records.mjs';
 import {inboxInstitutions,inboxList,updateInbox,receiverSettings} from './consultation-inbox.mjs';
@@ -89,6 +90,24 @@ async function recovery(request,env) {
  if(!result)fail('recovery_used','이미 사용된 복구코드입니다.',409);
  await sql(env.DB,'DELETE FROM sessions WHERE user_id=?',user.id).run();
  return output({recoveryCode:next},200,{'Set-Cookie':cookie(env)});
+}
+async function emailResetRequest(request,env){
+ if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
+ await rateLimit(request,env,'email-reset-request',5);
+ const body=await jsonBody(request,10000),login=username(body.username),email=normalizeEmail(body.email);
+ const user=await sql(env.DB,"SELECT u.id,c.recovery_hash FROM users u JOIN credentials c ON c.user_id=u.id JOIN member_emails e ON e.user_id=u.id WHERE u.username=? AND u.kind='institution' AND e.email=? AND e.verified_at>0 AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=u.id)",login,email).first();
+ if(!user)return output({challengeId:id(),expiresIn:300});
+ try{return output(await issueEmailChallenge(request,env,{purpose:'reset',email,userId:user.id,username:login,credentialSnapshot:user.recovery_hash}));}
+ catch(e){if(e.code==='rate_limited'||e.code==='email_delivery_failed')return output({challengeId:id(),expiresIn:300});throw e;}
+}
+async function emailResetConfirm(request,env){
+ if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
+ await rateLimit(request,env,'email-reset-confirm',15);
+ const body=await jsonBody(request,10000),login=username(body.username);
+ const user=await sql(env.DB,"SELECT id FROM users WHERE username=? AND kind='institution'",login).first();
+ const row=await verifyEmailChallenge(request,env,{challengeId:body.challengeId,code:body.code,purpose:'reset',userId:user?.id||null});
+ const result=await resetVerifiedPassword(env,row,body.password);
+ return output(result,200,{'Set-Cookie':cookie(env)});
 }
 async function commonAccountLogin(request,env) {
  await rateLimit(request,env,'common-account',20);const body=await jsonBody(request,10000),accessToken=String(body.accessToken||'');
@@ -185,6 +204,8 @@ async function route(request,env) {
  if(path==='/api/auth/signup'&&request.method==='POST')return signup(request,env);
  if(path==='/api/auth/login'&&request.method==='POST')return login(request,env);
  if(path==='/api/auth/recover'&&request.method==='POST')return recovery(request,env);
+ if(path==='/api/auth/email/reset/request'&&request.method==='POST')return emailResetRequest(request,env);
+ if(path==='/api/auth/email/reset/confirm'&&request.method==='POST')return emailResetConfirm(request,env);
  if(path==='/api/auth/common'&&request.method==='POST')return commonAccountLogin(request,env);
  let match;
  if(path==='/api/apps/homecare/session'&&request.method==='GET') {const user=await session(request,env,{complete:true});return output({user:{id:user.id,site:'homecare'},site:'homecare'});}
