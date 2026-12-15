@@ -39,7 +39,10 @@ export async function reissueShare(request,env,user,sid){
  if(row.revoked_at||row.expires_at<=now())fail('share_expired','공유가 만료되었거나 중단되었습니다.',404);
  if(row.kind!=='family')return {id:sid,url:row.url,expiresAt:row.expires_at};
  const secret=random();
- if(row.legacy)fail('legacy_reissue_unavailable','기존 공유의 재공유는 아직 지원하지 않습니다.',409);
+ if(row.legacy){
+  await sql(env.DB,'INSERT INTO legacy_share_tokens(token_hash,share_id,created_at) VALUES(?,?,?)',await sha(secret),sid,now()).run();
+  return {id:sid,url:`${env.WEB_ORIGIN}/care-share.html#${secret}`,expiresAt:row.expires_at};
+ }
  await sql(env.DB,'INSERT INTO share_activity_tokens(token_hash,share_id,created_at) VALUES(?,?,?)',await sha(secret),sid,now()).run();
  return {id:sid,url:`${env.WEB_ORIGIN}/care-share.html#${secret}`,expiresAt:row.expires_at};
 }
