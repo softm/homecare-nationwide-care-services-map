@@ -18,7 +18,7 @@ export async function createShare(request,env,user,body){
 }
 export async function listShares(request,env,user){
  const o=await owner(request,user),items=(await sql(env.DB,`SELECT a.id,a.kind,a.title,a.target,a.delivery,a.created_at,a.expires_at,a.revoked_at,COUNT(v.event_id) visits,MAX(v.visited_at) viewed_at FROM share_activity a LEFT JOIN share_visits v ON v.share_id=a.id WHERE (a.user_id=? OR a.guest_hash=?) GROUP BY a.id ORDER BY a.created_at DESC LIMIT 200`,o.uid,o.guest).all()).results;
- if(user){const old=(await sql(env.DB,'SELECT id,payload,created_at,expires_at,viewed_at FROM shares WHERE user_id=?',user.id).all()).results;for(const row of old)items.push({id:row.id,kind:'family',title:JSON.parse(row.payload).title||'가족 공유',delivery:'prepared',created_at:row.created_at,expires_at:row.expires_at,viewed_at:row.viewed_at,visits:null,legacy:true});}
+ if(user){const old=(await sql(env.DB,'SELECT id,payload,created_at,expires_at,viewed_at,revoked_at,retained_title FROM shares WHERE user_id=?',user.id).all()).results;for(const row of old)items.push({id:row.id,kind:'family',title:row.retained_title||JSON.parse(row.payload).title||'가족 공유',revoked_at:row.revoked_at,delivery:'prepared',created_at:row.created_at,expires_at:row.expires_at,viewed_at:row.viewed_at,visits:null,legacy:true});}
  return items.sort((a,b)=>b.created_at-a.created_at).slice(0,200);
 }
 
@@ -26,10 +26,10 @@ export async function getShare(request,env,user,sid){
  const o=await owner(request,user);
  const row=await sql(env.DB,'SELECT id,kind,title,target,payload,created_at,expires_at,revoked_at FROM share_activity WHERE id=? AND (user_id=? OR guest_hash=?)',sid,o.uid,o.guest).first();
  if(!row){
-  const legacy=user?await sql(env.DB,'SELECT id,payload,created_at,expires_at,viewed_at FROM shares WHERE id=? AND user_id=?',sid,user.id).first():null;
+  const legacy=user?await sql(env.DB,'SELECT id,payload,created_at,expires_at,viewed_at,revoked_at,retained_title FROM shares WHERE id=? AND user_id=?',sid,user.id).first():null;
   if(!legacy)fail('not_found','공유 기록을 찾지 못했습니다.',404);
   const payload=JSON.parse(legacy.payload);
-  return {...legacy,kind:'family',title:payload.title||'가족 공유',payload,url:null,legacy:true};
+  return {...legacy,kind:'family',title:legacy.retained_title||payload.title||'가족 공유',payload,url:null,legacy:true};
  }
  return {...row,payload:row.payload?JSON.parse(row.payload):null,url:row.kind!=='family'&&!row.revoked_at&&row.expires_at>now()?`${env.WEB_ORIGIN}/${row.target}&sid=${row.id}`:null};
 }
@@ -48,7 +48,7 @@ export async function reissueShare(request,env,user,sid){
 }
 
 export async function changeShare(request,env,user,sid,body){
- const o=await owner(request,user),row=await sql(env.DB,'SELECT id FROM share_activity WHERE id=? AND (user_id=? OR guest_hash=?)',sid,o.uid,o.guest).first();if(!row){if(user&&request.method==='DELETE'&&await sql(env.DB,'SELECT id FROM shares WHERE id=? AND user_id=?',sid,user.id).first()){await sql(env.DB,'DELETE FROM shares WHERE id=? AND user_id=?',sid,user.id).run();return {saved:true};}fail('not_found','공유 기록을 찾지 못했습니다.',404);}
+ const o=await owner(request,user),row=await sql(env.DB,'SELECT id FROM share_activity WHERE id=? AND (user_id=? OR guest_hash=?)',sid,o.uid,o.guest).first();if(!row){if(user&&request.method==='DELETE'&&await sql(env.DB,'SELECT id FROM shares WHERE id=? AND user_id=?',sid,user.id).first()){await sql(env.DB,"UPDATE shares SET revoked_at=COALESCE(revoked_at,?),retained_title=COALESCE(retained_title,json_extract(payload,'$.title')),payload='{}' WHERE id=? AND user_id=?",now(),sid,user.id).run();return {saved:true};}fail('not_found','공유 기록을 찾지 못했습니다.',404);}
  if(request.method==='DELETE')await sql(env.DB,'UPDATE share_activity SET revoked_at=?,payload=NULL WHERE id=?',now(),sid).run();
  else {if(!['shared','copied','cancelled','failed'].includes(body.delivery))fail('invalid_delivery','공유 상태를 확인해 주세요.');await sql(env.DB,'UPDATE share_activity SET delivery=? WHERE id=?',body.delivery,sid).run();}
  return {saved:true};
