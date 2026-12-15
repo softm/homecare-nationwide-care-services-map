@@ -48,3 +48,18 @@ test('legacy family links remain manageable and expired account cookies allow gu
  assert.equal((await c.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'detail',type:'daycare',ids:[note.institutionId]}})).status,201);
  assert.equal((await c.call('/api/guest/records',{method:'PUT',headers:{...h,'If-Match':'0'},body:{records:[note]}})).status,200);
 });
+
+test('owner detail and reissue preserve original family link and revoke all aliases',async()=>{
+ const env=environment(),c=client(env),h=head(),other=head();
+ const created=(await c.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'family',title:'가족',records:[note]}})).body.data;
+ const path='/api/activity/shares/'+created.id;
+ assert.equal((await c.call(path,{headers:other})).status,404);
+ assert.equal((await c.call(path+'/reissue',{method:'POST',headers:other,body:{}})).status,404);
+ const detail=await c.call(path,{headers:h});assert.equal(detail.status,200);assert.equal(detail.body.data.payload.records[0].name,note.name);
+ const alias=await c.call(path+'/reissue',{method:'POST',headers:h,body:{}});assert.equal(alias.status,201);
+ assert.notEqual(alias.body.data.url,created.url);
+ for(const url of [created.url,alias.body.data.url])assert.equal((await c.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,200);
+ await c.call(path,{method:'DELETE',headers:h});
+ for(const url of [created.url,alias.body.data.url])assert.equal((await c.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,404);
+ assert.equal((await c.call(path+'/reissue',{method:'POST',headers:h,body:{}})).status,404);
+});
