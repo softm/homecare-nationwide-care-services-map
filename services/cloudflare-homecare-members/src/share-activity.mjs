@@ -44,17 +44,20 @@ export async function changeShare(request,env,user,sid,body){
  else {if(!['shared','copied','cancelled','failed'].includes(body.delivery))fail('invalid_delivery','공유 상태를 확인해 주세요.');await sql(env.DB,'UPDATE share_activity SET delivery=? WHERE id=?',body.delivery,sid).run();}
  return {saved:true};
 }
-async function logVisit(env,row,body){
+async function logVisit(env,row,body,request,user){
+ if(user&&row.user_id===user.id)return;
+ const guest=request.headers.get('X-Care-Guest');
+ if(row.guest_hash&&proof.test(guest||'')&&row.guest_hash===await sha('guest:'+guest))return;
  if(!/^[a-f0-9-]{36}$/i.test(body.eventId||'')||!proof.test(body.visitor||''))fail('invalid_visit','방문 정보를 확인해 주세요.');
  await sql(env.DB,'INSERT INTO share_visits(share_id,event_id,visitor_hash,visited_at) VALUES(?,?,?,?) ON CONFLICT(share_id,event_id) DO NOTHING',row.id,body.eventId,await sha(row.id+':'+body.visitor),now()).run();
 }
-export async function visitShare(request,env,body){await rateLimit(request,env,'activity-visit',180);const row=await sql(env.DB,"SELECT * FROM share_activity WHERE id=? AND kind!='family' AND revoked_at IS NULL AND expires_at>?",text(body.id,80),now()).first();if(!row)fail('share_expired','공유 기록이 만료되었거나 중단되었습니다.',404);await logVisit(env,row,body);return {recorded:true};}
-export async function resolveFamily(request,env,body){
+export async function visitShare(request,env,body,user=null){await rateLimit(request,env,'activity-visit',180);const row=await sql(env.DB,"SELECT * FROM share_activity WHERE id=? AND kind!='family' AND revoked_at IS NULL AND expires_at>?",text(body.id,80),now()).first();if(!row)fail('share_expired','공유 기록이 만료되었거나 중단되었습니다.',404);await logVisit(env,row,body,request,user);return {recorded:true};}
+export async function resolveFamily(request,env,body,user=null){
  if(!proof.test(body.token||''))return null;
  const hash=await sha(body.token);
  const row=await sql(env.DB,"SELECT a.* FROM share_activity a WHERE a.kind='family' AND (a.token_hash=? OR a.id=(SELECT share_id FROM share_activity_tokens WHERE token_hash=?))",hash,hash).first();if(!row)return null;
  if(row.revoked_at||row.expires_at<=now())fail('share_expired','공유가 만료되었거나 중단되었습니다.',404);
- if(body.eventId)await logVisit(env,row,body);
+ if(body.eventId)await logVisit(env,row,body,request,user);
  return {...JSON.parse(row.payload),expiresAt:row.expires_at};
 }
 export async function cleanActivity(env){await env.DB.batch([sql(env.DB,'DELETE FROM share_activity WHERE expires_at<=?',now()),sql(env.DB,'DELETE FROM guest_records WHERE expires_at<=?',now())]);}
