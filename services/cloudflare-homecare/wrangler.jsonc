@@ -23,7 +23,7 @@
   ],
   "vars": {
     "FILE_STORAGE_PROVIDER": "supabase",
-    "SUPABASE_URL": "https://feaouitfpiqjjqdxrtfx.supabase.co",
+    "SUPABASE_URL": "https://sumdkxpjwgfpkzjgxgxh.supabase.co",
     "SUPABASE_PHOTOS_BUCKET": "homecare-photos",
     // SOFTM-MEMBER-LIVE 날짜:20261121 : 승인된 기관 담당자의 사진 등록 개방
     "FILE_UPLOADS_ENABLED": "true",
