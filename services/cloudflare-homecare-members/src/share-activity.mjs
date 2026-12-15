@@ -25,7 +25,12 @@ export async function listShares(request,env,user){
 export async function getShare(request,env,user,sid){
  const o=await owner(request,user);
  const row=await sql(env.DB,'SELECT id,kind,title,target,payload,created_at,expires_at,revoked_at FROM share_activity WHERE id=? AND (user_id=? OR guest_hash=?)',sid,o.uid,o.guest).first();
- if(!row)fail('not_found','공유 기록을 찾지 못했습니다.',404);
+ if(!row){
+  const legacy=user?await sql(env.DB,'SELECT id,payload,created_at,expires_at,viewed_at FROM shares WHERE id=? AND user_id=?',sid,user.id).first():null;
+  if(!legacy)fail('not_found','공유 기록을 찾지 못했습니다.',404);
+  const payload=JSON.parse(legacy.payload);
+  return {...legacy,kind:'family',title:payload.title||'가족 공유',payload,url:null,legacy:true};
+ }
  return {...row,payload:row.payload?JSON.parse(row.payload):null,url:row.kind!=='family'&&!row.revoked_at&&row.expires_at>now()?`${env.WEB_ORIGIN}/${row.target}&sid=${row.id}`:null};
 }
 export async function reissueShare(request,env,user,sid){
@@ -34,6 +39,7 @@ export async function reissueShare(request,env,user,sid){
  if(row.revoked_at||row.expires_at<=now())fail('share_expired','공유가 만료되었거나 중단되었습니다.',404);
  if(row.kind!=='family')return {id:sid,url:row.url,expiresAt:row.expires_at};
  const secret=random();
+ if(row.legacy)fail('legacy_reissue_unavailable','기존 공유의 재공유는 아직 지원하지 않습니다.',409);
  await sql(env.DB,'INSERT INTO share_activity_tokens(token_hash,share_id,created_at) VALUES(?,?,?)',await sha(secret),sid,now()).run();
  return {id:sid,url:`${env.WEB_ORIGIN}/care-share.html#${secret}`,expiresAt:row.expires_at};
 }
