@@ -1,0 +1,46 @@
+name: Deploy homecare workers
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-homecare-workers.yml'
+permissions:
+  contents: read
+concurrency:
+  group: homecare-production-workers
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: '324650409b822e9887bee48b932b4d71'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install and verify workers
+        run: |
+          npm --prefix services/cloudflare-homecare-members ci
+          npm --prefix services/cloudflare-homecare ci
+          npm --prefix services/cloudflare-homecare-members run check
+          npm --prefix services/cloudflare-homecare test
+      - name: Verify existing secrets and deployment access
+        run: |
+          for dir in services/cloudflare-homecare-members services/cloudflare-homecare; do
+            (cd "$dir" && npx --no-install wrangler deployments list && npx --no-install wrangler secret list | grep -q SUPABASE_SECRET_KEY)
+          done
+      - name: Verify D1 file references remain empty
+        working-directory: services/cloudflare-homecare
+        run: |
+          npx --no-install wrangler d1 execute DB --remote --json --command "SELECT (SELECT count(*) FROM member_registrations WHERE document_key IS NOT NULL)+(SELECT count(*) FROM institution_photos)+(SELECT count(*) FROM member_document_deletions)+(SELECT count(*) FROM r2_deletion_queue) AS total" > "$RUNNER_TEMP/references.json"
+          node -e 'const a=require(process.env.RUNNER_TEMP+"/references.json"); if(a[0]?.results?.[0]?.total!==0) throw Error("File references not empty or unreadable")'
+      - name: Deploy member worker
+        working-directory: services/cloudflare-homecare-members
+        run: npm run deploy
+      - name: Deploy institution worker
+        working-directory: services/cloudflare-homecare
+        run: npx --no-install wrangler deploy
