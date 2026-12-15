@@ -58,16 +58,37 @@ async function sessionResponse(env,user,status=200,oldToken='') {
  if(oldToken)await sql(env.DB,'DELETE FROM sessions WHERE token_hash=?',oldToken).run();
  return output({user:publicUser(user),csrf:s.csrf},status,{'Set-Cookie':cookie(env,s.raw,AGE)});
 }
+async function signupEmailRequest(request,env){
+ if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
+ await rateLimit(request,env,'signup-email',5);
+ const body=await jsonBody(request,10000),login=username(body.username);
+ if(body.kind!=='institution'||body.terms!==true)fail('invalid_signup','가입 정보를 확인해 주세요.');
+ return output(await issueEmailChallenge(request,env,{purpose:'signup',email:body.email,username:login}));
+}
 async function signup(request,env) {
  await rateLimit(request,env,'signup',8);
  const body=await jsonBody(request,10000),login=username(body.username);
  if(body.kind!=='institution')fail('institution_account_required','개인회원은 Google·카카오·네이버로 로그인해 주세요.',403);
  if(body.terms!==true)fail('terms_required','필수 약관 동의를 확인해 주세요.');
- const hash=await hashPassword(body.password),recovery=random(),uid=id(),time=now();
- try { await env.DB.batch([
+ const emailRequired=env.EMAIL_ENABLED==='true';
+ const row=emailRequired?await verifyEmailChallenge(request,env,{challengeId:body.challengeId,code:body.code,purpose:'signup'}):null;
+ if(row&&(row.username!==login||row.email!==normalizeEmail(body.email)))fail('invalid_code','가입 정보와 인증번호를 확인해 주세요.');
+ const hash=await hashPassword(body.password),recovery=random(),uid=id(),time=now(),recoveryHash=await sha(recovery);
+ try {
+ if(row){
+ const marker=await sha(random());
+ const results=await env.DB.batch([
+ sql(env.DB,`UPDATE email_challenges SET consumed_at=?,code_hash=? WHERE id=? AND purpose='signup' AND user_id IS NULL AND username=? AND email=? AND code_hash=? AND consumed_at IS NULL AND expires_at>?`,time,marker,row.id,login,row.email,row.code_hash,time),
+ sql(env.DB,`INSERT INTO users(id,username,kind,onboarding,terms_version,created_at,updated_at) SELECT ?,?,'institution','pending',?,?,? WHERE EXISTS(SELECT 1 FROM email_challenges WHERE id=? AND code_hash=? AND consumed_at=?)`,uid,login,TERMS,time,time,row.id,marker,time),
+ sql(env.DB,`INSERT INTO credentials(user_id,password_hash,recovery_hash) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=?)`,uid,hash,recoveryHash,uid),
+ sql(env.DB,`INSERT INTO member_emails(user_id,email,verified_at,updated_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=?)`,uid,row.email,time,time,uid)
+ ]);
+ if(results.some(result=>Number(result?.meta?.changes)!==1))fail('invalid_code','인증번호를 다시 요청해 주세요.',409);
+ }else await env.DB.batch([
   sql(env.DB,"INSERT INTO users(id,username,kind,onboarding,terms_version,created_at,updated_at) VALUES(?,?,'institution','pending',?,?,?)",uid,login,TERMS,time,time),
-  sql(env.DB,'INSERT INTO credentials(user_id,password_hash,recovery_hash) VALUES(?,?,?)',uid,hash,await sha(recovery))
- ]); } catch(e) { if(String(e).includes('UNIQUE'))fail('username_taken','이미 사용 중인 아이디입니다.',409);throw e; }
+  sql(env.DB,'INSERT INTO credentials(user_id,password_hash,recovery_hash) VALUES(?,?,?)',uid,hash,recoveryHash)
+ ]);
+ } catch(e) { if(String(e).includes('UNIQUE'))fail('username_taken','이미 사용 중인 아이디입니다.',409);throw e; }
  const user=await sql(env.DB,'SELECT * FROM users WHERE id=?',uid).first(),s=await newSession(env,uid);
  return output({user:publicUser(user),csrf:s.csrf,recoveryCode:recovery},201,{'Set-Cookie':cookie(env,s.raw,AGE)});
 }
@@ -219,6 +240,7 @@ async function route(request,env) {
   return output(await guestRecords(request,env,mutate?await jsonBody(request):null));
  }
  if(path==='/api/auth/providers'&&request.method==='GET')return output(await providerPublicStates(env));
+ if(path==='/api/auth/email/signup/request'&&request.method==='POST')return signupEmailRequest(request,env);
  if(path==='/api/auth/signup'&&request.method==='POST')return signup(request,env);
  if(path==='/api/auth/login'&&request.method==='POST')return login(request,env);
  if(path==='/api/auth/recover'&&request.method==='POST')return recovery(request,env);
