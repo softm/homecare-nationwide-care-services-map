@@ -1,4 +1,4 @@
-import {createShare,listShares,changeShare,visitShare,resolveFamily,cleanActivity} from './share-activity.mjs';
+import {createShare,listShares,getShare,reissueShare,changeShare,visitShare,resolveFamily,cleanActivity} from './share-activity.mjs';
 import {guestRecords} from './guest-records.mjs';
 import {inboxInstitutions,inboxList,updateInbox,receiverSettings} from './consultation-inbox.mjs';
 import {saveConsultation,consultationNotification,listConsultations,cleanConsultations} from './consultations.mjs';
@@ -171,9 +171,12 @@ async function route(request,env) {
   if(path==='/api/activity/shares'&&request.method==='GET')return output(await listShares(request,env,user));
   if(path==='/api/activity/shares'&&request.method==='POST')return output(await createShare(request,env,user,await jsonBody(request)),201);
   const shareId=path.match(/^\/api\/activity\/shares\/([a-f0-9-]{36})$/i)?.[1];
+  if(shareId&&request.method==='GET')return output(await getShare(request,env,user,shareId));
+  const reissueId=path.match(/^\/api\/activity\/shares\/([a-f0-9-]{36})\/reissue$/i)?.[1];
+  if(reissueId&&request.method==='POST')return output(await reissueShare(request,env,user,reissueId),201);
   if(shareId&&['PATCH','DELETE'].includes(request.method))return output(await changeShare(request,env,user,shareId,request.method==='PATCH'?await jsonBody(request,1000):{}));
  }
- if(path==='/api/activity/visit'&&request.method==='POST')return output(await visitShare(request,env,await jsonBody(request,1000)));
+ if(path==='/api/activity/visit'&&request.method==='POST')return output(await visitShare(request,env,await jsonBody(request,1000),await activitySession(request,env,false)));
  if(path==='/api/guest/records'&&['GET','PUT'].includes(request.method)){
   await activitySession(request,env,mutate);
   return output(await guestRecords(request,env,mutate?await jsonBody(request):null));
@@ -194,10 +197,10 @@ async function route(request,env) {
  if(path==='/api/me/care-recipient'&&['GET','PUT','DELETE'].includes(request.method))return recipientRoute(request,env,await session(request,env,{complete:true,csrf:mutate}));
  if(path==='/api/me/workspace'&&['GET','PUT'].includes(request.method))return workspace(request,env,await session(request,env,{complete:true,csrf:mutate}));
  if(['/api/me/vault','/api/me/account'].includes(path)&&request.method==='DELETE')return requestDeletion(request,env,await session(request,env,{csrf:true}),path.endsWith('/account'));
- if(path==='/api/me/shares'&&request.method==='GET') {const user=await session(request,env,{complete:true});return output((await sql(env.DB,'SELECT id,expires_at,created_at,viewed_at FROM shares WHERE user_id=? ORDER BY created_at DESC',user.id).all()).results);}
+ if(path==='/api/me/shares'&&request.method==='GET') {const user=await session(request,env,{complete:true});return output((await sql(env.DB,'SELECT id,expires_at,created_at,viewed_at FROM shares WHERE user_id=? AND revoked_at IS NULL ORDER BY created_at DESC',user.id).all()).results);}
  if(path==='/api/me/shares'&&request.method==='POST') {const user=await session(request,env,{complete:true,csrf:true}),body=await jsonBody(request),snapshot=shareSnapshot(body),secret=random(),sid=id();await sql(env.DB,'INSERT INTO shares(id,token_hash,user_id,payload,expires_at,created_at) VALUES(?,?,?,?,?,?)',sid,await sha(secret),user.id,JSON.stringify(snapshot),now()+AGE,now()).run();return output({id:sid,url:`${env.WEB_ORIGIN}/care-share.html#${secret}`,expiresAt:now()+AGE},201);}
- if((match=path.match(/^\/api\/me\/shares\/([\w-]+)$/))&&request.method==='DELETE') {const user=await session(request,env,{complete:true,csrf:true});await sql(env.DB,'DELETE FROM shares WHERE id=? AND user_id=?',match[1],user.id).run();return output({revoked:true});}
- if(path==='/api/shared'&&request.method==='POST') {await rateLimit(request,env,'share',60);const body=await jsonBody(request,10000),activity=await resolveFamily(request,env,body);if(activity)return output(activity);const row=await sql(env.DB,'SELECT * FROM shares WHERE token_hash=? AND expires_at>?',await sha(String(body.token||'')),now()).first();if(!row)fail('share_expired','공유가 만료되었거나 중단되었습니다.',404);await sql(env.DB,'UPDATE shares SET viewed_at=? WHERE id=?',now(),row.id).run();return output({...JSON.parse(row.payload),expiresAt:row.expires_at});}
+ if((match=path.match(/^\/api\/me\/shares\/([\w-]+)$/))&&request.method==='DELETE') {const user=await session(request,env,{complete:true,csrf:true});await sql(env.DB,"UPDATE shares SET revoked_at=COALESCE(revoked_at,?),retained_title=COALESCE(retained_title,json_extract(payload,'$.title')),payload='{}' WHERE id=? AND user_id=?",now(),match[1],user.id).run();return output({revoked:true});}
+ if(path==='/api/shared'&&request.method==='POST') {await rateLimit(request,env,'share',60);const body=await jsonBody(request,10000),viewer=await activitySession(request,env,false),activity=await resolveFamily(request,env,body,viewer);if(activity)return output(activity);const hash=await sha(String(body.token||''));const row=await sql(env.DB,'SELECT s.* FROM shares s WHERE (s.token_hash=? OR s.id=(SELECT share_id FROM legacy_share_tokens WHERE token_hash=?)) AND s.revoked_at IS NULL AND s.expires_at>?',hash,hash,now()).first();if(!row)fail('share_expired','공유가 만료되었거나 중단되었습니다.',404);if(!viewer||viewer.id!==row.user_id)await sql(env.DB,'UPDATE shares SET viewed_at=? WHERE id=?',now(),row.id).run();return output({...JSON.parse(row.payload),expiresAt:row.expires_at});}
  if(path==='/api/registrations'&&['GET','POST'].includes(request.method)){const user=await session(request,env,{csrf:mutate});if(user.kind!=='institution')fail('institution_account_required','기관회원으로 로그인해 주세요.',403);return output(request.method==='GET'?await listRegistrations(env,user):await saveRegistration(env,user,await jsonBody(request,15000)));}
  if((match=path.match(/^\/api\/registrations\/([\w-]+)\/(document|submit)$/))) {const user=await session(request,env,{csrf:mutate});if(match[2]==='document'&&request.method==='POST')return output(await uploadDocument(request,env,user,match[1]));if(match[2]==='document'&&request.method==='GET')return downloadDocument(env,user,match[1]);if(match[2]==='submit'&&request.method==='POST')return output(await submitRegistration(env,user,match[1],await jsonBody(request,10000)));}
  if(path==='/api/admin/registrations'&&request.method==='GET')return output(await listRegistrations(env,await admin(request,env),true));
@@ -246,7 +249,7 @@ export async function handleRequest(request,env) {
 export async function handleScheduled(env) {
  await cleanConsultations(env);
  await cleanActivity(env);
- await env.DB.batch([sql(env.DB,'DELETE FROM sessions WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM oauth_states WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM auth_codes WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM shares WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM rate_limits WHERE expires_at<?',now())]);
+ await env.DB.batch([sql(env.DB,'DELETE FROM sessions WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM oauth_states WHERE expires_at<?',now()),sql(env.DB,'DELETE FROM auth_codes WHERE expires_at<?',now()),sql(env.DB,"UPDATE shares SET retained_title=COALESCE(retained_title,json_extract(payload,'$.title')),payload='{}' WHERE expires_at<? AND payload!='{}'",now()),sql(env.DB,'DELETE FROM rate_limits WHERE expires_at<?',now())]);
  for(const job of (await sql(env.DB,'SELECT * FROM deletion_jobs LIMIT 20').all()).results){try{await completeDeletion(env,job.user_id,Boolean(job.account_delete));}catch{ /* 다음 실행에서 재시도하며 개인정보를 로그에 남기지 않습니다. */ }}
  for(const job of (await sql(env.INSTITUTIONS_DB,'SELECT * FROM member_document_deletions LIMIT 50').all()).results){try{await fileStorage(env,'DOCUMENTS').delete(job.r2_key);await sql(env.INSTITUTIONS_DB,'DELETE FROM member_document_deletions WHERE r2_key=?',job.r2_key).run();}catch{}} // SOFTM-SUPABASE-STORAGE 날짜:20261121 : 저장소 장애 시 대기열을 남겨 다음 실행에서 재시도
 }
