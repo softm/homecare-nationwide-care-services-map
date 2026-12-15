@@ -1,4 +1,4 @@
-import {createShare,listShares,changeShare,visitShare,resolveFamily,cleanActivity} from './share-activity.mjs';
+import {createShare,listShares,getShare,reissueShare,changeShare,visitShare,resolveFamily,cleanActivity} from './share-activity.mjs';
 import {guestRecords} from './guest-records.mjs';
 import {inboxInstitutions,inboxList,updateInbox,receiverSettings} from './consultation-inbox.mjs';
 import {saveConsultation,consultationNotification,listConsultations,cleanConsultations} from './consultations.mjs';
@@ -171,6 +171,9 @@ async function route(request,env) {
   if(path==='/api/activity/shares'&&request.method==='GET')return output(await listShares(request,env,user));
   if(path==='/api/activity/shares'&&request.method==='POST')return output(await createShare(request,env,user,await jsonBody(request)),201);
   const shareId=path.match(/^\/api\/activity\/shares\/([a-f0-9-]{36})$/i)?.[1];
+  if(shareId&&request.method==='GET')return output(await getShare(request,env,user,shareId));
+  const reissueId=path.match(/^\/api\/activity\/shares\/([a-f0-9-]{36})\/reissue$/i)?.[1];
+  if(reissueId&&request.method==='POST')return output(await reissueShare(request,env,user,reissueId),201);
   if(shareId&&['PATCH','DELETE'].includes(request.method))return output(await changeShare(request,env,user,shareId,request.method==='PATCH'?await jsonBody(request,1000):{}));
  }
  if(path==='/api/activity/visit'&&request.method==='POST')return output(await visitShare(request,env,await jsonBody(request,1000)));
