@@ -76,3 +76,16 @@ test('authenticated owner family views do not count',async()=>{
  for(const viewer of [c,d])assert.equal((await viewer.call('/api/shared',{method:'POST',body:{token:created.url.split('#')[1],eventId:crypto.randomUUID(),visitor:random()}})).status,200);
  assert.equal((await c.call('/api/activity/shares')).body.data[0].visits,1);
 });
+
+test('legacy reissue retains original token and inherits revocation',async()=>{
+ const env=environment(),c=client(env),d=client(env);await c.social('legacy-alias-owner');await d.social('legacy-alias-other');
+ const old=(await c.call('/api/me/shares',{method:'POST',body:{title:'기존 공유',records:[note]}})).body.data;
+ const path='/api/activity/shares/'+old.id;
+ assert.equal((await d.call(path)).status,404);
+ assert.equal((await d.call(path+'/reissue',{method:'POST',body:{}})).status,404);
+ assert.equal((await c.call(path)).body.data.legacy,true);
+ const alias=await c.call(path+'/reissue',{method:'POST',body:{}});assert.equal(alias.status,201);
+ for(const url of [old.url,alias.body.data.url])assert.equal((await d.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,200);
+ await c.call(path,{method:'DELETE'});
+ for(const url of [old.url,alias.body.data.url])assert.equal((await d.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,404);
+});
