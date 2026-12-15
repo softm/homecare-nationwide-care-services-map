@@ -91,6 +91,24 @@ async function recovery(request,env) {
  await sql(env.DB,'DELETE FROM sessions WHERE user_id=?',user.id).run();
  return output({recoveryCode:next},200,{'Set-Cookie':cookie(env)});
 }
+async function emailEnroll(request,env,confirm=false){
+ if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
+ const user=await session(request,env,{csrf:true});
+ if(user.kind!=='institution')fail('institution_account_required','기관회원 전용 기능입니다.',403);
+ await rateLimit(request,env,'email-enroll',10);
+ const body=await jsonBody(request,10000),credential=await sql(env.DB,'SELECT password_hash,recovery_hash FROM credentials WHERE user_id=?',user.id).first();
+ if(!credential||!await verifyPassword(body.currentPassword,credential.password_hash))fail('invalid_password','현재 비밀번호를 확인해 주세요.',401);
+ if(!confirm)return output(await issueEmailChallenge(request,env,{purpose:'enroll',email:body.email,userId:user.id,username:user.username,credentialSnapshot:credential.recovery_hash}));
+ const row=await verifyEmailChallenge(request,env,{challengeId:body.challengeId,code:body.code,purpose:'enroll',userId:user.id});
+ const time=now(),marker=await sha(random());
+ const results=await env.DB.batch([
+ sql(env.DB,`UPDATE email_challenges SET consumed_at=?,code_hash=? WHERE id=? AND user_id=? AND purpose='enroll' AND code_hash=? AND consumed_at IS NULL AND expires_at>? AND credential_snapshot=? AND EXISTS(SELECT 1 FROM credentials WHERE user_id=? AND recovery_hash=?) AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=? AND user_id=? AND expires_at>?) AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=?)`,time,marker,row.id,user.id,row.code_hash,time,credential.recovery_hash,user.id,credential.recovery_hash,user.token_hash,user.id,time,user.id),
+ sql(env.DB,`INSERT INTO member_emails(user_id,email,verified_at,updated_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM email_challenges WHERE id=? AND user_id=? AND code_hash=? AND consumed_at=?) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email,verified_at=excluded.verified_at,updated_at=excluded.updated_at`,user.id,row.email,time,time,row.id,user.id,marker,time),
+ sql(env.DB,`UPDATE email_challenges SET consumed_at=? WHERE user_id=? AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM email_challenges WHERE id=? AND user_id=? AND code_hash=? AND consumed_at=?)`,time,user.id,row.id,user.id,marker,time)
+ ]);
+ if(Number(results[0]?.meta?.changes)!==1||Number(results[1]?.meta?.changes)!==1)fail('invalid_code','인증번호를 다시 요청해 주세요.',409);
+ return output({email:row.email,verified:true});
+}
 async function emailResetRequest(request,env){
  if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
  await rateLimit(request,env,'email-reset-request',5);
@@ -204,6 +222,14 @@ async function route(request,env) {
  if(path==='/api/auth/signup'&&request.method==='POST')return signup(request,env);
  if(path==='/api/auth/login'&&request.method==='POST')return login(request,env);
  if(path==='/api/auth/recover'&&request.method==='POST')return recovery(request,env);
+ if(path==='/api/auth/email'&&request.method==='GET'){
+  const user=await session(request,env);
+  if(env.EMAIL_ENABLED!=='true')return output({enabled:false,email:null,verified:false});
+  const row=await sql(env.DB,'SELECT email,verified_at FROM member_emails WHERE user_id=?',user.id).first();
+  return output({enabled:user.kind==='institution',email:row?.email||null,verified:Boolean(row?.verified_at)});
+ }
+ if(path==='/api/auth/email/enroll/request'&&request.method==='POST')return emailEnroll(request,env);
+ if(path==='/api/auth/email/enroll/confirm'&&request.method==='POST')return emailEnroll(request,env,true);
  if(path==='/api/auth/email/reset/request'&&request.method==='POST')return emailResetRequest(request,env);
  if(path==='/api/auth/email/reset/confirm'&&request.method==='POST')return emailResetConfirm(request,env);
  if(path==='/api/auth/common'&&request.method==='POST')return commonAccountLogin(request,env);
