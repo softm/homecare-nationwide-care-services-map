@@ -13,3 +13,6 @@ CREATE TABLE legacy_share_tokens (
  created_at INTEGER NOT NULL
 );
 CREATE INDEX legacy_share_tokens_parent ON legacy_share_tokens(share_id);
+
+ALTER TABLE shares ADD COLUMN revoked_at INTEGER;
+ALTER TABLE shares ADD COLUMN retained_title TEXT;
