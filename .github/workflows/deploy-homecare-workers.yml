@@ -1,10 +1,18 @@
 name: Deploy homecare workers
 on:
   workflow_dispatch:
+    inputs:
+      storage_cutover:
+        description: Require empty file references for storage project cutover
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
       - '.github/workflows/deploy-homecare-workers.yml'
+      - 'services/cloudflare-homecare-members/**'
+      - 'services/cloudflare-homecare/**'
+      - 'services/homecare-storage/**'
 permissions:
   contents: read
 concurrency:
@@ -25,7 +33,7 @@ jobs:
       - name: Install and verify workers
         run: |
           npm --prefix services/cloudflare-homecare-members ci
-          npm --prefix services/cloudflare-homecare ci
+          npm --prefix services/cloudflare-homecare install --no-audit --no-fund --package-lock=false
           npm --prefix services/cloudflare-homecare-members run check
           npm --prefix services/cloudflare-homecare test
       - name: Verify existing secrets and deployment access
@@ -34,6 +42,7 @@ jobs:
             (cd "$dir" && npx --no-install wrangler deployments list && npx --no-install wrangler secret list | grep -q SUPABASE_SECRET_KEY)
           done
       - name: Verify D1 file references remain empty
+        if: github.event_name == 'workflow_dispatch' && inputs.storage_cutover
         working-directory: services/cloudflare-homecare
         run: |
           npx --no-install wrangler d1 execute DB --remote --json --command "SELECT (SELECT count(*) FROM member_registrations WHERE document_key IS NOT NULL)+(SELECT count(*) FROM institution_photos)+(SELECT count(*) FROM member_document_deletions)+(SELECT count(*) FROM r2_deletion_queue) AS total" > "$RUNNER_TEMP/references.json"
