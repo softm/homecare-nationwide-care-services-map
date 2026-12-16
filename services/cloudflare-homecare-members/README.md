@@ -10,6 +10,8 @@ Node 22.13 이상에서 이 디렉토리의 `npm install`, `npm test`를 실행�
 
 가족 공유 URL을 개발할 때는 회원 Worker의 무시된 `.dev.vars`에 별도의 32바이트 난수 base64url 값인 `SHARE_URL_SECRET`을 둔다. 운영에는 같은 이름의 Worker secret을 등록하며 `wrangler.jsonc`의 vars에는 넣지 않는다. 키 변경은 이후 관리 API가 만드는 안정 URL만 바꾸며, DB에 해시로 남은 기존 링크는 만료·중단 전까지 계속 유효하다.
 
+운영 secret은 Pages 게이트웨이가 아니라 서비스 바인딩 대상 `softm-homecare-members` Worker의 Production 환경에 등록한다. Pages의 `MEMBERS` binding은 요청을 전달할 뿐 대상 Worker secret을 전달하거나 설정하지 않는다. 키가 없으면 공유 이력 조회는 `url: null`, `urlStatus: "unavailable"`로 기존 소유자 메타데이터를 보존하고, 새 공유 생성·링크 재발급은 503으로 실패 폐쇄한다. <!-- SOFTM-SHARE-SECRET-SCOPE 날짜:20261216 : 대상 Worker의 런타임 secret 범위와 조회·쓰기 실패 정책을 구분 -->
+
 ## 운영 연결
 
 1. 기존 Cloudflare 계정의 실제 D1/Supabase와 Worker 상태를 확인한다. 2026-11-20 전용 회원·기관 D1을 새로 생성해 실제 ID를 구성했으며, 단계별 현황은 [운영 연결 기록](../../docs/HOMECARE-DEPLOYMENT.md)을 따른다. DB 생성은 Worker 배포 완료를 의미하지 않는다. <!-- SOFTM-LIVE-D1 날짜:20261120 : 실제 생성된 DB와 아직 연결되지 않은 서비스를 구분 -->
