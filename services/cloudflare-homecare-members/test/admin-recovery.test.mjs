@@ -36,4 +36,23 @@ test('관리자 UUID·현재 credential snapshot·삭제 상태가 바뀌면 오
  assert.deepEqual(env.DB.db.prepare('SELECT password_hash,recovery_hash FROM credentials WHERE user_id=?').get(userId),unchanged);
  assert.equal(env.DB.db.prepare('SELECT count(*) n FROM administrators WHERE user_id=?').get(userId).n,1);
 });
+test('권한 회수와 동시에 시작한 비밀번호 변경·복구는 개인 관리자 자격증명을 바꾸지 않는다',async()=>{
+ const env=environment(),c=client(env);
+ const signup=await c.signup('institution','personal-admin');
+ const userId=signup.body.data.user.id,originalPasswordHash=env.DB.db.prepare('SELECT password_hash FROM credentials WHERE user_id=?').get(userId).password_hash;
+ env.DB.db.prepare("UPDATE users SET kind='personal' WHERE id=?").run(userId);
+ env.DB.db.prepare('INSERT INTO administrators(user_id,created_at) VALUES(?,?)').run(userId,now());
+
+ const batch=env.DB.batch.bind(env.DB);
+ env.DB.batch=async statements=>{env.DB.db.prepare('DELETE FROM administrators WHERE user_id=?').run(userId);return batch(statements);};
+ const passwordChange=await c.call('/api/auth/password',{method:'POST',body:{currentPassword:'long-password-for-test',password:'new-admin-password-123'}});
+ assert.equal(passwordChange.status,403);
+ assert.equal(env.DB.db.prepare('SELECT password_hash FROM credentials WHERE user_id=?').get(userId).password_hash,originalPasswordHash);
+ env.DB.db.prepare('INSERT INTO administrators(user_id,created_at) VALUES(?,?)').run(userId,now());
+ env.DB.batch=async statements=>{env.DB.db.prepare('DELETE FROM administrators WHERE user_id=?').run(userId);return batch(statements);};
+ const recovery=await c.call('/api/auth/recover',{method:'POST',body:{username:'personal-admin',recoveryCode:signup.body.data.recoveryCode,password:'new-admin-password-123'}});
+ assert.equal(recovery.status,409);
+ assert.equal(env.DB.db.prepare('SELECT password_hash FROM credentials WHERE user_id=?').get(userId).password_hash,originalPasswordHash);
+ env.DB.batch=batch;
+});
 /** SOFTM-ADMIN-RECOVERY-TEST END */
