@@ -1,51 +1,80 @@
 import {fail,now,sha,sql,id,random,text,rateLimit} from './security.mjs';
 import {TYPES,shareSnapshot} from './workspace.mjs';
 const proof=/^[A-Za-z0-9_-]{43}$/;
+const shareUrlSecretPattern=/^[A-Za-z0-9_-]{43}$/; // SOFTM-SHARE-LINK-REUSE 날짜:20261216 : 256비트 링크 키 형식을 강제
 export async function guestOwner(request){const raw=request.headers.get('X-Care-Guest');if(!proof.test(raw||''))fail('guest_required','이 브라우저의 저장 권한을 확인해 주세요.',401);return sha('guest:'+raw);}
 async function owner(request,user){return user?{uid:user.id,guest:null}:{uid:null,guest:await guestOwner(request)};}
+/** SOFTM-SHARE-LINK-REUSE START 날짜:20261216 : 토큰 원문을 저장하지 않고 기존 공유 URL을 안정적으로 재사용 */
+async function stableFamilyToken(env,sid){
+ const secret=env.SHARE_URL_SECRET;
+ if(typeof secret!=='string'||!shareUrlSecretPattern.test(secret))fail('share_url_unavailable','공유 링크 보안 설정을 확인해 주세요.',503);
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const signature=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(`care-share:v1:${sid}`));
+ return Buffer.from(signature).toString('base64url');
+}
+async function familyShareUrls(env,rows,legacy=false){
+ const active=rows.filter(row=>!row.revoked_at&&row.expires_at>now());
+ if(!active.length)return new Map();
+ if(active.some(row=>!row.payload))fail('share_unavailable','공유 내용을 확인할 수 없습니다.',503);
+ const tokens=await Promise.all(active.map(async row=>({row,token:await stableFamilyToken(env,row.id)})));
+ const createdAt=now();
+ const statements=tokens.map(async ({row,token})=>{
+  const hash=await sha(token);
+  if(legacy)return sql(env.DB,`INSERT OR IGNORE INTO legacy_share_tokens(token_hash,share_id,created_at)
+   SELECT ?,id,? FROM shares WHERE id=? AND revoked_at IS NULL AND expires_at>? AND payload IS NOT NULL`,hash,createdAt,row.id,createdAt);
+  if(row.token_hash===hash)return null;
+  return sql(env.DB,`INSERT OR IGNORE INTO share_activity_tokens(token_hash,share_id,created_at)
+   SELECT ?,id,? FROM share_activity WHERE id=? AND kind='family' AND revoked_at IS NULL AND expires_at>? AND payload IS NOT NULL`,hash,createdAt,row.id,createdAt);
+ });
+ const prepared=await Promise.all(statements);
+ const writes=prepared.filter(Boolean);
+ if(writes.length)await env.DB.batch(writes);
+ return new Map(tokens.map(({row,token})=>[row.id,`${env.WEB_ORIGIN}/care-share.html#${token}`]));
+}
+/** SOFTM-SHARE-LINK-REUSE END */
 function target(body){
  if(!TYPES.includes(body.type))fail('invalid_type','기관 유형을 확인해 주세요.');
  const ids=body.ids;if(!Array.isArray(ids)||!ids.length||ids.length>200||ids.some(v=>typeof v!=='string'||!/^[A-Za-z0-9_=-]{1,160}$/.test(v)))fail('invalid_ids','공유할 기관을 확인해 주세요.');
  if(body.kind==='detail'&&ids.length!==1)fail('invalid_ids','기관 한 곳을 선택해 주세요.');
  return body.kind==='detail'?'care-facility.html?'+new URLSearchParams({type:body.type,id:ids[0]}):'index.html?'+new URLSearchParams({type:body.type,basket:'v1.'+[...new Set(ids)].join(',')});
 }
+/** SOFTM-SHARE-LINK-REUSE START 날짜:20261216 : 생성·조회·재발급이 같은 검증된 URL을 제공 */
 export async function createShare(request,env,user,body){
  await rateLimit(request,env,'activity-create',60);const o=await owner(request,user);
  if(!['detail','basket','family'].includes(body.kind))fail('invalid_kind','공유 종류를 확인해 주세요.');
- const sid=id(),secret=body.kind==='family'?random():null,time=now(),path=body.kind==='family'?'':target(body),payload=body.kind==='family'?JSON.stringify(shareSnapshot(body)):null;
+ const sid=id(),secret=body.kind==='family'?await stableFamilyToken(env,sid):null,time=now(),path=body.kind==='family'?'':target(body),payload=body.kind==='family'?JSON.stringify(shareSnapshot(body)):null;
  await sql(env.DB,'INSERT INTO share_activity(id,user_id,guest_hash,kind,title,target,payload,token_hash,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?)',sid,o.uid,o.guest,body.kind,text(body.title,100)||'돌봄한눈 공유',path,payload,secret?await sha(secret):null,time,time+(secret?7:90)*86400).run();
  return {id:sid,url:secret?`${env.WEB_ORIGIN}/care-share.html#${secret}`:`${env.WEB_ORIGIN}/${path}&sid=${sid}`,expiresAt:time+(secret?7:90)*86400};
 }
 export async function listShares(request,env,user){
- const o=await owner(request,user),items=(await sql(env.DB,`SELECT a.id,a.kind,a.title,a.target,a.delivery,a.created_at,a.expires_at,a.revoked_at,COUNT(v.event_id) visits,MAX(v.visited_at) viewed_at FROM share_activity a LEFT JOIN share_visits v ON v.share_id=a.id WHERE (a.user_id=? OR a.guest_hash=?) GROUP BY a.id ORDER BY a.created_at DESC LIMIT 200`,o.uid,o.guest).all()).results;
- if(user){const old=(await sql(env.DB,'SELECT id,payload,created_at,expires_at,viewed_at,revoked_at,retained_title FROM shares WHERE user_id=?',user.id).all()).results;for(const row of old)items.push({id:row.id,kind:'family',title:row.retained_title||JSON.parse(row.payload).title||'가족 공유',revoked_at:row.revoked_at,delivery:'prepared',created_at:row.created_at,expires_at:row.expires_at,viewed_at:row.viewed_at,visits:null,legacy:true});}
+ const o=await owner(request,user),activity=(await sql(env.DB,`SELECT a.id,a.kind,a.title,a.target,a.payload,a.token_hash,a.delivery,a.created_at,a.expires_at,a.revoked_at,COUNT(v.event_id) visits,MAX(v.visited_at) viewed_at FROM share_activity a LEFT JOIN share_visits v ON v.share_id=a.id WHERE (a.user_id=? OR a.guest_hash=?) GROUP BY a.id ORDER BY a.created_at DESC LIMIT 200`,o.uid,o.guest).all()).results;
+ const activityUrls=await familyShareUrls(env,activity.filter(row=>row.kind==='family'));
+ const items=activity.map(({payload,token_hash,...row})=>({...row,url:row.kind==='family'?activityUrls.get(row.id)||null:!row.revoked_at&&row.expires_at>now()?`${env.WEB_ORIGIN}/${row.target}&sid=${row.id}`:null}));
+ if(user){const old=(await sql(env.DB,'SELECT id,payload,created_at,expires_at,viewed_at,revoked_at,retained_title FROM shares WHERE user_id=?',user.id).all()).results;const oldUrls=await familyShareUrls(env,old,true);for(const row of old){const payload=row.payload?JSON.parse(row.payload):{};items.push({id:row.id,kind:'family',title:row.retained_title||payload.title||'가족 공유',url:oldUrls.get(row.id)||null,revoked_at:row.revoked_at,delivery:'prepared',created_at:row.created_at,expires_at:row.expires_at,viewed_at:row.viewed_at,visits:null,legacy:true});}}
  return items.sort((a,b)=>b.created_at-a.created_at).slice(0,200);
 }
 
 export async function getShare(request,env,user,sid){
  const o=await owner(request,user);
- const row=await sql(env.DB,'SELECT id,kind,title,target,payload,created_at,expires_at,revoked_at FROM share_activity WHERE id=? AND (user_id=? OR guest_hash=?)',sid,o.uid,o.guest).first();
+ const row=await sql(env.DB,'SELECT id,kind,title,target,payload,token_hash,created_at,expires_at,revoked_at FROM share_activity WHERE id=? AND (user_id=? OR guest_hash=?)',sid,o.uid,o.guest).first();
  if(!row){
   const legacy=user?await sql(env.DB,'SELECT id,payload,created_at,expires_at,viewed_at,revoked_at,retained_title FROM shares WHERE id=? AND user_id=?',sid,user.id).first():null;
   if(!legacy)fail('not_found','공유 기록을 찾지 못했습니다.',404);
-  const payload=JSON.parse(legacy.payload);
-  return {...legacy,kind:'family',title:legacy.retained_title||payload.title||'가족 공유',payload,url:null,legacy:true};
+  const payload=legacy.payload?JSON.parse(legacy.payload):{};
+  const url=(await familyShareUrls(env,[legacy],true)).get(sid)||null;
+  return {...legacy,kind:'family',title:legacy.retained_title||payload.title||'가족 공유',payload,url,legacy:true};
  }
- return {...row,payload:row.payload?JSON.parse(row.payload):null,url:row.kind!=='family'&&!row.revoked_at&&row.expires_at>now()?`${env.WEB_ORIGIN}/${row.target}&sid=${row.id}`:null};
+ const url=row.kind==='family'?(await familyShareUrls(env,[row])).get(sid)||null:!row.revoked_at&&row.expires_at>now()?`${env.WEB_ORIGIN}/${row.target}&sid=${row.id}`:null;
+ const {token_hash,...details}=row;
+ return {...details,payload:row.payload?JSON.parse(row.payload):null,url};
 }
 export async function reissueShare(request,env,user,sid){
  await rateLimit(request,env,'activity-reissue',30);
  const row=await getShare(request,env,user,sid);
  if(row.revoked_at||row.expires_at<=now())fail('share_expired','공유가 만료되었거나 중단되었습니다.',404);
- if(row.kind!=='family')return {id:sid,url:row.url,expiresAt:row.expires_at};
- const secret=random();
- if(row.legacy){
-  await sql(env.DB,'INSERT INTO legacy_share_tokens(token_hash,share_id,created_at) VALUES(?,?,?)',await sha(secret),sid,now()).run();
-  return {id:sid,url:`${env.WEB_ORIGIN}/care-share.html#${secret}`,expiresAt:row.expires_at};
- }
- await sql(env.DB,'INSERT INTO share_activity_tokens(token_hash,share_id,created_at) VALUES(?,?,?)',await sha(secret),sid,now()).run();
- return {id:sid,url:`${env.WEB_ORIGIN}/care-share.html#${secret}`,expiresAt:row.expires_at};
+ return {id:sid,url:row.url,expiresAt:row.expires_at};
 }
+/** SOFTM-SHARE-LINK-REUSE END */
 
 export async function changeShare(request,env,user,sid,body){
  const o=await owner(request,user),row=await sql(env.DB,'SELECT id FROM share_activity WHERE id=? AND (user_id=? OR guest_hash=?)',sid,o.uid,o.guest).first();if(!row){if(user&&request.method==='DELETE'&&await sql(env.DB,'SELECT id FROM shares WHERE id=? AND user_id=?',sid,user.id).first()){await sql(env.DB,"UPDATE shares SET revoked_at=COALESCE(revoked_at,?),retained_title=COALESCE(retained_title,json_extract(payload,'$.title')),payload='{}' WHERE id=? AND user_id=?",now(),sid,user.id).run();return {saved:true};}fail('not_found','공유 기록을 찾지 못했습니다.',404);}

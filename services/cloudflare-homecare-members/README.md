@@ -8,6 +8,8 @@ Node 22.13 이상에서 이 디렉토리의 `npm install`, `npm test`를 실행�
 
 로컬 Worker에는 `ENVIRONMENT=development`, `WEB_ORIGIN=http://127.0.0.1:3000`, `API_ORIGIN=http://127.0.0.1:8788`, `DEV_ORIGIN=http://127.0.0.1:3000`을 지정한다. 기관 Worker에는 동일한 `DEV_ALLOWED_ORIGIN`을 지정하고 두 Worker를 함께 실행한다. HTTP 개발 쿠키는 이 모드에만 사용한다. 운영 기본값은 `__Host-` HttpOnly·Secure 쿠키다.
 
+가족 공유 URL을 개발할 때는 회원 Worker의 무시된 `.dev.vars`에 별도의 32바이트 난수 base64url 값인 `SHARE_URL_SECRET`을 둔다. 운영에는 같은 이름의 Worker secret을 등록하며 `wrangler.jsonc`의 vars에는 넣지 않는다. 키 변경은 이후 관리 API가 만드는 안정 URL만 바꾸며, DB에 해시로 남은 기존 링크는 만료·중단 전까지 계속 유효하다.
+
 ## 운영 연결
 
 1. 기존 Cloudflare 계정의 실제 D1/Supabase와 Worker 상태를 확인한다. 2026-11-20 전용 회원·기관 D1을 새로 생성해 실제 ID를 구성했으며, 단계별 현황은 [운영 연결 기록](../../docs/HOMECARE-DEPLOYMENT.md)을 따른다. DB 생성은 Worker 배포 완료를 의미하지 않는다. <!-- SOFTM-LIVE-D1 날짜:20261120 : 실제 생성된 DB와 아직 연결되지 않은 서비스를 구분 -->
@@ -48,7 +50,7 @@ Node 22.13 이상에서 이 디렉토리의 `npm install`, `npm test`를 실행�
 
 웹 보호자 로그인은 공통 한눈 계정의 `/connect` PKCE 흐름을 사용한다. Android WebView에서 외부 브라우저 인증을 연결할 때는 공통 계정의 네이티브 브리지 규격을 별도로 적용해야 하며, 현재 웹 팝업 검증을 Android 실기기 검증으로 대신하지 않는다. 현재 `.well-known/assetlinks.json`은 확인한 공통 로컬 Release 인증서를 포함한다. 실제 Play 앱 서명 인증서가 다르면 Play Console에서 확인한 인증서를 추가하고 운영 도메인에서 재검증해야 한다. 업로드 키를 Play 앱 서명 키로 단정하지 않는다.
 
-웹 UI, API 테스트, Workers 번들, 실제 Cloudflare 배포, 실계정 SNS 로그인, 서명된 Android Release 설치 검증은 별도로 기록한다.
+웹 UI, API 테스트, Workers 번들, 실제 Cloudflare 배포, 실계정 SNS 로그인, 서명된 Android Release 설치 검증은 별도로 기록한다. 가족 링크 키 등록은 `npx wrangler secret put SHARE_URL_SECRET --config wrangler.jsonc`를 사용하고, 현재 배포 계정 연결·등록 상태를 확인하지 못한 경우 실제 배포 전까지 완료로 간주하지 않는다.
 
 ## 이메일 인증 운영 준비
 

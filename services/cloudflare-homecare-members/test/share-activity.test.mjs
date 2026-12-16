@@ -1,11 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {environment,client} from './helpers.mjs';import {random,now} from '../src/security.mjs';
+import {environment,client} from './helpers.mjs';import {random,now,sha} from '../src/security.mjs'; // SOFTM-SHARE-LINK-REUSE 날짜:20261216 : 구형 토큰 호환 해시를 시험에 재현
 const note={type:'daycare',institutionId:'24119001185',name:'테스트 기관',phone:'021234567',status:'preparing',notes:'비공개 메모',questions:[{id:'q1',text:'비용?',answer:'개인 답변',checked:true}],checklist:[],updatedAt:1};
 const head=()=>({'X-Care-Guest':random()});
 test('anonymous shares persist, separate owners, canonical URLs, unique visit events and revocation',async()=>{
  const env=environment(),a=client(env),b=client(env),h=head();
  const created=await a.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'detail',type:'daycare',ids:[note.institutionId],title:note.name,url:'https://evil.test',address:'private'}});assert.equal(created.status,201);
  const data=created.body.data;assert.match(data.url,/homecare.test\/care-facility.html\?type=daycare&id=24119001185&sid=/);assert.ok(!data.url.includes('private'));
+ assert.equal((await a.call('/api/activity/shares',{headers:h})).body.data[0].url,data.url); // SOFTM-SHARE-LINK-REUSE 날짜:20261216 : 목록도 생성한 URL을 그대로 제공
  assert.equal((await b.call('/api/activity/shares',{headers:head()})).body.data.length,0);
  assert.equal((await b.call('/api/activity/shares/'+data.id,{method:'DELETE',headers:head()})).status,404);
  const visit={id:data.id,eventId:crypto.randomUUID(),visitor:random()};for(let i=0;i<2;i++)assert.equal((await b.call('/api/activity/visit',{method:'POST',body:visit})).status,200);
@@ -49,20 +50,27 @@ test('legacy family links remain manageable and expired account cookies allow gu
  assert.equal((await c.call('/api/guest/records',{method:'PUT',headers:{...h,'If-Match':'0'},body:{records:[note]}})).status,200);
 });
 
-test('owner detail and reissue preserve original family link and revoke all aliases',async()=>{
+/** SOFTM-SHARE-LINK-REUSE START 날짜:20261216 : 소유자 검증 후 목록·상세·동시 재발급에서 동일 링크를 재사용 */
+test('owner detail, list and concurrent reissue reuse a stable family link and revoke it',async()=>{
  const env=environment(),c=client(env),h=head(),other=head();
  const created=(await c.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'family',title:'가족',records:[note]}})).body.data;
  const path='/api/activity/shares/'+created.id;
  assert.equal((await c.call(path,{headers:other})).status,404);
  assert.equal((await c.call(path+'/reissue',{method:'POST',headers:other,body:{}})).status,404);
- const detail=await c.call(path,{headers:h});assert.equal(detail.status,200);assert.equal(detail.body.data.payload.records[0].name,note.name);
- const alias=await c.call(path+'/reissue',{method:'POST',headers:h,body:{}});assert.equal(alias.status,201);
- assert.notEqual(alias.body.data.url,created.url);
- for(const url of [created.url,alias.body.data.url])assert.equal((await c.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,200);
+ const detail=await c.call(path,{headers:h});assert.equal(detail.status,200);assert.equal(detail.body.data.payload.records[0].name,note.name);assert.equal(detail.body.data.url,created.url);
+ const listed=(await c.call('/api/activity/shares',{headers:h})).body.data.find(item=>item.id===created.id);assert.equal(listed.url,created.url);assert.equal('payload' in listed,false);
+ const aliases=await Promise.all(Array.from({length:5},()=>c.call(path+'/reissue',{method:'POST',headers:h,body:{}})));
+ assert.ok(aliases.every(alias=>alias.status===201&&alias.body.data.url===created.url));
+ const stored=env.DB.db.prepare('SELECT token_hash FROM share_activity WHERE id=?').get(created.id).token_hash;
+ assert.match(stored,/^[a-f0-9]{64}$/);assert.notEqual(stored,created.url.split('#')[1]);
+ assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS total FROM share_activity_tokens WHERE share_id=?').get(created.id).total,0);
+ for(const url of [created.url,...aliases.map(alias=>alias.body.data.url)])assert.equal((await c.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,200);
  await c.call(path,{method:'DELETE',headers:h});
- for(const url of [created.url,alias.body.data.url])assert.equal((await c.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,404);
+ assert.equal((await c.call(path,{headers:h})).body.data.url,null);
+ for(const url of [created.url,...aliases.map(alias=>alias.body.data.url)])assert.equal((await c.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,404);
  assert.equal((await c.call(path+'/reissue',{method:'POST',headers:h,body:{}})).status,404);
 });
+/** SOFTM-SHARE-LINK-REUSE END */
 
 test('verified guest owner visits are excluded while other visitors count',async()=>{
  const env=environment(),c=client(env),h=head();
@@ -77,15 +85,61 @@ test('authenticated owner family views do not count',async()=>{
  assert.equal((await c.call('/api/activity/shares')).body.data[0].visits,1);
 });
 
-test('legacy reissue retains original token and inherits revocation',async()=>{
+/** SOFTM-SHARE-LINK-REUSE START 날짜:20261216 : 기존 랜덤 토큰 링크를 보존하면서 복원 가능한 별칭은 중복 생성하지 않음 */
+test('legacy reissue preserves the original link and reuses its stable alias',async()=>{
  const env=environment(),c=client(env),d=client(env);await c.social('legacy-alias-owner');await d.social('legacy-alias-other');
  const old=(await c.call('/api/me/shares',{method:'POST',body:{title:'기존 공유',records:[note]}})).body.data;
  const path='/api/activity/shares/'+old.id;
  assert.equal((await d.call(path)).status,404);
  assert.equal((await d.call(path+'/reissue',{method:'POST',body:{}})).status,404);
- assert.equal((await c.call(path)).body.data.legacy,true);
- const alias=await c.call(path+'/reissue',{method:'POST',body:{}});assert.equal(alias.status,201);
- for(const url of [old.url,alias.body.data.url])assert.equal((await d.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,200);
+ const detail=await c.call(path);assert.equal(detail.body.data.legacy,true);assert.ok(detail.body.data.url);
+ const listed=(await c.call('/api/activity/shares')).body.data.find(item=>item.id===old.id);assert.equal(listed.url,detail.body.data.url);
+ const aliases=await Promise.all(Array.from({length:4},()=>c.call(path+'/reissue',{method:'POST',body:{}})));
+ assert.ok(aliases.every(alias=>alias.status===201&&alias.body.data.url===detail.body.data.url));
+ assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS total FROM legacy_share_tokens WHERE share_id=?').get(old.id).total,1);
+ for(const url of [old.url,detail.body.data.url])assert.equal((await d.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,200);
  await c.call(path,{method:'DELETE'});
- for(const url of [old.url,alias.body.data.url])assert.equal((await d.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,404);
+ assert.equal((await c.call(path)).body.data.url,null);
+ for(const url of [old.url,detail.body.data.url])assert.equal((await d.call('/api/shared',{method:'POST',body:{token:url.split('#')[1]}})).status,404);
 });
+/** SOFTM-SHARE-LINK-REUSE END */
+
+/** SOFTM-SHARE-LINK-REUSE START 날짜:20261216 : 기존 활동 토큰 유효성·만료 차단과 비밀키 누락의 실패 폐쇄를 검증 */
+test('legacy activity tokens remain valid beside the stable family URL',async()=>{
+ const env=environment(),c=client(env),h=head();
+ const created=(await c.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'family',records:[note]}})).body.data;
+ const oldToken=random(),oldUrl=`${env.WEB_ORIGIN}/care-share.html#${oldToken}`;
+ env.DB.db.prepare('UPDATE share_activity SET token_hash=? WHERE id=?').run(await sha(oldToken),created.id);
+ const detail=(await c.call('/api/activity/shares/'+created.id,{headers:h})).body.data;
+ const reissued=(await c.call('/api/activity/shares/'+created.id+'/reissue',{method:'POST',headers:h,body:{}})).body.data;
+ assert.equal(reissued.url,detail.url);assert.notEqual(reissued.url,oldUrl);
+ for(const token of [oldToken,reissued.url.split('#')[1]])assert.equal((await c.call('/api/shared',{method:'POST',body:{token}})).status,200);
+});
+
+/** SOFTM-SHARE-LINK-REUSE START 날짜:20261216 : 키 교체 뒤 기존 링크와 신규 안정 링크를 모두 유지 */
+test('key rotation preserves old family links and reuses the new stable URL',async()=>{
+ const env=environment(),c=client(env),h=head();
+ const created=(await c.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'family',records:[note]}})).body.data;
+ const oldToken=created.url.split('#')[1];env.SHARE_URL_SECRET=random();
+ const detail=(await c.call('/api/activity/shares/'+created.id,{headers:h})).body.data;
+ const reissued=(await c.call('/api/activity/shares/'+created.id+'/reissue',{method:'POST',headers:h,body:{}})).body.data;
+ assert.equal(detail.url,reissued.url);assert.notEqual(detail.url,created.url);
+ for(const token of [oldToken,detail.url.split('#')[1]])assert.equal((await c.call('/api/shared',{method:'POST',body:{token}})).status,200);
+ assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS total FROM share_activity_tokens WHERE share_id=?').get(created.id).total,1);
+});
+/** SOFTM-SHARE-LINK-REUSE END */
+
+test('expired family shares expose no URL and cannot be reissued',async()=>{
+ const env=environment(),c=client(env),h=head();
+ const created=(await c.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'family',records:[note]}})).body.data;
+ env.DB.db.prepare('UPDATE share_activity SET expires_at=? WHERE id=?').run(now()-1,created.id);
+ assert.equal((await c.call('/api/activity/shares/'+created.id,{headers:h})).body.data.url,null);
+ assert.equal((await c.call('/api/activity/shares/'+created.id+'/reissue',{method:'POST',headers:h,body:{}})).status,404);
+});
+
+test('family link creation fails closed without a valid HMAC secret',async()=>{
+ const env=environment(),c=client(env),h=head();env.SHARE_URL_SECRET='missing-or-invalid';
+ const result=await c.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'family',records:[note]}});
+ assert.equal(result.status,503);assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS total FROM share_activity').get().total,0);
+});
+/** SOFTM-SHARE-LINK-REUSE END */

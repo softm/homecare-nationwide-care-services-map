@@ -672,6 +672,7 @@ ZIP을 다시 만들 때 파일명 앞에 `YYYYMMDD_`를 붙인다.
 - 관리자와 기관회원 이메일 OTP는 `services/cloudflare-homecare-members/src/email-auth.mjs`·`email-service.mjs`의 단일 API와 기존 Resend 설정을 공유한다. `0090_email_auth.sql`만 별도 적용하며 verified email 없이 비밀번호를 재설정하지 않는다. 관리자 권한은 `administrators.user_id`로 확인하고 일반회원 SNS 로그인은 바꾸지 않는다. 긴급 복구는 Worker 공개 라우트가 아닌 오프라인 유지보수 함수만 사용하며 운영 D1에 자동 실행하지 않는다. <!-- SOFTM-EMAIL-AUTH 날짜:20261216 : 계정 보존·인증 권한·운영 경계를 고정 -->
 - 이전 공통 계정과 자료를 자동 합치지 않는다. 증빙은 비공개 Supabase Storage에 저장하고 심사 사유와 권한 변경은 같은 D1 트랜잭션으로 남긴다. 인증·공유·개인 기록을 서비스 워커 캐시에 넣지 않는다. <!-- SOFTM-SUPABASE-STORAGE 날짜:20261121 : 선택한 실제 파일 저장소와 회원 정책을 일치 -->
 - 회원의 명시적 저장과 선택한 상담 기록 공유가 허용된다. 공개 기관 목록 공유에는 여전히 주소·검색조건을 포함하지 않는다. `docs/HOMECARE-MEMBERS.md`와 전용 Worker README의 이전·삭제·배포 기준을 따른다.
+- 가족 공유 관리 API는 소유권을 확인한 활성 기록에만 `url`을 반환하고, `SHARE_URL_SECRET` HMAC으로 같은 링크를 재사용한다. 원문 토큰은 저장하지 않으며 Worker secret 등록과 키 회전 후 기존 해시 링크의 유효성을 보존한다. <!-- SOFTM-SHARE-LINK-REUSE 날짜:20261216 : 재발급 안정성과 해시 기반 토큰 보안을 유지 -->
 <!-- SOFTM-MEMBERS END -->
 
 <!-- SOFTM-GUARDIAN START 날짜:20261120 : 사용자 요청에 따라 보호자와 돌봄 대상자, 연락 수신자를 구분 -->
