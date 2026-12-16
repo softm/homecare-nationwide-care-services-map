@@ -22,6 +22,10 @@
     "SUPABASE_DOCUMENTS_BUCKET": "homecare-documents",
     // SOFTM-MEMBER-LIVE 날짜:20261121 : 사용자 요청에 따라 공식 사이트 기관 증빙 제출 개방
     "FILE_UPLOADS_ENABLED": "true",
+    /** SOFTM-EMAIL-AUTH-CONFIG START 날짜:20261216 : 이메일 인증 활성화와 검증된 발신자를 운영 설정에 고정 */
+    "EMAIL_ENABLED": "true",
+    "EMAIL_FROM": "돌봄한눈 <noreply@mail.dolbomhannun.kr>",
+    /** SOFTM-EMAIL-AUTH-CONFIG END */
     "ENVIRONMENT": "production",
     "WEB_ORIGIN": "https://dolbomhannun.kr",
     "API_ORIGIN": "https://api.dolbomhannun.kr",

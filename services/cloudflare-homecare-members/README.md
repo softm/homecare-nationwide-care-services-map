@@ -12,7 +12,7 @@ Node 22.13 이상에서 이 디렉토리의 `npm install`, `npm test`를 실행�
 
 1. 기존 Cloudflare 계정의 실제 D1/Supabase와 Worker 상태를 확인한다. 2026-11-20 전용 회원·기관 D1을 새로 생성해 실제 ID를 구성했으며, 단계별 현황은 [운영 연결 기록](../../docs/HOMECARE-DEPLOYMENT.md)을 따른다. DB 생성은 Worker 배포 완료를 의미하지 않는다. <!-- SOFTM-LIVE-D1 날짜:20261120 : 실제 생성된 DB와 아직 연결되지 않은 서비스를 구분 -->
 2. 기존 전용 D1을 재사용하고 Supabase의 비공개 `homecare-documents`를 사용한다. 버킷과 `SUPABASE_SECRET_KEY` 연결·실제 Worker 배포 및 가상 기관 API 시험을 완료했다. `INSTITUTIONS_DB`는 기관 Worker의 DB와 같은 리소스다. `npm run deploy`의 preflight는 예시 ID를 거부하지만 실제 저장소 권한·DNS·SNS 연결까지 검증하지 않는다. <!-- SOFTM-LIVE-D1 날짜:20261121 : 서버 연결 완료와 운영 화면 검증을 구분 -->
-3. 회원 DB에 `migrations/0001_members.sql`, `0002_care_recipient.sql`, `0003_common_account.sql`을 순서대로, 기관 DB에 기존 마이그레이션과 `0006_member_registration.sql`을 적용한다. 원격 적용 전 백업과 현재 스키마를 확인한다.
+3. 회원 DB에 `migrations/0001_members.sql`부터 `0007_share_management.sql`까지 기존 마이그레이션을 순서대로 적용하고, 이메일 인증을 활성화할 때 `0090_email_auth.sql`을 추가 적용한다. 기관 DB에는 기존 마이그레이션과 `0006_member_registration.sql`을 적용한다. 원격 적용 전 백업과 현재 스키마를 확인한다.
 4. `api.dolbomhannun.kr`은 [Pages 게이트웨이](../cloudflare-homecare-gateway/README.md)의 `MEMBERS` 서비스 바인딩으로 전용 Worker에 연결한다. 기존 GitHub Pages 웹과 전체 네임서버는 유지한다. 기관 Worker의 `ACCOUNT` 바인딩은 `softm-homecare-members`, 회원 Worker의 `INSTITUTIONS` 바인딩은 `softm-homecare-pilot`, `COMMON_ACCOUNT` 바인딩은 `softm-hannun-account`다. 이전 API 주소는 새 주소 검증 전까지 한시 허용한다. <!-- SOFTM-DOMAIN-MIGRATION 날짜:20261124 : 외부 DNS를 유지하는 새 API 연결 경로 기록 -->
 5. SNS 제공자 Client ID·Secret과 콜백은 공통 `softm-hannun-account` Worker에서만 관리한다. 홈케어 Worker나 GitHub 저장소에는 제공자 비밀값을 중복 등록하지 않는다. 웹은 공통 `/connect` PKCE 팝업에서 받은 짧은 수명의 `homecare` 토큰을 `/api/auth/common`으로 한 번 전달하고, 회원 Worker는 공통 Worker에서 UID를 검증한 뒤 HttpOnly 홈케어 세션을 발급한다.
 6. 운영자도 일반 가입 후 본인 확인을 거쳐 D1 `administrators`에 해당 전용 계정의 UUID를 등록한다. 공개 가입 화면으로 운영자 권한을 받을 수 없다. 승인 작업은 최근 10분 내 인증이 필요하다.
@@ -21,6 +21,19 @@ Node 22.13 이상에서 이 디렉토리의 `npm install`, `npm test`를 실행�
 <!-- SOFTM-SUPABASE-STORAGE START 날짜:20261121 : 운영 연결과 가상 시험을 구분하고 기관 담당자 제출 흐름을 유지 -->
 기관 담당자가 가입 화면에서 사업자등록증을 직접 제출하고, 승인 후 기관 관리 화면에서 사진을 등록합니다. [파일 연결부](../homecare-storage/README.md)가 기존 소유권 검사와 삭제 재시도를 유지합니다. Worker secret·배포·실제 API의 가상 가입→승인→파일 등록·삭제 18개 검사는 완료했습니다. 사용자의 운영 재개 지시에 따라 `FILE_UPLOADS_ENABLED=true`를 배포했으며, 공식 HTTPS·운영 브라우저 검증은 [운영 연결 기록](../../docs/HOMECARE-DEPLOYMENT.md)에 별도로 남깁니다. 로컬 개발에 운영 키를 복사하지 않으며 자동 테스트는 저장소를 주입합니다. 독립 자동 백업은 아직 구현하지 않았습니다.
 <!-- SOFTM-SUPABASE-STORAGE END -->
+
+## 이메일 인증과 비밀번호 재설정
+
+관리자와 기관회원은 같은 이메일 인증 API를 사용한다. 관리자 권한은 로그인 계정의 D1 `administrators.user_id` 관계로 판정하며, username이나 이메일만으로 권한을 부여하지 않는다. 일반회원은 기존 Google·카카오·네이버 SNS 로그인 흐름을 그대로 사용한다.
+
+- `GET /api/auth/email`: 로그인한 계정의 이메일 인증 상태를 조회한다.
+- `POST /api/auth/email/signup/request` 및 `POST /api/auth/signup`: 기관회원 가입 OTP를 발송하고 검증한 뒤 계정을 만든다.
+- `POST /api/auth/email/enroll/request` 및 `/confirm`: 현재 비밀번호를 확인하고 계정 이메일을 검증·연결한다.
+- `POST /api/auth/email/reset/request` 및 `/confirm`: 등록된 이메일로 OTP를 발송하고 검증한 뒤 같은 계정의 비밀번호를 변경한다. 등록 여부와 발송 실패는 요청자에게 구분되지 않는다.
+
+운영 Worker에는 기존 Resend 도메인·`RESEND_API_KEY`·`EMAIL_FROM` 구성을 유지한다. `EMAIL_OTP_HMAC_KEY`는 최소 32자 비밀값으로 별도 설정하고, `EMAIL_ENABLED=true`는 키와 발송 설정이 준비된 경우에만 운영자가 활성화한다. 비밀값은 `wrangler.jsonc`, 저장소, 테스트 로그에 기록하지 않는다. 테스트는 Resend 응답을 모의 처리하며 실제 메일을 발송하지 않는다.
+
+`0090_email_auth.sql`은 `member_emails`와 `email_challenges`만 추가하며 기존 `users`, SNS 연결, credentials, 기관 멤버십과 회원 자료를 이관·삭제하지 않는다. OTP는 5분 만료·최대 5회 입력이고, 성공한 비밀번호 변경은 해당 계정의 기존 세션을 모두 폐기한다.
 
 ## 저장과 권한
 
@@ -36,6 +49,14 @@ Node 22.13 이상에서 이 디렉토리의 `npm install`, `npm test`를 실행�
 웹 보호자 로그인은 공통 한눈 계정의 `/connect` PKCE 흐름을 사용한다. Android WebView에서 외부 브라우저 인증을 연결할 때는 공통 계정의 네이티브 브리지 규격을 별도로 적용해야 하며, 현재 웹 팝업 검증을 Android 실기기 검증으로 대신하지 않는다. 현재 `.well-known/assetlinks.json`은 확인한 공통 로컬 Release 인증서를 포함한다. 실제 Play 앱 서명 인증서가 다르면 Play Console에서 확인한 인증서를 추가하고 운영 도메인에서 재검증해야 한다. 업로드 키를 Play 앱 서명 키로 단정하지 않는다.
 
 웹 UI, API 테스트, Workers 번들, 실제 Cloudflare 배포, 실계정 SNS 로그인, 서명된 Android Release 설치 검증은 별도로 기록한다.
+
+## 이메일 인증 운영 준비
+
+기관회원과 `administrators`에 실제 등록된 관리자만 동일한 Resend 이메일 인증 API를 사용한다. 일반 `personal` 회원은 기존 Google·카카오·네이버 SNS 로그인만 유지하며 아이디·비밀번호 인증을 사용할 수 없다. 발송은 기존 Resend 계정과 검증된 `mail.dolbomhannun.kr` 발신 도메인을 재사용하고 SMTP 서버나 별도 메일 모듈을 추가하지 않는다.
+
+운영 적용 전 `0090_email_auth.sql`을 백업·검토된 회원 D1에 적용하고, 기존 Resend `RESEND_API_KEY`와 `EMAIL_FROM`(검증된 `mail.dolbomhannun.kr` 발신 주소)을 유지한다. `EMAIL_OTP_HMAC_KEY`는 최소 32자 이상의 강한 비밀값으로 Worker secret에 등록하며, `EMAIL_ENABLED=true`는 스키마와 발신 구성이 확인된 뒤에만 켠다. 실제 키·주소 비밀값은 저장소나 로그에 기록하지 않는다. 이 작업 브랜치에서는 운영 DB·Resend Secret·Worker 설정을 변경하거나 배포하지 않는다.
+
+기존 기관회원 및 승인된 관리자의 복구코드는 호환 경로로 유지한다. 관리자 권한은 비밀번호 변경·복구의 최종 DB 쓰기에서 실제 `administrators` 소속을 다시 검사한다. 이메일과 복구코드를 모두 사용할 수 없는 관리자는 공개 API가 아닌 [오프라인 비상 복구 절차](docs/admin-emergency-recovery.md)를 따른다. <!-- SOFTM-EMAIL-AUTH 날짜:20261216 : 동일 OTP 운영 경계와 기존 계정 호환·관리자 비상복구 정책을 명시 -->
 
 인증된 증빙과 상담 CSV는 Android 시스템 문서 저장창으로 전달하고, 인쇄는 시스템 인쇄창을 사용한다. 파일 내용·로그인 쿠키를 외부 다운로드 URL에 전달하지 않는다. 최대 10MiB이며 선택 취소는 저장 완료로 표시하지 않는다. 새 웹 코드와 앱 버전을 함께 배포한 뒤 실제 문서 공급자에서 첨부·저장·취소를 추가 확인한다.
 

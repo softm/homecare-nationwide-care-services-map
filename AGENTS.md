@@ -479,6 +479,8 @@ ZIP을 다시 만들 때 파일명 앞에 `YYYYMMDD_`를 붙인다.
 - 통합 지도의 데스크톱·모바일 디자인은 Stitch 프로젝트 `11026256557225918075`의 「돌봄한눈 데스크톱 전국 요양기관 지도 검색 메인」·「돌봄한눈 모바일 전국 요양기관 지도 검색 메인」을 기준으로 `stitch-desktop.css`에서 화면별 적용한다. 실제 기관 데이터·9개 유형·지도 검색·비교함·사진·광고 연결을 보존하며 예시 기관·예시 건수는 가져오지 않는다. <!-- SOFTM-STITCH-DESIGN 날짜:20260914 : 디자인 원본과 기능·데이터 경계를 후속 작업에 유지 -->
 - 통합 지도 서체는 한글·영문·숫자 모두 Noto Sans KR을 우선 사용하며 `stitch-fonts.css`와 `assets/fonts/stitch`에서 라이선스와 함께 로컬 제공한다. 본문 400·메뉴와 행동 500~600·제목 650~700의 굵기를 사용하고, 한글 unicode-range 분할과 `font-display:swap`을 유지한다. <!-- SOFTM-STITCH-FONT 날짜:20260916 : 서체 혼용과 과도한 굵기를 줄이면서 외부 폰트 요청 없이 가독성을 유지 -->
 
+- 기관회원·실제 `administrators` 소속 관리자의 이메일 인증은 회원 Worker의 기존 Resend 모듈과 `0090_email_auth.sql`을 사용한다. SMTP나 중복 발송 모듈을 만들지 않으며 운영 DB 적용·Resend/HMAC secret 변경·Worker 배포는 별도 승인이 필요하다. 관리자 권한은 이메일·비밀번호 변경과 공개 복구코드 쓰기의 최종 트랜잭션에서 재검증한다. 일반 `personal` 회원은 Google·카카오·네이버 SNS 로그인만 유지하고, 관리자 오프라인 비상 복구는 `services/cloudflare-homecare-members/src/admin-recovery.mjs`의 CAS 도구만 사용한다. <!-- SOFTM-EMAIL-AUTH 날짜:20261216 : 동일 OTP·관리자 권한 확인과 운영 변경 경계를 유지 -->
+
 - 통합 지도 유형 메뉴는 초기 로딩부터 일반 화면·전체 지도·담은 기관에서 상단 가로 메뉴로 유지하고, 지도 상단은 지역 안내와 조작 버튼을 독립 카드로 나눈다. 기관 카드의 비교 담기는 청록색 주요 버튼, 지도 표시는 별도 체크박스로 구분하며 주소는 사진 아래 전체 폭을 사용한다. <!-- SOFTM-STITCH-HIERARCHY 날짜:20260915 : 상단 카테고리 유지와 행동 위계·주소 가독성을 후속 스타일에서도 유지 -->
 
 - 통합 지도 상단 카테고리는 정적 HTML로 먼저 표시하고 유형 선택기가 같은 헤더를 재사용한다. 전체 지도에서도 헤더 높이만큼 지도 시작점을 내리고 확대·축소 조작부는 top/bottom 동시 지정으로 늘어나지 않도록 유지한다. <!-- SOFTM-CATEGORY-TOP 날짜:20260915 : 카테고리 깜박임과 전체 지도 조작부 늘어남 재발 방지 -->
@@ -667,6 +669,7 @@ ZIP을 다시 만들 때 파일명 앞에 `YYYYMMDD_`를 붙인다.
 <!-- SOFTM-MEMBERS START 날짜:20261120 : 사용자 승인한 통합 화면·전용 Cloudflare 회원 정책으로 이전 세션 전용 규칙을 확장 -->
 - 지도 첫 화면과 HTML/CSS/JavaScript 구조를 유지한다. 지도 찾기·담은 기관·맞춤 찾기·상담 기록 순서의 공통 메뉴를 제공하고 `care-workspace.mjs`로 기존 담기 키와 상담 기록을 연결한다.
 - 전용 회원 서비스는 `services/cloudflare-homecare-members`를 사용한다. 개인회원은 Google·카카오·네이버 SNS 로그인만 사용하고 이름·휴대폰·관심지역 입력 후 완료한다. 기관회원만 아이디·비밀번호 가입·로그인·복구를 사용하고 사업자등록증 심사 승인 후 기존 기관 멤버십을 부여한다.
+- 관리자와 기관회원 이메일 OTP는 `services/cloudflare-homecare-members/src/email-auth.mjs`·`email-service.mjs`의 단일 API와 기존 Resend 설정을 공유한다. `0090_email_auth.sql`만 별도 적용하며 verified email 없이 비밀번호를 재설정하지 않는다. 관리자 권한은 `administrators.user_id`로 확인하고 일반회원 SNS 로그인은 바꾸지 않는다. 긴급 복구는 Worker 공개 라우트가 아닌 오프라인 유지보수 함수만 사용하며 운영 D1에 자동 실행하지 않는다. <!-- SOFTM-EMAIL-AUTH 날짜:20261216 : 계정 보존·인증 권한·운영 경계를 고정 -->
 - 이전 공통 계정과 자료를 자동 합치지 않는다. 증빙은 비공개 Supabase Storage에 저장하고 심사 사유와 권한 변경은 같은 D1 트랜잭션으로 남긴다. 인증·공유·개인 기록을 서비스 워커 캐시에 넣지 않는다. <!-- SOFTM-SUPABASE-STORAGE 날짜:20261121 : 선택한 실제 파일 저장소와 회원 정책을 일치 -->
 - 회원의 명시적 저장과 선택한 상담 기록 공유가 허용된다. 공개 기관 목록 공유에는 여전히 주소·검색조건을 포함하지 않는다. `docs/HOMECARE-MEMBERS.md`와 전용 Worker README의 이전·삭제·배포 기준을 따른다.
 <!-- SOFTM-MEMBERS END -->
