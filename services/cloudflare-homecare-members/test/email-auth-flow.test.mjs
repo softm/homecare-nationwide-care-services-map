@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {environment,client} from './helpers.mjs';
 import {now} from '../src/security.mjs';
 
-/** SOFTM-EMAIL-AUTH-FLOW START 날짜:20261216 : 실제 API 경계에서 OTP 발송·이메일 소유증명·재설정 재사용 방지를 검증 */
+/** SOFTM-EMAIL-AUTH-FLOW START 날짜:20261216 : 공유 SQLite 스키마에서 실제 API OTP와 계정 보존을 검증 */
 test('Resend OTP verifies enrollment and reset while an email change invalidates old challenges',async()=>{
  const env=environment();
  env.EMAIL_ENABLED='true';env.EMAIL_OTP_HMAC_KEY='test-only-otp-key-0123456789abcdef';
@@ -97,7 +97,6 @@ test('email reset rechecks a personal administrator membership in its final tran
 
 test('successful administrator email reset preserves UUID, personal type, membership, and profile',async()=>{
  const env=environment();
- env.DB.db.exec(readFileSync(new URL('../migrations/0090_email_auth.sql',import.meta.url),'utf8'));
  const c=client(env),signup=await c.signup('institution','preserved-admin'),userId=signup.body.data.user.id,time=now();
  env.DB.db.prepare("UPDATE users SET kind='personal',onboarding='complete',name='관리자',phone='010-1234-5678',province='경기도',city='부천시',terms_version='accepted',updated_at=? WHERE id=?").run(time,userId);
  env.DB.db.prepare('INSERT INTO administrators(user_id,created_at) VALUES(?,?)').run(userId,time);
