@@ -94,4 +94,37 @@ test('email reset rechecks a personal administrator membership in its final tran
   assert.equal(env.DB.db.prepare('SELECT password_hash FROM credentials WHERE user_id=?').get(userId).password_hash,originalPasswordHash);
  }finally{globalThis.fetch=originalFetch;}
 });
+
+test('successful administrator email reset preserves UUID, personal type, membership, and profile',async()=>{
+ const env=environment();
+ env.DB.db.exec(readFileSync(new URL('../migrations/0090_email_auth.sql',import.meta.url),'utf8'));
+ const c=client(env),signup=await c.signup('institution','preserved-admin'),userId=signup.body.data.user.id,time=now();
+ env.DB.db.prepare("UPDATE users SET kind='personal',onboarding='complete',name='관리자',phone='010-1234-5678',province='경기도',city='부천시',terms_version='accepted',updated_at=? WHERE id=?").run(time,userId);
+ env.DB.db.prepare('INSERT INTO administrators(user_id,created_at) VALUES(?,?)').run(userId,time);
+ env.DB.db.prepare('INSERT INTO member_emails(user_id,email,verified_at,updated_at) VALUES(?,?,?,?)').run(userId,'preserved-admin@example.test',time,time);
+ const beforeUser=env.DB.db.prepare('SELECT id,username,kind,onboarding,name,phone,province,city,terms_version FROM users WHERE id=?').get(userId);
+ const beforeCredential=env.DB.db.prepare('SELECT * FROM credentials WHERE user_id=?').get(userId);
+ env.EMAIL_ENABLED='true';env.EMAIL_OTP_HMAC_KEY='test-only-otp-key-0123456789abcdef';
+ env.RESEND_API_KEY='test-placeholder';env.EMAIL_FROM='Test <noreply@example.invalid>';
+ const originalFetch=globalThis.fetch;
+ let code='';
+ globalThis.fetch=async(_url,options)=>{
+  code=JSON.parse(options.body).text.match(/\b([0-9]{6})\b/)?.[1]||'';
+  return Response.json({id:'mock-preserved-admin-reset'});
+ };
+ try{
+  const requested=await c.call('/api/auth/email/reset/request',{method:'POST',body:{username:'preserved-admin',email:'preserved-admin@example.test'}});
+  const reset=await c.call('/api/auth/email/reset/confirm',{method:'POST',body:{username:'preserved-admin',challengeId:requested.body.data.challengeId,code,password:'updated-admin-password-123'}});
+  assert.equal(reset.status,200);
+  assert.deepEqual(env.DB.db.prepare('SELECT id,username,kind,onboarding,name,phone,province,city,terms_version FROM users WHERE id=?').get(userId),beforeUser);
+  assert.equal(env.DB.db.prepare('SELECT user_id FROM administrators WHERE user_id=?').get(userId).user_id,userId);
+  assert.equal(env.DB.db.prepare('SELECT count(*) n FROM users').get().n,1);
+  const afterCredential=env.DB.db.prepare('SELECT * FROM credentials WHERE user_id=?').get(userId);
+  assert.equal(afterCredential.user_id,beforeCredential.user_id);
+  assert.notEqual(afterCredential.password_hash,beforeCredential.password_hash);
+  assert.notEqual(afterCredential.recovery_hash,beforeCredential.recovery_hash);
+  assert.equal(env.DB.db.prepare('SELECT count(*) n FROM sessions WHERE user_id=?').get(userId).n,0);
+  assert.equal((await c.call('/api/auth/login',{method:'POST',body:{username:'preserved-admin',password:'updated-admin-password-123'}})).status,200);
+ }finally{globalThis.fetch=originalFetch;}
+});
 /** SOFTM-EMAIL-AUTH-FLOW END */
