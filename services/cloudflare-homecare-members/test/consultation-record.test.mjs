@@ -27,3 +27,29 @@ test('허용 목록 검증과 중복 ID 검증을 서버에서도 수행한다',
  assert.throws(()=>cleanRecord({...record,callHistory:[call,call]}),e=>e.code==='invalid_consultation');
  assert.throws(()=>cleanRecord({...record,callHistory:[{...call,answers:{invalid:{outcome:'possible',answer:'x'}}}]}),e=>e.code==='invalid_consultation');
 });
+import {cleanConsultationFields,mergeConsultationFields,consultationHistory,latestConsultation,shareLatestConsultation,cleanVisitDetail,shareVisitEvaluation} from '../../../care-consultation-model.mjs';
+const makeCall=n=>({...call,id:'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),createdAt:n,updatedAt:n});
+test('정정은 기존 이력을 보존하며 최신 결과에만 반영된다',()=>{
+ const old=call,corrected={...makeCall(2),supersedes:old.id,answers:{fees:{outcome:'possible',answer:'30만원'}}};
+ const merged=mergeConsultationFields('daycare',{callHistory:[old]},{callHistory:[old,corrected]});
+ const record={type:'daycare',...merged};assert.equal(consultationHistory(record).length,2);assert.equal(latestConsultation(record).id,corrected.id);
+ assert.throws(()=>cleanConsultationFields('daycare',{callHistory:[corrected]}));
+ assert.throws(()=>cleanConsultationFields('daycare',{callHistory:[old,corrected,{...makeCall(3),supersedes:old.id}]}));
+ const shared=shareLatestConsultation(record);assert.equal(shared.answers.fees.answer,undefined);assert.equal(shared.conditions,undefined);assert.equal(shared.id,undefined);assert.equal(shareLatestConsultation(record,true).answers.fees.answer,'30만원');
+});
+test('방문 평가의 일자 검증과 공유 범위',()=>{
+ const visit={state:'completed',completedAt:'2026-01-01',items:{space:{rating:'good',note:'개인 메모'}},notes:'비공개',updatedAt:10};
+ assert.throws(()=>cleanVisitDetail({...visit,completedAt:''}));assert.throws(()=>cleanVisitDetail({...visit,state:'scheduled',scheduledAt:'2026-02-30T09:00'}));
+ assert.deepEqual(shareVisitEvaluation({visitDetail:visit}),{state:'completed',items:{space:{rating:'good'}}});
+ const merged=mergeConsultationFields('daycare',{visitDetail:visit},{visitDetail:{...visit,updatedAt:9,notes:'오래된 기기'}});assert.equal(merged.visitDetail.notes,'비공개');
+});
+test('확정된 초안을 재전송해도 다시 나타나지 않는다',()=>{
+ const item=call;assert.equal(mergeConsultationFields('daycare',{callHistory:[item],callDraft:null},{callDraft:item}).callDraft,null);
+});
+
+test('가족 공유에 실제 답변과 방문 평가가 명시적으로 선택된 경우만 포함된다',()=>{
+ const value={...record,visitDetail:{state:'completed',completedAt:'2026-01-01',items:{space:{rating:'good',note:'내 방문 메모'}},notes:'비공개 방문 메모',updatedAt:2}};
+ const base=shareSnapshot({records:[value]}).records[0];assert.equal(base.latestConsultation,undefined);assert.equal(base.visitEvaluation,undefined);
+ const results=shareSnapshot({records:[value],includeUseCheck:true,includeVisitEvaluation:true}).records[0];assert.equal(results.latestConsultation.answers.fees.answer,undefined);assert.deepEqual(results.visitEvaluation,{state:'completed',items:{space:{rating:'good'}}});
+ const answers=shareSnapshot({records:[value],includeUseCheck:true,includeAnswers:true}).records[0];assert.equal(answers.latestConsultation.answers.fees.answer,'월 28만원');assert.equal(answers.latestConsultation.conditions,undefined);assert.equal(answers.latestConsultation.notes,undefined);
+});
