@@ -2,7 +2,7 @@ import {issueEmailChallenge,verifyEmailChallenge,resetVerifiedPassword,normalize
 import {createShare,listShares,getShare,reissueShare,changeShare,visitShare,resolveFamily,cleanActivity} from './share-activity.mjs';
 import {guestRecords} from './guest-records.mjs';
 import {inboxInstitutions,inboxList,updateInbox,receiverSettings} from './consultation-inbox.mjs';
-import {saveConsultation,consultationNotification,listConsultations,cleanConsultations} from './consultations.mjs';
+import {saveConsultation,consultationNotification,listConsultations,cleanConsultations,requesterConsultations,requesterConsultationDetail,updateRequesterConsultation} from './consultations.mjs';
 import {managedFacts,changeFacts,enrollPilot,pilotDashboard,publicFacts} from '../../homecare-service-facts.mjs'; // SOFTM-KEY 날짜:20261121 : 기존 회원 인증에 시범운영 항목 권한 연결
 /** SOFTM-MEMBERS START 날짜:20261120 : 돌봄한눈 전용 인증·회원 기록·기관 가입 API */
 import { fail, now, random, id, sha, equal, password, username, hashPassword, verifyPassword, text, cookie, token, allowedOrigin, requireOrigin, jsonBody, sql, publicUser, profile, rateLimit, TERMS } from './security.mjs';
@@ -228,6 +228,9 @@ async function route(request,env) {
  const origin=request.headers.get('Origin');if(origin&&!allowedOrigin(origin,env))fail('origin_denied','허용되지 않은 출처입니다.',403);
  if(path==='/api/consultation-requests'&&request.method==='POST'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await saveConsultation(request,env,user,await jsonBody(request,14000)),201);}
  if(path==='/api/consultation-requests/notification'&&request.method==='POST'){if(token(request,env))await session(request,env,{csrf:true});const body=await jsonBody(request,1000);if(!['start','finish'].includes(body.action))fail('invalid_notification','요청을 확인해 주세요.');return output(await consultationNotification(request,env,body,body.action));}
+ if(path==='/api/consultation-requests/mine'&&request.method==='POST'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await requesterConsultations(request,env,user,await jsonBody(request,20000)));}
+ if(path==='/api/consultation-requests/mine/detail'&&request.method==='POST'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await requesterConsultationDetail(request,env,user,await jsonBody(request,1000)));}
+ if(path==='/api/consultation-requests/mine/update'&&request.method==='PATCH'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await updateRequesterConsultation(request,env,user,await jsonBody(request,14000)));}
  if(path==='/api/admin/consultation-requests'&&request.method==='GET'){await admin(request,env);return output(await listConsultations(env));}
  // Share activity uses the existing account session or a separate guest capability.
  if(path.startsWith('/api/activity/shares')){
