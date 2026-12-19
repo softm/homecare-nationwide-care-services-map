@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync, rmSync, mkdtempSync } from "node:fs";
+import { readFileSync, readdirSync, rmSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -8,7 +8,8 @@ import test from "node:test";
 /** SOFTM-HOMECARE-PILOT START 날짜:20261118 : D1 상태 전이·중지 보호·중복 집계와 승인 비복구 계약을 실제 SQLite로 검증 */
 
 const hasSqlite = spawnSync("sqlite3", ["-version"], { encoding: "utf8" }).status === 0;
-const migrationOne = readFileSync(new URL("../migrations/0001_initial.sql", import.meta.url), "utf8");
+const migrationDirectory = new URL("../migrations/", import.meta.url);
+const migrations = readdirSync(migrationDirectory).filter(name => /^\d+_.*\.sql$/.test(name)).sort().map(name => readFileSync(new URL(name, migrationDirectory), "utf8")).join("\n");
 const schemaSql = readFileSync(new URL("../schema.sql", import.meta.url), "utf8");
 
 test("fresh migration은 게시·draft·철회·suspended·일별 중복 불변식을 만든다", { skip: !hasSqlite }, () => {
@@ -17,7 +18,7 @@ test("fresh migration은 게시·draft·철회·suspended·일별 중복 불변�
   const schemaDatabase = join(directory, "schema.sqlite");
   try {
     execFileSync("sqlite3", [database], {
-      input: migrationOne + readFileSync(new URL("../migrations/0006_member_registration.sql", import.meta.url), "utf8") + readFileSync(new URL("../migrations/0007_service_facts.sql", import.meta.url), "utf8") + readFileSync(new URL("../migrations/0008_available_slots_gender.sql", import.meta.url), "utf8"), // SOFTM-KEY 날짜:20261121 : 운영정보 테이블과 통합 스키마 일치 검사
+      input: migrations, // 전체 마이그레이션과 통합 스키마 일치 검사
       encoding: "utf8",
     });
     execFileSync("sqlite3", [schemaDatabase], { input: schemaSql, encoding: "utf8" });
