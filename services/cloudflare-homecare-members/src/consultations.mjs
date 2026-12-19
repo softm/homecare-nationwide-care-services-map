@@ -47,3 +47,56 @@ export async function consultationNotification(request,env,body,action){
 }
 export async function listConsultations(env){return (await sql(env.DB,'SELECT id,user_id,payload,created_at,notification_status,notification_attempts FROM consultation_requests WHERE expires_at>? ORDER BY created_at DESC LIMIT 100',now()).all()).results.map(row=>({...row,payload:JSON.parse(row.payload)}));}
 export async function cleanConsultations(env){await env.DB.batch([sql(env.DB,'DELETE FROM consultation_requests WHERE expires_at<=?',now()),sql(env.DB,"UPDATE consultation_requests SET notification_status='unknown',notification_updated_at=? WHERE notification_status='sending' AND notification_updated_at<?",now(),now()-300)]);}
+
+// Requester access is independent of the institution inbox. A signed-in owner
+// uses the authenticated session; a guest proves possession of the receipt.
+const requesterSelect="SELECT r.*,b.status AS inbox_status,b.updated_at AS inbox_updated_at FROM consultation_requests r LEFT JOIN consultation_inbox b ON b.request_id=r.id";
+function requesterMeta(row){
+ const p=JSON.parse(row.payload);
+ return {id:row.id,institutionId:p.institutionId,institutionName:p.institutionName,institutionType:p.institutionType,createdAt:row.created_at,expiresAt:row.expires_at,institutionRequested:row.inbox_status!=null,inboxStatus:row.inbox_status||null};
+}
+const requesterDetail=row=>({...requesterMeta(row),revision:row.payload_hash,payload:JSON.parse(row.payload)});
+async function requesterOwned(env,user,body){
+ if(!/^[a-f0-9-]{36}$/i.test(body.requestId||''))fail('receipt_not_found','접수 정보를 확인할 수 없습니다.',404);
+ let row;
+ if(user)row=await sql(env.DB,requesterSelect+' WHERE r.id=? AND r.user_id=? AND r.expires_at>?',body.requestId,user.id,now()).first();
+ else {
+  const c=credentials(body);
+  row=await sql(env.DB,requesterSelect+' WHERE r.id=? AND r.user_id IS NULL AND r.receipt_hash=? AND r.expires_at>?',c.id,await sha(c.token),now()).first();
+ }
+ if(!row)fail('receipt_not_found','접수 정보를 확인할 수 없습니다.',404);
+ return row;
+}
+export async function requesterConsultations(request,env,user,body){
+ await rateLimit(request,env,'consultation-mine',120);
+ if(user)return (await sql(env.DB,requesterSelect+' WHERE r.user_id=? AND r.expires_at>? ORDER BY r.created_at DESC LIMIT 200',user.id,now()).all()).results.map(requesterMeta);
+ if(!Array.isArray(body.receipts)||body.receipts.length>100)fail('invalid_receipt','접수 정보를 확인해 주세요.');
+ const unique=new Map(body.receipts.map(value=>{const c=credentials(value||{});return [c.id,c];}));
+ const entries=[...unique.values()],rows=[];
+ for(let i=0;i<entries.length;i+=20){
+  const queries=await Promise.all(entries.slice(i,i+20).map(async c=>sql(env.DB,requesterSelect+' WHERE r.id=? AND r.user_id IS NULL AND r.receipt_hash=? AND r.expires_at>?',c.id,await sha(c.token),now())));
+  if(queries.length)for(const result of await env.DB.batch(queries))rows.push(...(result.results||[]));
+ }
+ return rows.sort((a,b)=>b.created_at-a.created_at).map(requesterMeta);
+}
+export async function requesterConsultationDetail(request,env,user,body){
+ await rateLimit(request,env,'consultation-mine-detail',120);
+ return requesterDetail(await requesterOwned(env,user,body));
+}
+export async function updateRequesterConsultation(request,env,user,body){
+ await rateLimit(request,env,'consultation-mine-update',30);
+ const row=await requesterOwned(env,user,body),previous=JSON.parse(row.payload);
+ if(body.revision!==row.payload_hash)fail('revision_conflict','상담 내용이 변경되었습니다. 다시 열어 주세요.',409);
+ // Institution identity, original consent and retention are immutable.
+ const payload=JSON.stringify(cleanConsultation({
+  ...previous,applicantName:body.applicantName,guardianName:body.guardianName,phone:body.phone,region:body.region,elderInfo:body.elderInfo,message:body.message,topics:body.topics,
+  consent:true,consentVersion:row.consent_version,institutionConsent:previous.institutionConsent===true
+ })),hash=await sha(payload),time=now();
+ if(hash===row.payload_hash)return requesterDetail(row);
+ const result=await env.DB.batch([
+  sql(env.DB,'UPDATE consultation_requests SET payload=?,payload_hash=? WHERE id=? AND payload_hash=? AND expires_at>?',payload,hash,row.id,row.payload_hash,time),
+  sql(env.DB,"UPDATE consultation_inbox SET status='new',updated_at=? WHERE request_id=? AND EXISTS(SELECT 1 FROM consultation_requests WHERE id=? AND payload_hash=? AND expires_at>?)",time,row.id,row.id,hash,time)
+ ]);
+ if(!result[0].meta?.changes)fail('revision_conflict','상담 내용이 변경되었습니다. 다시 열어 주세요.',409);
+ return requesterDetail(await requesterOwned(env,user,body));
+}
