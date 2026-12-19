@@ -234,11 +234,24 @@ async function authenticate(request, env) {
   if (!user) {
     throw new HttpError(401, "invalid_session", "로그인 세션이 유효하지 않습니다.");
   }
+  const adminScope = request.headers.get('X-Care-Institution-Admin');
+  if (adminScope !== null) {
+    if (new URL(request.url).hostname !== 'institution.internal' || payload?.data?.isAdmin !== true || !env.ACCOUNT?.fetch) {
+      throw new HttpError(403,'institution_access_denied','운영자 권한이 필요합니다.');
+    }
+    user.adminInstitution = assertInstitutionId(adminScope);
+  }
   return user;
 }
 
-async function requireMembership(env, userId, institutionId, allowedRoles = null) {
+async function requireMembership(env, userId, institutionId, allowedRoles = null, actor = null) {
   const id = assertInstitutionId(institutionId);
+  if(actor?.adminInstitution===id){
+    const institution=await env.DB.prepare('SELECT status FROM institutions WHERE id=?').bind(id).first();
+    if(!institution)throw new HttpError(404,'institution_not_found','기관 정보를 찾을 수 없습니다.');
+    if(allowedRoles&&institution.status==='suspended')throw new HttpError(423,'institution_suspended','운영 중지된 기관은 정보를 변경하거나 게시할 수 없습니다.');
+    return {institution_id:id,user_id:userId,role:'editor',institution_status:institution.status};
+  }
   const membership = await env.DB.prepare(
     `SELECT m.institution_id, m.user_id, m.role, m.status, m.approved_at,
             i.status AS institution_status
@@ -430,7 +443,7 @@ async function servePrivatePhoto(request, env, institutionId, photoId) {
   const user = await authenticate(request, env);
   const id = assertInstitutionId(institutionId);
   const normalizedPhotoId = assertResourceId(photoId, "사진");
-  await requireMembership(env, user.id, id);
+  await requireMembership(env, user.id, id, null, user);
   const row = await env.DB.prepare(
     `SELECT r2_key, content_type, size_bytes
        FROM institution_photos
@@ -659,7 +672,7 @@ async function claimInstitution(request, env) {
 async function replaceProfile(request, env, institutionId) {
   const user = await authenticate(request, env);
   const id = assertInstitutionId(institutionId);
-  await requireMembership(env, user.id, id, MANAGE_ROLES);
+  await requireMembership(env, user.id, id, MANAGE_ROLES, user);
   const expectedRevision = requireContentRevision(request);
   const profile = validateProfilePayload(await readJson(request));
   // Older clients can still save an unchanged aggregate without clearing the new split.
@@ -837,7 +850,7 @@ async function cleanupUncommittedPhoto(env, r2Key) {
 async function uploadPhoto(request, env, institutionId) {
   const user = await authenticate(request, env);
   const id = assertInstitutionId(institutionId);
-  await requireMembership(env, user.id, id, MANAGE_ROLES);
+  await requireMembership(env, user.id, id, MANAGE_ROLES, user);
   const expectedRevision = requireContentRevision(request);
   const contentType = request.headers.get("Content-Type") || "";
   if (!contentType.toLowerCase().includes("multipart/form-data")) {
@@ -932,7 +945,7 @@ async function updatePhoto(request, env, institutionId, photoId) {
   const user = await authenticate(request, env);
   const id = assertInstitutionId(institutionId);
   const normalizedPhotoId = assertResourceId(photoId, "사진");
-  await requireMembership(env, user.id, id, MANAGE_ROLES);
+  await requireMembership(env, user.id, id, MANAGE_ROLES, user);
   const expectedRevision = requireContentRevision(request);
   const current = await env.DB.prepare(
     `SELECT id, content_type, size_bytes, caption, alt_text, sort_order,
@@ -982,7 +995,7 @@ async function deletePhoto(request, env, institutionId, photoId) {
   const user = await authenticate(request, env);
   const id = assertInstitutionId(institutionId);
   const normalizedPhotoId = assertResourceId(photoId, "사진");
-  await requireMembership(env, user.id, id, MANAGE_ROLES);
+  await requireMembership(env, user.id, id, MANAGE_ROLES, user);
   const expectedRevision = requireContentRevision(request);
   const row = await env.DB.prepare(
     "SELECT r2_key FROM institution_photos WHERE id = ? AND institution_id = ? LIMIT 1",
@@ -1022,7 +1035,7 @@ async function deletePhoto(request, env, institutionId, photoId) {
 async function submitInstitution(request, env, institutionId) {
   const user = await authenticate(request, env);
   const id = assertInstitutionId(institutionId);
-  await requireMembership(env, user.id, id, MANAGE_ROLES);
+  await requireMembership(env, user.id, id, MANAGE_ROLES, user);
   const expectedRevision = requireContentRevision(request);
   const publishResult = await env.DB.prepare(
     `UPDATE institutions
@@ -1103,7 +1116,7 @@ async function submitInstitution(request, env, institutionId) {
 async function getStats(request, env, institutionId, url) {
   const user = await authenticate(request, env);
   const id = assertInstitutionId(institutionId);
-  await requireMembership(env, user.id, id);
+  await requireMembership(env, user.id, id, null, user);
   const range = parseStatsRange(url.searchParams);
   const result = await env.DB.prepare(
     `SELECT day, event_type, event_count AS count
@@ -1228,6 +1241,16 @@ async function routeRequest(request, env) {
   }
   // SOFTM-KEY END
   let match;
+  if (['GET','POST'].includes(request.method)&&(match=url.pathname.match(/^\/api\/admin\/institution-content\/([^/]+)$/))) {
+    const user=await authenticate(request,env),id=assertInstitutionId(decodeURIComponent(match[1]));
+    if(user.adminInstitution!==id)throw new HttpError(403,'institution_access_denied','운영자 권한이 필요합니다.');
+    if(request.method==='POST'){
+      const body=await readJson(request),name=typeof body.name==='string'?body.name.trim().slice(0,120):'';
+      if(!name)throw new ValidationError('institution_name_required','기관명을 확인해 주세요.');
+      await env.DB.prepare("INSERT OR IGNORE INTO institutions(id,name,status) VALUES(?,?,'draft')").bind(id,name).run();
+    }
+    return success(await loadInstitution(env,id,{includeAgreement:true}));
+  }
   if (
     request.method === "GET" &&
     (match = url.pathname.match(/^\/api\/public\/institutions\/([^/]+)\/photos\/([^/]+)$/))

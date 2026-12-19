@@ -289,7 +289,7 @@ async function route(request,env) {
  if(request.method==='OPTIONS')return new Response(null,{status:204});
  if(mutate)requireOrigin(request,env);
  const origin=request.headers.get('Origin');if(origin&&!allowedOrigin(origin,env))fail('origin_denied','허용되지 않은 출처입니다.',403);
- if(request.headers.has(PREVIEW_HEADER)&&path.startsWith('/api/auth/')&&mutate&&path!=='/api/auth/logout')fail('forbidden','임시 로그인에서는 로그인·계정 보안 설정을 변경할 수 없습니다.',403);
+ if(request.headers.has(PREVIEW_HEADER)&&((path.startsWith('/api/auth/')&&mutate&&path!=='/api/auth/logout')||(request.method==='DELETE'&&['/api/me/account','/api/me/vault'].includes(path))))fail('forbidden','임시 로그인에서는 로그인·계정 보안 설정을 변경할 수 없습니다.',403);
  if(path==='/api/consultation-requests'&&request.method==='POST'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await saveConsultation(request,env,user,await jsonBody(request,14000)),201);}
  if(path==='/api/consultation-requests/notification'&&request.method==='POST'){if(token(request,env))await session(request,env,{csrf:true});const body=await jsonBody(request,1000);if(!['start','finish'].includes(body.action))fail('invalid_notification','요청을 확인해 주세요.');return output(await consultationNotification(request,env,body,body.action));}
  if(path==='/api/consultation-requests/mine'&&request.method==='POST'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await requesterConsultations(request,env,user,await jsonBody(request,20000)));}
@@ -329,7 +329,7 @@ async function route(request,env) {
  if(path==='/api/auth/email/reset/confirm'&&request.method==='POST')return emailResetConfirm(request,env);
  if(path==='/api/auth/common'&&request.method==='POST')return commonAccountLogin(request,env);
  let match;
- if(path==='/api/apps/homecare/session'&&request.method==='GET') {const user=await session(request,env,{complete:true});return output({user:{id:user.id,site:'homecare'},site:'homecare'});}
+ if(path==='/api/apps/homecare/session'&&request.method==='GET') {const user=await session(request,env,{complete:true});return output({user:{id:user.id,site:'homecare'},site:'homecare',isAdmin:url.hostname==='account.internal'&&user.authenticated_at!==0&&Boolean(await sql(env.DB,'SELECT user_id FROM administrators WHERE user_id=?',user.id).first())});}
  if(path==='/api/auth/session'&&request.method==='GET') {const user=await session(request,env);return output({user:publicUser(user),csrf:user.csrf,adminPreview:user.authenticated_at===0,isAdmin:Boolean(user.authenticated_at!==0&&await sql(env.DB,'SELECT user_id FROM administrators WHERE user_id=?',user.id).first())});}
  if(path==='/api/auth/logout'&&request.method==='POST') {const user=await session(request,env,{csrf:true});await sql(env.DB,'DELETE FROM sessions WHERE token_hash=?',user.token_hash).run();return output({loggedOut:true},200,request.headers.has(PREVIEW_HEADER)?{}:{'Set-Cookie':cookie(env)});}
  if(path==='/api/auth/complete'&&request.method==='POST') {const user=await session(request,env,{csrf:true}),body=await jsonBody(request,10000);if(user.kind!=='personal'||body.terms!==true)fail('invalid_onboarding','가입 정보를 확인해 주세요.');const p=profile(body);await sql(env.DB,"UPDATE users SET name=?,phone=?,province=?,city=?,town=?,onboarding='complete',terms_version=?,updated_at=? WHERE id=?",p.name,p.phone,p.province,p.city,p.town,TERMS,now(),user.id).run();return sessionResponse(env,await sql(env.DB,'SELECT * FROM users WHERE id=?',user.id).first(),200,user.token_hash);}
@@ -390,7 +390,19 @@ async function route(request,env) {
   if(match[2]==='receivers'&&['GET','PUT'].includes(request.method))return output(await receiverSettings(env,user,institutionId,mutate?await jsonBody(request,2000):null));
   if(match[2]&&request.method==='PATCH')return output(await updateInbox(env,user,institutionId,match[2],await jsonBody(request,1000)));
  }
- if(path.startsWith('/api/institutions/')) {const user=await session(request,env,{complete:true,csrf:mutate});if(user.kind!=='institution')fail('institution_account_required','기관회원으로 로그인해 주세요.',403);if(path==='/api/institutions/claim')fail('registration_required','기관 가입 화면에서 증빙과 함께 신청해 주세요.',403);if(!env.INSTITUTIONS)fail('service_unavailable','기관 서비스에 연결하지 못했습니다.',503);const headers=new Headers(request.headers);headers.set('Authorization',`Bearer ${await sessionToken(request,env)}`);headers.delete('Cookie');headers.delete(PREVIEW_HEADER);return env.INSTITUTIONS.fetch(new Request(`https://institution.internal${path}${url.search}`,{method:request.method,headers,body:mutate?request.body:undefined,duplex:'half'}));}
+ // Admin-only content management without creating accounts, memberships or agreements.
+ if((match=path.match(/^\/api\/admin\/institution-content\/([^/]+)(.*)$/))){
+  const operator=await admin(request,env,mutate),institutionId=decodeURIComponent(match[1]),suffix=match[2];
+  if(!/^(?:\d{11}|(?:hira|manual):[A-Za-z0-9_-]{1,360})$/.test(institutionId))fail('invalid_institution','기관번호를 확인해 주세요.');
+  const allowed=(!suffix&&['GET','POST'].includes(request.method))||(suffix==='/profile'&&request.method==='PUT')||(suffix==='/photos'&&request.method==='POST')||( /^\/photos\/[^/]+$/.test(suffix)&&['PATCH','DELETE'].includes(request.method))||(/^\/photos\/[^/]+\/content$/.test(suffix)&&request.method==='GET')||(suffix==='/submit'&&request.method==='POST')||(suffix==='/stats'&&request.method==='GET');
+  if(!allowed)fail('not_found','지원하지 않는 기관 관리 기능입니다.',404);
+  if(!env.INSTITUTIONS?.fetch)fail('service_unavailable','기관 서비스에 연결하지 못했습니다.',503);
+  const headers=new Headers(request.headers);
+  headers.set('Authorization',`Bearer ${await sessionToken(request,env)}`);headers.set('X-Care-Institution-Admin',institutionId);headers.delete('Cookie');headers.delete(PREVIEW_HEADER);
+  const target=suffix?`/api/institutions/${encodeURIComponent(institutionId)}${suffix}`:`/api/admin/institution-content/${encodeURIComponent(institutionId)}`;
+  return env.INSTITUTIONS.fetch(new Request(`https://institution.internal${target}${url.search}`,{method:request.method,headers,...(mutate?{body:request.body,duplex:'half'}:{})}));
+ }
+ if(path.startsWith('/api/institutions/')) {const user=await session(request,env,{complete:true,csrf:mutate});if(user.kind!=='institution')fail('institution_account_required','기관회원으로 로그인해 주세요.',403);if(path==='/api/institutions/claim')fail('registration_required','기관 가입 화면에서 증빙과 함께 신청해 주세요.',403);if(!env.INSTITUTIONS)fail('service_unavailable','기관 서비스에 연결하지 못했습니다.',503);const headers=new Headers(request.headers);headers.set('Authorization',`Bearer ${await sessionToken(request,env)}`);headers.delete('Cookie');headers.delete(PREVIEW_HEADER);headers.delete('X-Care-Institution-Admin');return env.INSTITUTIONS.fetch(new Request(`https://institution.internal${path}${url.search}`,{method:request.method,headers,body:mutate?request.body:undefined,duplex:'half'}));}
  fail('not_found','요청한 기능을 찾지 못했습니다.',404);
 }
 export async function handleRequest(request,env) {
