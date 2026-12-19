@@ -348,6 +348,7 @@ function mapInstitution(row, programs, photos, agreement = null, includePreview 
     status: row.status,
     ...(includePreview ? { contentRevision: Number(row.content_revision) } : {}),
     publishedAt: row.published_at || null,
+    publicationSource: row.publication_source === "operator" ? "operator" : "institution",
     profile: {
       displayName: row.display_name || row.name,
       summary: row.summary || "",
@@ -373,7 +374,7 @@ function mapInstitution(row, programs, photos, agreement = null, includePreview 
 }
 
 const INSTITUTION_SELECT = `
-  SELECT i.id, i.name, i.status, i.content_revision, i.published_at,
+  SELECT i.id, i.name, i.status, i.content_revision, i.published_at, i.publication_source,
          p.display_name, p.summary, p.phone, p.email, p.website, p.address,
          p.operating_hours_json, p.transportation, p.capacity, p.available_slots, p.available_slots_male, p.available_slots_female,
          p.confirmed_at, p.updated_at AS profile_updated_at
@@ -1037,19 +1038,25 @@ async function submitInstitution(request, env, institutionId) {
   const id = assertInstitutionId(institutionId);
   await requireMembership(env, user.id, id, MANAGE_ROLES, user);
   const expectedRevision = requireContentRevision(request);
+  const operator = user.adminInstitution === id;
+  if (operator) {
+    const body = await readJson(request);
+    if (body.operatorPublicationConfirmed !== true) throw new HttpError(400,"publication_confirmation_required","공개할 권한이 있는 정보와 사진인지 확인해 주세요.");
+  }
   const publishResult = await env.DB.prepare(
     `UPDATE institutions
         SET status = 'published', content_revision = content_revision + 1,
+            publication_source = ?, publication_actor_user_id = ?,
             published_at = datetime('now'), updated_at = datetime('now')
       WHERE id = ? AND status <> 'suspended' AND content_revision = ?
-        AND EXISTS (
+        AND (? = 1 OR EXISTS (
             SELECT 1 FROM pilot_agreements a
              WHERE a.institution_id = institutions.id AND a.status = 'accepted'
                AND a.agreement_version = ?
                AND a.free_pilot_confirmed = 1 AND a.no_payment_confirmed = 1
                AND a.content_authority_confirmed = 1
-        )
-        AND EXISTS (
+        ))
+        AND (EXISTS (
             SELECT 1 FROM institution_profiles p
              WHERE p.institution_id = institutions.id
                AND trim(p.display_name) <> ''
@@ -1065,8 +1072,8 @@ async function submitInstitution(request, env, institutionId) {
                         WHERE ip.institution_id = institutions.id
                    )
                )
-        )`,
-  ).bind(id, expectedRevision, PILOT_AGREEMENT_VERSION).run();
+        ) OR (? = 1 AND EXISTS (SELECT 1 FROM institution_photos ph WHERE ph.institution_id = institutions.id AND ph.is_published = 1)))`,
+  ).bind(operator ? "operator" : "institution", user.id, id, expectedRevision, Number(operator), PILOT_AGREEMENT_VERSION, Number(operator)).run();
   if (affectedRows(publishResult) < 1) { // SOFTM-D1-TRIGGER 날짜:20261121 : 기본키 조건은 한 기관만 갱신하지만 확인일 트리거까지 changes에 합산됨
     const state = await env.DB.prepare(
       `SELECT i.status, i.content_revision,
@@ -1077,7 +1084,7 @@ async function submitInstitution(request, env, institutionId) {
                      AND a.free_pilot_confirmed = 1 AND a.no_payment_confirmed = 1
                      AND a.content_authority_confirmed = 1
               ) AS has_agreement,
-              EXISTS(
+              (EXISTS(
                   SELECT 1 FROM institution_profiles p
                    WHERE p.institution_id = i.id
                      AND trim(p.display_name) <> ''
@@ -1093,16 +1100,16 @@ async function submitInstitution(request, env, institutionId) {
                               WHERE ip.institution_id = i.id
                          )
                      )
-              ) AS has_profile
+              ) OR (? = 1 AND EXISTS (SELECT 1 FROM institution_photos ph WHERE ph.institution_id = i.id AND ph.is_published = 1))) AS has_profile
          FROM institutions i WHERE i.id = ? LIMIT 1`,
-    ).bind(PILOT_AGREEMENT_VERSION, id).first();
+    ).bind(PILOT_AGREEMENT_VERSION, Number(operator), id).first();
     if (Number(state?.content_revision) !== expectedRevision) {
       throw new HttpError(409, "content_conflict", "다른 담당자가 먼저 내용을 변경했습니다. 최신 정보를 다시 불러와 주세요.");
     }
     if (state?.status === "suspended") {
       throw new HttpError(423, "institution_suspended", "운영 중지된 기관은 정보를 변경하거나 게시할 수 없습니다.");
     }
-    if (!state?.has_agreement) {
+    if (!operator && !state?.has_agreement) {
       throw new HttpError(409, "pilot_agreement_required", "시범운영 협약 동의 후 게시할 수 있습니다.");
     }
     if (!state?.has_profile) {
@@ -1247,7 +1254,10 @@ async function routeRequest(request, env) {
     if(request.method==='POST'){
       const body=await readJson(request),name=typeof body.name==='string'?body.name.trim().slice(0,120):'';
       if(!name)throw new ValidationError('institution_name_required','기관명을 확인해 주세요.');
-      await env.DB.prepare("INSERT OR IGNORE INTO institutions(id,name,status) VALUES(?,?,'draft')").bind(id,name).run();
+      await env.DB.batch([
+        env.DB.prepare("INSERT OR IGNORE INTO institutions(id,name,status) VALUES(?,?,'draft')").bind(id,name),
+        env.DB.prepare("INSERT OR IGNORE INTO institution_profiles(institution_id,display_name) SELECT id,name FROM institutions WHERE id=? AND status<>'suspended'").bind(id)
+      ]);
     }
     return success(await loadInstitution(env,id,{includeAgreement:true}));
   }
