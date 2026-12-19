@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS institutions (
     status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'suspended')),
     content_revision INTEGER NOT NULL DEFAULT 1 CONSTRAINT content_revision_positive CHECK (content_revision >= 1),
     published_at TEXT,
+    publication_source TEXT NOT NULL DEFAULT 'institution' CHECK (publication_source IN ('institution','operator')),
+    publication_actor_user_id TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
