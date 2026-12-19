@@ -6,7 +6,7 @@ import {saveConsultation,consultationNotification,listConsultations,cleanConsult
 import {managedFacts,changeFacts,enrollPilot,pilotDashboard,publicFacts} from '../../homecare-service-facts.mjs'; // SOFTM-KEY 날짜:20261121 : 기존 회원 인증에 시범운영 항목 권한 연결
 /** SOFTM-MEMBERS START 날짜:20261120 : 돌봄한눈 전용 인증·회원 기록·기관 가입 API */
 import { fail, now, random, id, sha, equal, password, username, hashPassword, verifyPassword, text, cookie, token, allowedOrigin, requireOrigin, jsonBody, sql, publicUser, profile, rateLimit, TERMS } from './security.mjs';
-import { cleanWorkspace, shareSnapshot } from './workspace.mjs';
+import { cleanWorkspace, shareSnapshot, preserveConsultationFields } from './workspace.mjs';
 import { listRegistrations, saveRegistration, uploadDocument, submitRegistration, reviewRegistration, downloadDocument } from './registrations.mjs';
 import { fileStorage } from '../../homecare-storage/file-storage.mjs'; // SOFTM-SUPABASE-STORAGE 날짜:20261121 : 저장소 변경 후에도 개인정보 삭제 재시도를 보존
 
@@ -181,6 +181,7 @@ async function workspace(request,env,user) {
   const previous=await sql(env.DB,'SELECT payload FROM workspaces WHERE user_id=? AND revision=?',user.id,expected).first();
   if(previous){
    const prior=cleanWorkspace(JSON.parse(previous.payload));
+   value.consultations=preserveConsultationFields(prior.consultations,value.consultations);
    for(const type of Object.keys(value.savedStates)){
     if(Array.isArray(incoming.savedStates?.[type]))continue;
     const next=new Map(value.savedStates[type].map(r=>[r.institutionId,r]));
@@ -194,6 +195,7 @@ async function workspace(request,env,user) {
   }
  }
  const payload=JSON.stringify(value);
+ if(new TextEncoder().encode(payload).length>500000)fail('workspace_too_large','저장 용량을 초과했습니다.',413);
  const row=expected===0?await sql(env.DB,'INSERT INTO workspaces(user_id,payload,revision,updated_at) VALUES(?,?,1,?) ON CONFLICT(user_id) DO NOTHING RETURNING revision',user.id,payload,now()).first():await sql(env.DB,'UPDATE workspaces SET payload=?,revision=revision+1,updated_at=? WHERE user_id=? AND revision=? RETURNING revision',payload,now(),user.id,expected).first();
  if(!row)fail('conflict','다른 기기에서 저장한 자료가 있습니다. 저장본을 확인해 주세요.',409);
  return output({revision:row.revision});
