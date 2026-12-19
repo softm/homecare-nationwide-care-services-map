@@ -7,7 +7,7 @@ import {managedFacts,changeFacts,enrollPilot,pilotDashboard,publicFacts} from '.
 /** SOFTM-MEMBERS START 날짜:20261120 : 돌봄한눈 전용 인증·회원 기록·기관 가입 API */
 import { fail, now, random, id, sha, equal, password, username, hashPassword, verifyPassword, text, cookie, token, allowedOrigin, requireOrigin, jsonBody, sql, publicUser, profile, rateLimit, TERMS } from './security.mjs';
 import { cleanWorkspace, shareSnapshot, preserveConsultationFields } from './workspace.mjs';
-import { listRegistrations,listAdminInstitutionRegistrations, saveRegistration, uploadDocument, submitRegistration, reviewRegistration, downloadDocument } from './registrations.mjs';
+import { listRegistrations,listAdminInstitutionRegistrations, saveRegistration, uploadDocument, submitRegistration, reviewRegistration, cancelRegistrationApproval, ownedRegistration, downloadDocument } from './registrations.mjs';
 import { fileStorage } from '../../homecare-storage/file-storage.mjs'; // SOFTM-SUPABASE-STORAGE 날짜:20261121 : 저장소 변경 후에도 개인정보 삭제 재시도를 보존
 
 import {recipientRoute,validateGuardian} from './recipients.mjs'; // SOFTM-GUARDIAN 날짜:20261120 : 대상자와 보호자 연락처의 소유권을 같은 세션으로 검증
@@ -224,6 +224,36 @@ async function requestDeletion(request,env,user,accountDelete) {
  await completeDeletion(env,user.id,accountDelete);
  return output({deleted:true},200,{'Set-Cookie':cookie(env)});
 }
+// 운영자 전용: 목록의 접수번호로 실제 기관회원 계정을 찾고 관리자·다른 종류의 계정을 보호합니다.
+async function adminInstitutionMember(env,operator,rid) {
+ const registration=await ownedRegistration(env,operator,rid,true);
+ const member=await sql(env.DB,"SELECT u.* FROM users u WHERE u.id=? AND u.kind='institution' AND NOT EXISTS(SELECT 1 FROM administrators a WHERE a.user_id=u.id)",registration.user_id).first();
+ if(!member||member.id===operator.id)fail('not_found','관리 가능한 기관회원을 찾지 못했습니다.',404);
+ return {member,registration};
+}
+async function adminMemberDetails(env,member) {
+ const email=await sql(env.DB,'SELECT email FROM member_emails WHERE user_id=?',member.id).first();
+ return {...publicUser(member),email:email?.email||''};
+}
+async function manageInstitutionMember(request,env,operator,rid) {
+ const {member}=await adminInstitutionMember(env,operator,rid);
+ if(request.method==='GET')return output(await adminMemberDetails(env,member));
+ const body=await jsonBody(request,10000);
+ if(body.userId!==member.id)fail('conflict','회원정보가 변경되었습니다. 다시 확인해 주세요.',409);
+ if(request.method==='PATCH'){
+  const name=text(body.name,80),phone=text(body.phone,30),province=text(body.province,30),city=text(body.city,40);
+  if(!name||(phone&&!/^0[0-9 -]{8,14}$/.test(phone))||Boolean(province)!==Boolean(city))fail('profile_required','담당자 이름·휴대전화·관심지역을 확인해 주세요.');
+  const updated=await sql(env.DB,"UPDATE users SET name=?,phone=?,province=?,city=?,updated_at=? WHERE id=? AND kind='institution' AND NOT EXISTS(SELECT 1 FROM administrators WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=?) RETURNING *",name,phone,province,city,now(),member.id,member.id,member.id).first();
+  if(!updated)fail('conflict','회원 상태가 변경되었습니다.',409);
+  return output(await adminMemberDetails(env,updated));
+ }
+ if(body.confirm!=='회원삭제')fail('confirmation_required','회원삭제 확인이 필요합니다.');
+ await sql(env.DB,"INSERT INTO deletion_jobs(user_id,account_delete,created_at) SELECT id,1,? FROM users WHERE id=? AND kind='institution' AND NOT EXISTS(SELECT 1 FROM administrators WHERE user_id=?) ON CONFLICT(user_id) DO UPDATE SET account_delete=1",now(),member.id,member.id).run();
+ const job=await sql(env.DB,'SELECT user_id FROM deletion_jobs WHERE user_id=? AND account_delete=1',member.id).first();
+ if(!job)fail('conflict','회원 상태가 변경되었습니다.',409);
+ await completeDeletion(env,member.id,true);
+ return output({deleted:true});
+}
 async function activitySession(request,env,mutate){if(!token(request,env))return null;try{return await session(request,env,{csrf:mutate});}catch(e){if(e.code==='authentication_required')return null;throw e;}}
 async function route(request,env) {
  const url=new URL(request.url),path=url.pathname,mutate=!['GET','HEAD','OPTIONS'].includes(request.method);
@@ -301,6 +331,8 @@ async function route(request,env) {
  if(path==='/api/registrations'&&['GET','POST'].includes(request.method)){const user=await session(request,env,{csrf:mutate});if(user.kind!=='institution')fail('institution_account_required','기관회원으로 로그인해 주세요.',403);return output(request.method==='GET'?await listRegistrations(env,user):await saveRegistration(env,user,await jsonBody(request,15000)));}
  if((match=path.match(/^\/api\/registrations\/([\w-]+)\/(document|submit)$/))) {const user=await session(request,env,{csrf:mutate});if(match[2]==='document'&&request.method==='POST')return output(await uploadDocument(request,env,user,match[1]));if(match[2]==='document'&&request.method==='GET')return downloadDocument(env,user,match[1]);if(match[2]==='submit'&&request.method==='POST')return output(await submitRegistration(env,user,match[1],await jsonBody(request,10000)));}
  if(path==='/api/admin/registrations'&&request.method==='GET')return output(await listRegistrations(env,await admin(request,env),true,url.searchParams.get('id')||''));
+ if((match=path.match(/^\/api\/admin\/institution-members\/([\w-]+)$/))&&['GET','PATCH','DELETE'].includes(request.method))return manageInstitutionMember(request,env,await admin(request,env,mutate),match[1]);
+ if((match=path.match(/^\/api\/admin\/registrations\/([\w-]+)\/cancel-approval$/))&&request.method==='POST'){const operator=await admin(request,env,true);await adminInstitutionMember(env,operator,match[1]);return output(await cancelRegistrationApproval(env,operator,match[1],await jsonBody(request,10000)));}
  if(path==='/api/admin/registered-institutions'&&request.method==='GET'){await admin(request,env);return output(await listAdminInstitutionRegistrations(env,url));}
  if((match=path.match(/^\/api\/admin\/registrations\/([\w-]+)\/(document|review)$/))) {const user=await admin(request,env,mutate);if(match[2]==='document'&&request.method==='GET')return downloadDocument(env,user,match[1],true);if(match[2]==='review'&&request.method==='POST')return output(await reviewRegistration(env,user,match[1],await jsonBody(request,10000)));}
  // SOFTM-KEY START 날짜:20261121 : 운영자 재인증·담당자 CSRF를 거친 항목별 운영정보 API

@@ -21,10 +21,10 @@ async function adminRegistrationRows(env,rows){
  const ids=[...new Set(rows.map(row=>row.user_id))],users=new Map();
  for(let i=0;i<ids.length;i+=50){
   const chunk=ids.slice(i,i+50);
-  const result=await sql(env.DB,`SELECT id,username FROM users WHERE id IN (${chunk.map(()=>'?').join(',')})`,...chunk).all();
-  for(const u of result.results)users.set(u.id,u.username);
+  const result=await sql(env.DB,`SELECT id,username,name FROM users WHERE id IN (${chunk.map(()=>'?').join(',')})`,...chunk).all();
+  for(const u of result.results)users.set(u.id,u);
  }
- return rows.map(row=>({...publicRegistration(row),username:users.get(row.user_id)||''}));
+ return rows.map(row=>({...publicRegistration(row),username:users.get(row.user_id)?.username||'',memberName:users.get(row.user_id)?.name||''}));
 }
 export async function listRegistrations(env,user,admin=false,registrationId='') {
  const rows=await (admin?(registrationId?sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations WHERE id=?',registrationId):sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations ORDER BY updated_at DESC LIMIT 100')):sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations WHERE user_id=? ORDER BY updated_at DESC LIMIT 50',user.id)).all();
@@ -108,6 +108,18 @@ export async function reviewRegistration(env,reviewer,rid,body) {
  const result=await sql(env.INSTITUTIONS_DB,"UPDATE member_registrations SET status=?,review_reason=?,reviewed_by=?,revision=revision+1,updated_at=? WHERE id=? AND revision=? AND status='pending' RETURNING *",body.status,text(body.reason,1000),reviewer.id,now(),rid,Number(body.revision)).first();
  if(!result)fail('conflict','다른 담당자가 처리했거나 신청이 변경되었습니다.',409);
  return publicRegistration(result);
+}
+// 승인취소와 해당 회원의 기관 권한 회수를 같은 기관 DB 트랜잭션으로 처리합니다.
+export async function cancelRegistrationApproval(env,reviewer,rid,body) {
+ const row=await ownedRegistration(env,reviewer,rid,true),revision=Number(body.revision),reason=text(body.reason,1000);
+ if(!reason)fail('review_required','승인취소 사유를 입력해 주세요.');
+ if(row.status!=='approved'||row.revision!==revision)fail('conflict','신청 상태가 변경되었습니다. 다시 확인해 주세요.',409);
+ const result=await env.INSTITUTIONS_DB.batch([
+  sql(env.INSTITUTIONS_DB,"UPDATE institution_memberships SET status='revoked',updated_at=datetime('now') WHERE institution_id=? AND user_id=? AND status='approved' AND EXISTS(SELECT 1 FROM member_registrations WHERE id=? AND revision=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM member_registrations WHERE id<>? AND institution_id=? AND user_id=? AND status='approved')",row.institution_id,row.user_id,rid,revision,rid,row.institution_id,row.user_id),
+  sql(env.INSTITUTIONS_DB,"UPDATE member_registrations SET status='needs_info',review_reason=?,reviewed_by=?,revision=revision+1,updated_at=? WHERE id=? AND revision=? AND status='approved' RETURNING *",reason,reviewer.id,now(),rid,revision)
+ ]);
+ if(!result[1].results?.length)fail('conflict','신청 상태가 변경되었습니다. 다시 확인해 주세요.',409);
+ return publicRegistration(result[1].results[0]);
 }
 export async function downloadDocument(env,user,rid,admin=false) {
  const row=await ownedRegistration(env,user,rid,admin);
