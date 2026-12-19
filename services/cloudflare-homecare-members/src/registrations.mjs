@@ -116,7 +116,8 @@ export async function cancelRegistrationApproval(env,reviewer,rid,body) {
  if(row.status!=='approved'||row.revision!==revision)fail('conflict','신청 상태가 변경되었습니다. 다시 확인해 주세요.',409);
  const result=await env.INSTITUTIONS_DB.batch([
   sql(env.INSTITUTIONS_DB,"UPDATE institution_memberships SET status='revoked',updated_at=datetime('now') WHERE institution_id=? AND user_id=? AND status='approved' AND EXISTS(SELECT 1 FROM member_registrations WHERE id=? AND revision=? AND status='approved') AND NOT EXISTS(SELECT 1 FROM member_registrations WHERE id<>? AND institution_id=? AND user_id=? AND status='approved')",row.institution_id,row.user_id,rid,revision,rid,row.institution_id,row.user_id),
-  sql(env.INSTITUTIONS_DB,"UPDATE member_registrations SET status='needs_info',review_reason=?,reviewed_by=?,revision=revision+1,updated_at=? WHERE id=? AND revision=? AND status='approved' RETURNING *",reason,reviewer.id,now(),rid,revision)
+  sql(env.INSTITUTIONS_DB,"UPDATE member_registrations SET status='pending',review_reason=?,reviewed_by=?,revision=revision+1,updated_at=? WHERE id=? AND revision=? AND status='approved' RETURNING *",reason,reviewer.id,now(),rid,revision),
+  sql(env.INSTITUTIONS_DB,"INSERT INTO registration_events(registration_id,actor_id,action,reason,created_at) SELECT id,?,'approval_cancelled',?,updated_at FROM member_registrations WHERE id=? AND revision=? AND status='pending' AND reviewed_by=? AND changes()=1",reviewer.id,reason,rid,revision+1,reviewer.id)
  ]);
  if(!result[1].results?.length)fail('conflict','신청 상태가 변경되었습니다. 다시 확인해 주세요.',409);
  return publicRegistration(result[1].results[0]);
