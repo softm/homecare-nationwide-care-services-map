@@ -348,6 +348,8 @@ function mapInstitution(row, programs, photos, agreement = null, includePreview 
       availableSlots: row.available_slots === null || row.available_slots === undefined
         ? null
         : Number(row.available_slots),
+      availableSlotsMale: row.available_slots_male == null ? null : Number(row.available_slots_male),
+      availableSlotsFemale: row.available_slots_female == null ? null : Number(row.available_slots_female),
       confirmedAt: row.confirmed_at || null,
       updatedAt: row.profile_updated_at || null,
     },
@@ -360,7 +362,7 @@ function mapInstitution(row, programs, photos, agreement = null, includePreview 
 const INSTITUTION_SELECT = `
   SELECT i.id, i.name, i.status, i.content_revision, i.published_at,
          p.display_name, p.summary, p.phone, p.email, p.website, p.address,
-         p.operating_hours_json, p.transportation, p.capacity, p.available_slots,
+         p.operating_hours_json, p.transportation, p.capacity, p.available_slots, p.available_slots_male, p.available_slots_female,
          p.confirmed_at, p.updated_at AS profile_updated_at
     FROM institutions i
     LEFT JOIN institution_profiles p ON p.institution_id = i.id`;
@@ -660,6 +662,15 @@ async function replaceProfile(request, env, institutionId) {
   await requireMembership(env, user.id, id, MANAGE_ROLES);
   const expectedRevision = requireContentRevision(request);
   const profile = validateProfilePayload(await readJson(request));
+  // Older clients can still save an unchanged aggregate without clearing the new split.
+  if (!Object.hasOwn(profile,"availableSlotsMale")) {
+    const prior=await env.DB.prepare("SELECT available_slots,available_slots_male,available_slots_female FROM institution_profiles WHERE institution_id=?").bind(id).first();
+    if(prior && (prior.available_slots??null)===profile.availableSlots){
+      profile.availableSlotsMale=prior.available_slots_male??null;
+      profile.availableSlotsFemale=prior.available_slots_female??null;
+    }
+  }
+  if(profile.capacity!==null && (profile.availableSlotsMale??0)+(profile.availableSlotsFemale??0)>profile.capacity)throw new ValidationError("invalid_profile","남녀 이용 가능 인원 합계는 정원을 초과할 수 없습니다.");
   if (profile.availableSlots !== null && profile.capacity !== null && profile.availableSlots > profile.capacity) {
     throw new ValidationError("invalid_profile", "이용 가능 인원은 정원을 초과할 수 없습니다.");
   }
@@ -669,14 +680,14 @@ async function replaceProfile(request, env, institutionId) {
     env.DB.prepare(
       `INSERT INTO institution_profiles
          (institution_id, display_name, summary, phone, email, website, address,
-          operating_hours_json, transportation, capacity, available_slots, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+          operating_hours_json, transportation, capacity, available_slots, available_slots_male, available_slots_female, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
        ON CONFLICT(institution_id)
        DO UPDATE SET display_name = excluded.display_name, summary = excluded.summary,
                      phone = excluded.phone, email = excluded.email, website = excluded.website,
                      address = excluded.address, operating_hours_json = excluded.operating_hours_json,
                      transportation = excluded.transportation, capacity = excluded.capacity,
-                     available_slots = excluded.available_slots, updated_at = datetime('now')`,
+                     available_slots = excluded.available_slots, available_slots_male = excluded.available_slots_male, available_slots_female = excluded.available_slots_female, updated_at = datetime('now')`,
     ).bind(
       id,
       profile.displayName,
@@ -689,6 +700,8 @@ async function replaceProfile(request, env, institutionId) {
       profile.transportation,
       profile.capacity,
       profile.availableSlots,
+      profile.availableSlotsMale ?? null,
+      profile.availableSlotsFemale ?? null,
     ),
     env.DB.prepare("DELETE FROM institution_programs WHERE institution_id = ?").bind(id),
     ...programs.map((program) => env.DB.prepare(

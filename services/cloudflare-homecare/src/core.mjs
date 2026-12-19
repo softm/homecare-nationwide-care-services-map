@@ -149,7 +149,13 @@ export function validateProfilePayload(payload) {
   const address = optionalString(payload.address, "주소", 300);
   const transportation = optionalString(payload.transportation, "교통·송영 안내", 500);
   const capacity = optionalInteger(payload.capacity, "정원", 0, 100000);
-  const availableSlots = optionalInteger(payload.availableSlots, "이용 가능 인원", 0, 100000);
+  const availableSlotsMale = optionalInteger(payload.availableSlotsMale, "남성 이용 가능 인원", 0, 100000);
+  const availableSlotsFemale = optionalInteger(payload.availableSlotsFemale, "여성 이용 가능 인원", 0, 100000);
+  const genderProvided = Object.hasOwn(payload,"availableSlotsMale") || Object.hasOwn(payload,"availableSlotsFemale");
+  const hasGender = availableSlotsMale !== null || availableSlotsFemale !== null;
+  const knownTotal = (availableSlotsMale ?? 0) + (availableSlotsFemale ?? 0);
+  if (knownTotal > 100000 || (capacity !== null && knownTotal > capacity)) throw new ValidationError("invalid_profile","남녀 이용 가능 인원 합계는 정원을 초과할 수 없습니다.");
+  const availableSlots = hasGender ? (availableSlotsMale !== null && availableSlotsFemale !== null ? knownTotal : null) : optionalInteger(payload.availableSlots, "이용 가능 인원", 0, 100000);
   if (!displayName) {
     throw new ValidationError("invalid_profile", "공개할 기관명이 필요합니다.");
   }
@@ -169,6 +175,7 @@ export function validateProfilePayload(payload) {
     transportation,
     capacity,
     availableSlots,
+    ...(genderProvided ? {availableSlotsMale,availableSlotsFemale} : {}),
     programs,
   };
 }
