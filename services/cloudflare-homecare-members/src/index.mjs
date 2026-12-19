@@ -269,9 +269,9 @@ async function manageInstitutionMember(request,env,operator,rid) {
  const body=await jsonBody(request,10000);
  if(body.userId!==member.id)fail('conflict','회원정보가 변경되었습니다. 다시 확인해 주세요.',409);
  if(request.method==='PATCH'){
-  const name=text(body.name,80),phone=text(body.phone,30),province=text(body.province,30),city=text(body.city,40);
-  if(!name||(phone&&!/^0[0-9 -]{8,14}$/.test(phone))||Boolean(province)!==Boolean(city))fail('profile_required','담당자 이름·휴대전화·관심지역을 확인해 주세요.');
-  const updated=await sql(env.DB,"UPDATE users SET name=?,phone=?,province=?,city=?,updated_at=? WHERE id=? AND kind='institution' AND NOT EXISTS(SELECT 1 FROM administrators WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=?) RETURNING *",name,phone,province,city,now(),member.id,member.id,member.id).first();
+  const name=text(body.name,80),phone=text(body.phone,30),province=text(body.province,30),city=text(body.city,40),town=Object.hasOwn(body,'town')?text(body.town,80):(province===member.province&&city===member.city?member.town||'':'');
+  if(!name||(phone&&!/^0[0-9 -]{8,14}$/.test(phone))||Boolean(province)!==Boolean(city)||(town&&!city))fail('profile_required','담당자 이름·휴대전화·관심지역을 확인해 주세요.');
+  const updated=await sql(env.DB,"UPDATE users SET name=?,phone=?,province=?,city=?,town=?,updated_at=? WHERE id=? AND kind='institution' AND NOT EXISTS(SELECT 1 FROM administrators WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=?) RETURNING *",name,phone,province,city,town,now(),member.id,member.id,member.id).first();
   if(!updated)fail('conflict','회원 상태가 변경되었습니다.',409);
   return output(await adminMemberDetails(env,updated));
  }
@@ -332,7 +332,7 @@ async function route(request,env) {
  if(path==='/api/apps/homecare/session'&&request.method==='GET') {const user=await session(request,env,{complete:true});return output({user:{id:user.id,site:'homecare'},site:'homecare'});}
  if(path==='/api/auth/session'&&request.method==='GET') {const user=await session(request,env);return output({user:publicUser(user),csrf:user.csrf,adminPreview:user.authenticated_at===0,isAdmin:Boolean(user.authenticated_at!==0&&await sql(env.DB,'SELECT user_id FROM administrators WHERE user_id=?',user.id).first())});}
  if(path==='/api/auth/logout'&&request.method==='POST') {const user=await session(request,env,{csrf:true});await sql(env.DB,'DELETE FROM sessions WHERE token_hash=?',user.token_hash).run();return output({loggedOut:true},200,request.headers.has(PREVIEW_HEADER)?{}:{'Set-Cookie':cookie(env)});}
- if(path==='/api/auth/complete'&&request.method==='POST') {const user=await session(request,env,{csrf:true}),body=await jsonBody(request,10000);if(user.kind!=='personal'||body.terms!==true)fail('invalid_onboarding','가입 정보를 확인해 주세요.');const p=profile(body);await sql(env.DB,"UPDATE users SET name=?,phone=?,province=?,city=?,onboarding='complete',terms_version=?,updated_at=? WHERE id=?",p.name,p.phone,p.province,p.city,TERMS,now(),user.id).run();return sessionResponse(env,await sql(env.DB,'SELECT * FROM users WHERE id=?',user.id).first(),200,user.token_hash);}
+ if(path==='/api/auth/complete'&&request.method==='POST') {const user=await session(request,env,{csrf:true}),body=await jsonBody(request,10000);if(user.kind!=='personal'||body.terms!==true)fail('invalid_onboarding','가입 정보를 확인해 주세요.');const p=profile(body);await sql(env.DB,"UPDATE users SET name=?,phone=?,province=?,city=?,town=?,onboarding='complete',terms_version=?,updated_at=? WHERE id=?",p.name,p.phone,p.province,p.city,p.town,TERMS,now(),user.id).run();return sessionResponse(env,await sql(env.DB,'SELECT * FROM users WHERE id=?',user.id).first(),200,user.token_hash);}
  /** SOFTM-AUTHZ-ATOMIC START 날짜:20261216 : 권한이 회수된 개인 관리자의 비밀번호 변경을 쓰기 트랜잭션에서 재검증 */
  if(path==='/api/auth/password'&&request.method==='POST') {
   const user=await session(request,env,{csrf:true});
@@ -349,7 +349,7 @@ async function route(request,env) {
   const s=await newSession(env,user.id);return output({recoveryCode,csrf:s.csrf,user:publicUser(user)},200,{'Set-Cookie':cookie(env,s.raw,AGE)});
  }
  /** SOFTM-AUTHZ-ATOMIC END */
- if(path==='/api/me/profile'&&request.method==='PATCH') {const user=await session(request,env,{complete:true,csrf:true}),body=await jsonBody(request,10000);if(!user.username)profile(body);if(await sql(env.DB,'SELECT user_id FROM care_recipients WHERE user_id=?',user.id).first())validateGuardian(body.name,body.phone);await sql(env.DB,'UPDATE users SET name=?,phone=?,province=?,city=?,notifications=?,updated_at=? WHERE id=?',text(body.name,80),text(body.phone,30),text(body.province,30),text(body.city,40),body.notifications===false?0:1,now(),user.id).run();return output(publicUser(await sql(env.DB,'SELECT * FROM users WHERE id=?',user.id).first()));}
+ if(path==='/api/me/profile'&&request.method==='PATCH') {const user=await session(request,env,{complete:true,csrf:true}),body=await jsonBody(request,10000);if(!user.username)profile(body);const province=text(body.province,30),city=text(body.city,40),town=Object.hasOwn(body,'town')?text(body.town,80):(province===user.province&&city===user.city?user.town||'':'');if(Boolean(province)!==Boolean(city)||(town&&!city))fail('region_incomplete','관심지역을 확인해 주세요.');if(await sql(env.DB,'SELECT user_id FROM care_recipients WHERE user_id=?',user.id).first())validateGuardian(body.name,body.phone);await sql(env.DB,'UPDATE users SET name=?,phone=?,province=?,city=?,town=?,notifications=?,updated_at=? WHERE id=?',text(body.name,80),text(body.phone,30),province,city,town,body.notifications===false?0:1,now(),user.id).run();return output(publicUser(await sql(env.DB,'SELECT * FROM users WHERE id=?',user.id).first()));}
  // SOFTM-GUARDIAN 날짜:20261120 : 상담 연락처는 대상자가 아니라 가입한 보호자 계정에서 조회
  if(path==='/api/me/care-recipient'&&['GET','PUT','DELETE'].includes(request.method))return recipientRoute(request,env,await session(request,env,{complete:true,csrf:mutate}));
  if(path==='/api/me/workspace'&&['GET','PUT'].includes(request.method))return workspace(request,env,await session(request,env,{complete:true,csrf:mutate}));

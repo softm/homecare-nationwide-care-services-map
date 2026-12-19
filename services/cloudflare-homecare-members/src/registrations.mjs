@@ -86,15 +86,17 @@ export async function uploadDocument(request,env,user,rid) {
 }
 export async function submitRegistration(env,user,rid,body) {
  const row=await ownedRegistration(env,user,rid);
+ const province=text(body.province,30),city=text(body.city,40),town=text(body.town,80),hasRegion=Object.hasOwn(body,'province');
+ if(hasRegion&&(Boolean(province)!==Boolean(city)||(town&&!city)))fail('region_incomplete','관심지역을 확인해 주세요.');
  if(user.kind!=='institution'||!row.document_key||body.consent!==true)fail('submission_required','사업자등록증 첨부와 정보 확인 동의가 필요합니다.');
  // 기관 DB 반영 후 회원 DB 연결이 끊겼다면 같은 신청의 재시도로 가입 완료를 복구합니다.
  if(['pending','approved'].includes(row.status)){
-  await sql(env.DB,"UPDATE users SET onboarding='complete',name=CASE WHEN TRIM(COALESCE(name,''))='' THEN ? ELSE name END,updated_at=? WHERE id=?",row.contact_name,now(),user.id).run();
+  await sql(env.DB,"UPDATE users SET onboarding='complete',name=CASE WHEN TRIM(COALESCE(name,''))='' THEN ? ELSE name END,province=CASE WHEN ? THEN ? ELSE province END,city=CASE WHEN ? THEN ? ELSE city END,town=CASE WHEN ? THEN ? ELSE town END,updated_at=? WHERE id=?",row.contact_name,Number(hasRegion),province,Number(hasRegion),city,Number(hasRegion),town,now(),user.id).run();
   return publicRegistration(row);
  }
  const result=await sql(env.INSTITUTIONS_DB,"UPDATE member_registrations SET status='pending',review_reason='',revision=revision+1,updated_at=? WHERE id=? AND revision=? AND status IN('draft','needs_info','rejected') RETURNING id",now(),rid,Number(body.revision)).first();
  if(!result)fail('conflict','신청 상태가 변경되었습니다. 다시 확인해 주세요.',409);
- await sql(env.DB,"UPDATE users SET onboarding='complete',name=CASE WHEN TRIM(COALESCE(name,''))='' THEN ? ELSE name END,updated_at=? WHERE id=?",row.contact_name,now(),user.id).run();
+ await sql(env.DB,"UPDATE users SET onboarding='complete',name=CASE WHEN TRIM(COALESCE(name,''))='' THEN ? ELSE name END,province=CASE WHEN ? THEN ? ELSE province END,city=CASE WHEN ? THEN ? ELSE city END,town=CASE WHEN ? THEN ? ELSE town END,updated_at=? WHERE id=?",row.contact_name,Number(hasRegion),province,Number(hasRegion),city,Number(hasRegion),town,now(),user.id).run();
  const submitted=await ownedRegistration(env,user,rid);
  let approvalNotification='failed';
  try{
