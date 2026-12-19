@@ -5,7 +5,7 @@ import {inboxInstitutions,inboxList,updateInbox,receiverSettings} from './consul
 import {saveConsultation,consultationNotification,listConsultations,cleanConsultations,requesterConsultations,requesterConsultationDetail,updateRequesterConsultation} from './consultations.mjs';
 import {managedFacts,changeFacts,enrollPilot,pilotDashboard,publicFacts} from '../../homecare-service-facts.mjs'; // SOFTM-KEY 날짜:20261121 : 기존 회원 인증에 시범운영 항목 권한 연결
 /** SOFTM-MEMBERS START 날짜:20261120 : 돌봄한눈 전용 인증·회원 기록·기관 가입 API */
-import { fail, now, random, id, sha, equal, password, username, hashPassword, verifyPassword, text, cookie, token, allowedOrigin, requireOrigin, jsonBody, sql, publicUser, profile, rateLimit, TERMS } from './security.mjs';
+import { fail, now, random, id, sha, challenge, equal, password, username, hashPassword, verifyPassword, text, cookie, token, allowedOrigin, requireOrigin, jsonBody, sql, publicUser, profile, rateLimit, TERMS } from './security.mjs';
 import { cleanWorkspace, shareSnapshot, preserveConsultationFields } from './workspace.mjs';
 import { listRegistrations,listAdminInstitutionRegistrations, saveRegistration, uploadDocument, submitRegistration, reviewRegistration, cancelRegistrationApproval, ownedRegistration, downloadDocument } from './registrations.mjs';
 import { fileStorage } from '../../homecare-storage/file-storage.mjs'; // SOFTM-SUPABASE-STORAGE 날짜:20261121 : 저장소 변경 후에도 개인정보 삭제 재시도를 보존
@@ -33,12 +33,25 @@ async function newSession(env,userId) {
  await sql(env.DB,'INSERT INTO sessions(token_hash,user_id,csrf,expires_at,authenticated_at) VALUES(?,?,?,?,?)',await sha(raw),userId,csrf,now()+AGE,now()).run();
  return {raw,csrf};
 }
+const PREVIEW_HEADER='X-Care-Admin-Preview';
+const previewBearer=(adminHash,key)=>challenge('institution-preview:'+adminHash+':'+key);
+async function sessionToken(request,env){
+ const raw=token(request,env),key=request.headers.get(PREVIEW_HEADER);
+ if(key!==null){
+  if(!/^[\w-]{43}$/.test(key)||!/^[\w-]{43}$/.test(raw))fail('authentication_required','임시 로그인이 만료되었습니다.',401);
+  const adminHash=await sha(raw);
+  const operator=await sql(env.DB,"SELECT s.user_id FROM sessions s JOIN administrators a ON a.user_id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND s.authenticated_at>0 AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=s.user_id)",adminHash,now()).first();
+  if(!operator)fail('authentication_required','관리자 로그인이 만료되었습니다.',401);
+  return previewBearer(adminHash,key);
+ }
+ if(new URL(request.url).hostname==='account.internal')return request.headers.get('Authorization')?.replace(/^Bearer /i,'')||raw;
+ return raw;
+}
 async function session(request,env,{complete=false,csrf=false}={}) {
- let raw=token(request,env);
- if(new URL(request.url).hostname==='account.internal') raw=request.headers.get('Authorization')?.replace(/^Bearer /i,'')||raw;
+ const raw=await sessionToken(request,env);
  if(!/^[\w-]{43}$/.test(raw))fail('authentication_required','로그인이 필요합니다.',401);
  const row=await sql(env.DB,'SELECT u.*,s.csrf,s.authenticated_at,s.token_hash FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?',await sha(raw),now()).first();
- if(!row)fail('authentication_required','로그인이 만료되었습니다. 다시 로그인해 주세요.',401);
+ if(!row||(request.headers.has(PREVIEW_HEADER)&&row.authenticated_at!==0))fail('authentication_required','로그인이 만료되었습니다. 다시 로그인해 주세요.',401);
  if(row.authenticated_at===0&&(row.kind!=='institution'||await sql(env.DB,'SELECT user_id FROM administrators WHERE user_id=?',row.id).first()))fail('authentication_required','임시 로그인이 종료되었습니다.',401);
  if(await sql(env.DB,'SELECT user_id FROM deletion_jobs WHERE user_id=?',row.id).first())fail('deletion_pending','자료 삭제를 처리하고 있습니다.',423);
  if(row.kind==='institution'&&row.onboarding==='pending'&&await sql(env.INSTITUTIONS_DB,"SELECT id FROM member_registrations WHERE user_id=? AND status IN('pending','approved') AND document_key IS NOT NULL LIMIT 1",row.id).first()){
@@ -237,21 +250,18 @@ async function adminMemberDetails(env,member) {
  const email=await sql(env.DB,'SELECT email FROM member_emails WHERE user_id=?',member.id).first();
  return {...publicUser(member),email:email?.email||''};
 }
-// 운영자 임시 로그인: 비밀번호를 읽거나 바꾸지 않고 현재 관리자 세션을 교체합니다.
+// 운영자 임시 로그인: 관리자 쿠키를 유지하고 새 창 전용 세션을 발급합니다.
 async function switchInstitutionMember(request,env,operator,rid) {
  const {member,registration}=await adminInstitutionMember(env,operator,rid);
  const body=await jsonBody(request,10000);
  if(body.userId!==member.id||body.confirm!=='기관회원 로그인')fail('confirmation_required','기관회원 로그인 확인이 필요합니다.');
  if(await sql(env.DB,'SELECT user_id FROM deletion_jobs WHERE user_id=?',member.id).first())fail('deletion_pending','삭제 처리 중인 계정입니다.',423);
- const time=now(),age=15*60,raw=random(),csrf=random(),hash=await sha(raw);
+ const time=now(),age=15*60,raw=random(),csrf=random(),hash=await sha(await previewBearer(operator.token_hash,raw));
  // 등록된 기관과 실제 계정의 연결을 사용하며 운영자 ID를 심사 이력에 남깁니다.
  await sql(env.INSTITUTIONS_DB,"INSERT INTO registration_events(registration_id,actor_id,action,reason,created_at) VALUES(?,?,'admin_member_login','운영자 임시 로그인 요청',?)",registration.id,operator.id,time).run();
- const result=await env.DB.batch([
-  sql(env.DB,"INSERT INTO sessions(token_hash,user_id,csrf,expires_at,authenticated_at) SELECT ?,u.id,?,?,0 FROM users u WHERE u.id=? AND u.kind='institution' AND NOT EXISTS(SELECT 1 FROM administrators WHERE user_id=u.id) AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=u.id) AND EXISTS(SELECT 1 FROM sessions s JOIN administrators a ON a.user_id=s.user_id WHERE s.token_hash=? AND s.user_id=? AND s.expires_at>? AND s.authenticated_at>=?)",hash,csrf,time+age,member.id,operator.token_hash,operator.id,time,time-600),
-  sql(env.DB,"DELETE FROM sessions WHERE token_hash=? AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=?)",operator.token_hash,hash)
- ]);
- if(statementChanges(result[0])!==1)fail('conflict','기관회원 또는 관리자 세션 상태가 변경되었습니다. 다시 로그인해 주세요.',409);
- return output({user:publicUser(member),csrf,isAdmin:false,adminPreview:true},200,{'Set-Cookie':cookie(env,raw,age)});
+ const result=await sql(env.DB,"INSERT INTO sessions(token_hash,user_id,csrf,expires_at,authenticated_at) SELECT ?,u.id,?,?,0 FROM users u WHERE u.id=? AND u.kind='institution' AND NOT EXISTS(SELECT 1 FROM administrators WHERE user_id=u.id) AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=u.id) AND EXISTS(SELECT 1 FROM sessions s JOIN administrators a ON a.user_id=s.user_id WHERE s.token_hash=? AND s.user_id=? AND s.expires_at>? AND s.authenticated_at>=?)",hash,csrf,time+age,member.id,operator.token_hash,operator.id,time,time-600).run();
+ if(statementChanges(result)!==1)fail('conflict','기관회원 또는 관리자 세션 상태가 변경되었습니다. 다시 로그인해 주세요.',409);
+ return output({user:publicUser(member),csrf,isAdmin:false,adminPreview:true,previewKey:raw});
 }
 async function manageInstitutionMember(request,env,operator,rid) {
  const {member}=await adminInstitutionMember(env,operator,rid);
@@ -279,6 +289,7 @@ async function route(request,env) {
  if(request.method==='OPTIONS')return new Response(null,{status:204});
  if(mutate)requireOrigin(request,env);
  const origin=request.headers.get('Origin');if(origin&&!allowedOrigin(origin,env))fail('origin_denied','허용되지 않은 출처입니다.',403);
+ if(request.headers.has(PREVIEW_HEADER)&&path.startsWith('/api/auth/')&&mutate&&path!=='/api/auth/logout')fail('forbidden','임시 로그인에서는 로그인·계정 보안 설정을 변경할 수 없습니다.',403);
  if(path==='/api/consultation-requests'&&request.method==='POST'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await saveConsultation(request,env,user,await jsonBody(request,14000)),201);}
  if(path==='/api/consultation-requests/notification'&&request.method==='POST'){if(token(request,env))await session(request,env,{csrf:true});const body=await jsonBody(request,1000);if(!['start','finish'].includes(body.action))fail('invalid_notification','요청을 확인해 주세요.');return output(await consultationNotification(request,env,body,body.action));}
  if(path==='/api/consultation-requests/mine'&&request.method==='POST'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await requesterConsultations(request,env,user,await jsonBody(request,20000)));}
@@ -320,7 +331,7 @@ async function route(request,env) {
  let match;
  if(path==='/api/apps/homecare/session'&&request.method==='GET') {const user=await session(request,env,{complete:true});return output({user:{id:user.id,site:'homecare'},site:'homecare'});}
  if(path==='/api/auth/session'&&request.method==='GET') {const user=await session(request,env);return output({user:publicUser(user),csrf:user.csrf,adminPreview:user.authenticated_at===0,isAdmin:Boolean(user.authenticated_at!==0&&await sql(env.DB,'SELECT user_id FROM administrators WHERE user_id=?',user.id).first())});}
- if(path==='/api/auth/logout'&&request.method==='POST') {const user=await session(request,env,{csrf:true});await sql(env.DB,'DELETE FROM sessions WHERE token_hash=?',user.token_hash).run();return output({loggedOut:true},200,{'Set-Cookie':cookie(env)});}
+ if(path==='/api/auth/logout'&&request.method==='POST') {const user=await session(request,env,{csrf:true});await sql(env.DB,'DELETE FROM sessions WHERE token_hash=?',user.token_hash).run();return output({loggedOut:true},200,request.headers.has(PREVIEW_HEADER)?{}:{'Set-Cookie':cookie(env)});}
  if(path==='/api/auth/complete'&&request.method==='POST') {const user=await session(request,env,{csrf:true}),body=await jsonBody(request,10000);if(user.kind!=='personal'||body.terms!==true)fail('invalid_onboarding','가입 정보를 확인해 주세요.');const p=profile(body);await sql(env.DB,"UPDATE users SET name=?,phone=?,province=?,city=?,onboarding='complete',terms_version=?,updated_at=? WHERE id=?",p.name,p.phone,p.province,p.city,TERMS,now(),user.id).run();return sessionResponse(env,await sql(env.DB,'SELECT * FROM users WHERE id=?',user.id).first(),200,user.token_hash);}
  /** SOFTM-AUTHZ-ATOMIC START 날짜:20261216 : 권한이 회수된 개인 관리자의 비밀번호 변경을 쓰기 트랜잭션에서 재검증 */
  if(path==='/api/auth/password'&&request.method==='POST') {
@@ -350,7 +361,7 @@ async function route(request,env) {
  if(path==='/api/registrations'&&['GET','POST'].includes(request.method)){const user=await session(request,env,{csrf:mutate});if(user.kind!=='institution')fail('institution_account_required','기관회원으로 로그인해 주세요.',403);return output(request.method==='GET'?await listRegistrations(env,user):await saveRegistration(env,user,await jsonBody(request,15000)));}
  if((match=path.match(/^\/api\/registrations\/([\w-]+)\/(document|submit)$/))) {const user=await session(request,env,{csrf:mutate});if(match[2]==='document'&&request.method==='POST')return output(await uploadDocument(request,env,user,match[1]));if(match[2]==='document'&&request.method==='GET')return downloadDocument(env,user,match[1]);if(match[2]==='submit'&&request.method==='POST')return output(await submitRegistration(env,user,match[1],await jsonBody(request,10000)));}
  if(path==='/api/admin/registrations'&&request.method==='GET')return output(await listRegistrations(env,await admin(request,env),true,url.searchParams.get('id')||''));
- if((match=path.match(/^\/api\/admin\/institution-members\/([\w-]+)\/login$/))&&request.method==='POST')return switchInstitutionMember(request,env,await admin(request,env,true),match[1]);
+ if((match=path.match(/^\/api\/admin\/institution-members\/([\w-]+)\/preview$/))&&request.method==='POST')return switchInstitutionMember(request,env,await admin(request,env,true),match[1]);
  if((match=path.match(/^\/api\/admin\/institution-members\/([\w-]+)$/))&&['GET','PATCH','DELETE'].includes(request.method))return manageInstitutionMember(request,env,await admin(request,env,mutate),match[1]);
  if((match=path.match(/^\/api\/admin\/registrations\/([\w-]+)\/cancel-approval$/))&&request.method==='POST'){const operator=await admin(request,env,true);await adminInstitutionMember(env,operator,match[1]);return output(await cancelRegistrationApproval(env,operator,match[1],await jsonBody(request,10000)));}
  if(path==='/api/admin/registered-institutions'&&request.method==='GET'){await admin(request,env);return output(await listAdminInstitutionRegistrations(env,url));}
@@ -360,7 +371,7 @@ async function route(request,env) {
  // SOFTM-KEY 날짜:20261121 : 공개 기관·집계 요청도 API 도메인에서 기관 Worker로 전달하며 계정 자격증명은 제거
  if((request.method==='GET'&&/^\/api\/public\/institutions\/[^/]+(?:\/photos\/[^/]+)?$/.test(path))||(request.method==='POST'&&['/api/public/events','/api/public/pilot-events'].includes(path))){
   if(!env.INSTITUTIONS?.fetch)fail('service_unavailable','기관 서비스에 연결하지 못했습니다.',503);
-  const headers=new Headers(request.headers);for(const name of ['Cookie','Authorization','X-CSRF-Token','Host'])headers.delete(name);
+  const headers=new Headers(request.headers);for(const name of ['Cookie','Authorization','X-CSRF-Token','Host',PREVIEW_HEADER])headers.delete(name);
   return env.INSTITUTIONS.fetch(new Request(`https://institution.internal${path}${url.search}`,{method:request.method,headers,...(mutate?{body:request.body,duplex:'half'}:{})}));
  }
  if(path==='/api/admin/service-pilot'&&request.method==='GET'){await admin(request,env);return output(await pilotDashboard(env.INSTITUTIONS_DB));}
@@ -379,7 +390,7 @@ async function route(request,env) {
   if(match[2]==='receivers'&&['GET','PUT'].includes(request.method))return output(await receiverSettings(env,user,institutionId,mutate?await jsonBody(request,2000):null));
   if(match[2]&&request.method==='PATCH')return output(await updateInbox(env,user,institutionId,match[2],await jsonBody(request,1000)));
  }
- if(path.startsWith('/api/institutions/')) {const user=await session(request,env,{complete:true,csrf:mutate});if(user.kind!=='institution')fail('institution_account_required','기관회원으로 로그인해 주세요.',403);if(path==='/api/institutions/claim')fail('registration_required','기관 가입 화면에서 증빙과 함께 신청해 주세요.',403);if(!env.INSTITUTIONS)fail('service_unavailable','기관 서비스에 연결하지 못했습니다.',503);const headers=new Headers(request.headers);headers.set('Authorization',`Bearer ${token(request,env)}`);headers.delete('Cookie');return env.INSTITUTIONS.fetch(new Request(`https://institution.internal${path}${url.search}`,{method:request.method,headers,body:mutate?request.body:undefined,duplex:'half'}));}
+ if(path.startsWith('/api/institutions/')) {const user=await session(request,env,{complete:true,csrf:mutate});if(user.kind!=='institution')fail('institution_account_required','기관회원으로 로그인해 주세요.',403);if(path==='/api/institutions/claim')fail('registration_required','기관 가입 화면에서 증빙과 함께 신청해 주세요.',403);if(!env.INSTITUTIONS)fail('service_unavailable','기관 서비스에 연결하지 못했습니다.',503);const headers=new Headers(request.headers);headers.set('Authorization',`Bearer ${await sessionToken(request,env)}`);headers.delete('Cookie');headers.delete(PREVIEW_HEADER);return env.INSTITUTIONS.fetch(new Request(`https://institution.internal${path}${url.search}`,{method:request.method,headers,body:mutate?request.body:undefined,duplex:'half'}));}
  fail('not_found','요청한 기능을 찾지 못했습니다.',404);
 }
 export async function handleRequest(request,env) {
@@ -393,7 +404,7 @@ export async function handleRequest(request,env) {
  /** SOFTM-GUARDIAN END */
  const headers=new Headers(response.headers),origin=request.headers.get('Origin');
  headers.set('Cache-Control','no-store');headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');headers.set('Vary','Origin');
- if(origin&&allowedOrigin(origin,env)){headers.set('Access-Control-Allow-Origin',origin);headers.set('Access-Control-Allow-Credentials','true');headers.set('Access-Control-Allow-Headers','Content-Type, X-CSRF-Token, If-Match, X-Care-Guest');headers.set('Access-Control-Allow-Methods','GET, POST, PUT, PATCH, DELETE, OPTIONS');}
+ if(origin&&allowedOrigin(origin,env)){headers.set('Access-Control-Allow-Origin',origin);headers.set('Access-Control-Allow-Credentials','true');headers.set('Access-Control-Allow-Headers','Content-Type, X-CSRF-Token, If-Match, X-Care-Guest, X-Care-Admin-Preview');headers.set('Access-Control-Allow-Methods','GET, POST, PUT, PATCH, DELETE, OPTIONS');}
  return new Response(response.body,{status:response.status,headers});
 }
 export async function handleScheduled(env) {
