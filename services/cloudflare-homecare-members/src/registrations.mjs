@@ -1,5 +1,6 @@
 /** SOFTM-MEMBERS START 날짜:20261120 : 기관 가입·비공개 증빙·운영자 심사를 기존 기관 멤버십에 연결 */
 import { fail, text, sql, now, id, boundedBody } from './security.mjs';
+import {sendEmail} from './email-service.mjs';
 import { TYPES } from './workspace.mjs';
 import { fileStorage } from '../../homecare-storage/file-storage.mjs'; // SOFTM-SUPABASE-STORAGE 날짜:20261121 : 증빙 소유권 검사는 유지하고 파일 연결만 교체
 export const MAX_DOCUMENT=10*1024*1024;
@@ -72,13 +73,19 @@ export async function submitRegistration(env,user,rid,body) {
  if(user.kind!=='institution'||!row.document_key||body.consent!==true)fail('submission_required','사업자등록증 첨부와 정보 확인 동의가 필요합니다.');
  // 기관 DB 반영 후 회원 DB 연결이 끊겼다면 같은 신청의 재시도로 가입 완료를 복구합니다.
  if(['pending','approved'].includes(row.status)){
-  await sql(env.DB,"UPDATE users SET onboarding='complete',updated_at=? WHERE id=?",now(),user.id).run();
+  await sql(env.DB,"UPDATE users SET onboarding='complete',name=CASE WHEN TRIM(COALESCE(name,''))='' THEN ? ELSE name END,updated_at=? WHERE id=?",row.contact_name,now(),user.id).run();
   return publicRegistration(row);
  }
  const result=await sql(env.INSTITUTIONS_DB,"UPDATE member_registrations SET status='pending',review_reason='',revision=revision+1,updated_at=? WHERE id=? AND revision=? AND status IN('draft','needs_info','rejected') RETURNING id",now(),rid,Number(body.revision)).first();
  if(!result)fail('conflict','신청 상태가 변경되었습니다. 다시 확인해 주세요.',409);
- await sql(env.DB,"UPDATE users SET onboarding='complete',updated_at=? WHERE id=?",now(),user.id).run();
- return publicRegistration(await ownedRegistration(env,user,rid));
+ await sql(env.DB,"UPDATE users SET onboarding='complete',name=CASE WHEN TRIM(COALESCE(name,''))='' THEN ? ELSE name END,updated_at=? WHERE id=?",row.contact_name,now(),user.id).run();
+ const submitted=await ownedRegistration(env,user,rid);
+ let approvalNotification='failed';
+ try{
+  await sendEmail(env,{to:'softm@nate.com',subject:'[돌봄한눈] 기관 가입 승인 요청',text:`기관 가입 심사가 필요합니다.\n기관명: ${submitted.institution_name}\n접수번호: ${rid}\n심사 화면: https://dolbomhannun.kr/institution-review.html`});
+  approvalNotification='sent';
+ }catch{/* Submission remains valid even if email delivery fails. */}
+ return {...publicRegistration(submitted),approvalNotification};
 }
 export async function reviewRegistration(env,reviewer,rid,body) {
  if(!['approved','needs_info','rejected'].includes(body.status)||!text(body.reason,1000))fail('review_required','처리 결과와 사유를 입력해 주세요.');

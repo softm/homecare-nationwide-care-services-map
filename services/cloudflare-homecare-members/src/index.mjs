@@ -43,6 +43,11 @@ async function session(request,env,{complete=false,csrf=false}={}) {
  if(row.kind==='institution'&&row.onboarding==='pending'&&await sql(env.INSTITUTIONS_DB,"SELECT id FROM member_registrations WHERE user_id=? AND status IN('pending','approved') AND document_key IS NOT NULL LIMIT 1",row.id).first()){
   await sql(env.DB,"UPDATE users SET onboarding='complete',updated_at=? WHERE id=?",now(),row.id).run();row.onboarding='complete';
  }
+ // Repair earlier institution signups whose contact name was saved only in the registration.
+ if(row.kind==='institution'&&!String(row.name||'').trim()){
+  const registration=await sql(env.INSTITUTIONS_DB,"SELECT contact_name FROM member_registrations WHERE user_id=? AND status IN ('pending','approved','needs_info','rejected') AND TRIM(COALESCE(contact_name,''))<>'' ORDER BY CASE WHEN status='approved' THEN 0 ELSE 1 END,updated_at DESC LIMIT 1",row.id).first();
+  if(registration?.contact_name){const saved=await sql(env.DB,"UPDATE users SET name=?,updated_at=? WHERE id=? AND TRIM(COALESCE(name,''))='' RETURNING name",registration.contact_name,now(),row.id).first();if(saved)row.name=saved.name;}
+ }
  if(complete&&row.onboarding!=='complete')fail('onboarding_required','추가 회원정보를 완료해 주세요.',403);
  if(csrf&&!equal(request.headers.get('X-CSRF-Token'),row.csrf))fail('csrf_invalid','화면을 새로 열고 다시 시도해 주세요.',403);
  return row;
