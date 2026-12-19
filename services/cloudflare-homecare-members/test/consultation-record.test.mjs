@@ -53,3 +53,28 @@ test('가족 공유에 실제 답변과 방문 평가가 명시적으로 선택�
  const results=shareSnapshot({records:[value],includeUseCheck:true,includeVisitEvaluation:true}).records[0];assert.equal(results.latestConsultation.answers.fees.answer,undefined);assert.deepEqual(results.visitEvaluation,{state:'completed',items:{space:{rating:'good'}}});
  const answers=shareSnapshot({records:[value],includeUseCheck:true,includeAnswers:true}).records[0];assert.equal(answers.latestConsultation.answers.fees.answer,'월 28만원');assert.equal(answers.latestConsultation.conditions,undefined);assert.equal(answers.latestConsultation.notes,undefined);
 });
+
+test('구조화 상담 비용·대기·신규 항목은 검증 및 선택 공유된다',()=>{
+ const v={...record,callHistory:[{...call,answers:{
+  fees:{outcome:'confirmed',answer:'월 비용',details:{amount:0,unit:'month',included:'식비'}},
+  availability:{outcome:'conditional',details:{waitAmount:2,waitUnit:'week'}},
+  meal:{outcome:'not_applicable'}
+ }}]};
+ const clean=cleanRecord(v);
+ assert.equal(clean.callHistory[0].answers.fees.details.amount,0);
+ assert.equal(clean.callHistory[0].answers.meal.outcome,'not_applicable');
+ const saved=preserveConsultationFields([clean],[cleanRecord({...v,callHistory:undefined})])[0];
+ assert.deepEqual(saved.callHistory,clean.callHistory);
+ const base=shareSnapshot({records:[v],includeUseCheck:true}).records[0];
+ assert.equal(base.latestConsultation.answers.fees.details,undefined);
+ const chosen=shareSnapshot({records:[v],includeUseCheck:true,includeAnswers:true}).records[0];
+ assert.equal(chosen.latestConsultation.answers.fees.details.amount,0);
+ assert.throws(()=>cleanRecord({...v,callHistory:[{...call,answers:{fees:{outcome:'confirmed',details:{amount:-1}}}}]}),e=>e.code==='invalid_consultation');
+ assert.throws(()=>cleanRecord({...v,callHistory:[{...call,answers:{fees:{outcome:'confirmed',details:{phone:'01012345678'}}}}]}),e=>e.code==='invalid_consultation');
+});
+test('기관별 방문 평가 신규 ID와 기존 평가를 함께 보존',()=>{
+ const v={...record,visitDetail:{state:'completed',completedAt:'2026-01-01',items:{space:{rating:'good'},program_room:{rating:'fair'}},updatedAt:3}};
+ assert.equal(cleanRecord(v).visitDetail.items.program_room.rating,'fair');
+ assert.equal(shareSnapshot({records:[v],includeVisitEvaluation:true}).records[0].visitEvaluation.items.program_room.rating,'fair');
+ assert.throws(()=>cleanRecord({...v,type:'home-care'}),e=>e.code==='invalid_consultation');
+});
