@@ -17,9 +17,25 @@ export function registrationFields(body,old) {
  return fields;
 }
 const publicRegistration=row=>{const {document_key,...safe}=row;return {...safe,hasDocument:Boolean(document_key)};};
-export async function listRegistrations(env,user,admin=false) {
- const rows=await (admin?sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations ORDER BY updated_at DESC LIMIT 100'):sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations WHERE user_id=? ORDER BY updated_at DESC LIMIT 50',user.id)).all();
- return rows.results.map(publicRegistration);
+async function adminRegistrationRows(env,rows){
+ const ids=[...new Set(rows.map(row=>row.user_id))],users=new Map();
+ for(let i=0;i<ids.length;i+=50){
+  const chunk=ids.slice(i,i+50);
+  const result=await sql(env.DB,`SELECT id,username FROM users WHERE id IN (${chunk.map(()=>'?').join(',')})`,...chunk).all();
+  for(const u of result.results)users.set(u.id,u.username);
+ }
+ return rows.map(row=>({...publicRegistration(row),username:users.get(row.user_id)||''}));
+}
+export async function listRegistrations(env,user,admin=false,registrationId='') {
+ const rows=await (admin?(registrationId?sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations WHERE id=?',registrationId):sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations ORDER BY updated_at DESC LIMIT 100')):sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations WHERE user_id=? ORDER BY updated_at DESC LIMIT 50',user.id)).all();
+ return admin?await adminRegistrationRows(env,rows.results):rows.results.map(publicRegistration);
+}
+export async function listAdminInstitutionRegistrations(env,url){
+ const state=url.searchParams.get('status')||'all',q=String(url.searchParams.get('q')||'').trim().slice(0,100),offset=Number(url.searchParams.get('offset')||0);
+ if(!['all','draft','pending','needs_info','approved','rejected'].includes(state)||!Number.isSafeInteger(offset)||offset<0||offset>100000)fail('invalid_filter','조회 조건을 확인해 주세요.');
+ const query='%'+q+'%';
+ const rows=(await sql(env.INSTITUTIONS_DB,"SELECT * FROM member_registrations WHERE (?='all' OR status=?) AND (?='' OR institution_name LIKE ? OR institution_id LIKE ? OR address LIKE ? OR contact_name LIKE ?) ORDER BY updated_at DESC,id DESC LIMIT 51 OFFSET ?",state,state,q,query,query,query,query,offset).all()).results;
+ return {items:await adminRegistrationRows(env,rows.slice(0,50)),nextOffset:rows.length>50?offset+50:null};
 }
 export async function saveRegistration(env,user,body) {
  if(user.kind!=='institution')fail('institution_account_required','기관회원으로 로그인해 주세요.',403);
