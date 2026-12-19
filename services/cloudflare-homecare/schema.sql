@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS institution_profiles (
     confirmed_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    available_slots_male INTEGER CHECK (available_slots_male IS NULL OR available_slots_male BETWEEN 0 AND 100000),
+    available_slots_female INTEGER CHECK (available_slots_female IS NULL OR available_slots_female BETWEEN 0 AND 100000),
     FOREIGN KEY (institution_id) REFERENCES institutions(id) ON DELETE CASCADE,
     CHECK (capacity IS NULL OR available_slots IS NULL OR available_slots <= capacity)
 );
