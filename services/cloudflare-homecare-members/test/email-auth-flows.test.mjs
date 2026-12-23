@@ -8,6 +8,13 @@ const normalizedEmail='admin.example@example.test';
 const password='existing-admin-password';
 const savedWorkspace={v:1,baskets:{daycare:['24215000294']},activeCompare:{daycare:[]},consultations:[]};
 
+function assertMismatch(result){
+ assert.equal(result.status,400);
+ assert.equal(result.body.error.code,'reset_identity_mismatch');
+ assert.equal(result.body.error.message,'입력하신 아이디와 이메일 정보를 확인해 주세요.');
+ assert.equal(result.body.data,undefined);
+}
+
 function enableEmail(env){
  env.EMAIL_ENABLED='true';
  env.EMAIL_OTP_HMAC_KEY='email-test-hmac-key-'.repeat(3);
@@ -104,8 +111,7 @@ test('등록된 이메일만 같은 계정을 재설정하고 모든 세션을 �
  assert.equal((await second.call('/api/auth/login',{method:'POST',body:{username:'emailadmin',password}})).status,200);
  const unknown=await second.call('/api/auth/email/reset/request',{method:'POST',body:{username:'missing-user',email:normalizedEmail}});
  const wrongEmail=await second.call('/api/auth/email/reset/request',{method:'POST',body:{username:'emailadmin',email:'wrong@example.test'}});
- assert.equal(unknown.status,200);assert.equal(wrongEmail.status,200);
- assert.deepEqual(Object.keys(unknown.body.data).sort(),Object.keys(wrongEmail.body.data).sort());
+ assertMismatch(unknown);assertMismatch(wrongEmail);
  assert.equal(messages.length,1);
  const request=await second.call('/api/auth/email/reset/request',{method:'POST',body:{username:'emailadmin',email:email}});
  assert.equal(request.status,200);
@@ -149,7 +155,7 @@ test('OTP 오답은 다섯 번으로 제한하고 횟수 초과 후 정답도 �
  assert.equal(env.DB.db.prepare('SELECT count(*) n FROM member_emails').get().n,0);
 });
 
-test('관리자 권한 회수와 Resend 실패는 인증 완료를 허용하지 않고 재설정 응답은 열거를 막는다',async t=>{
+test('관리자 권한 회수와 Resend 실패는 인증 완료를 허용하지 않고 실패 시 인증 요청 ID를 반환하지 않는다',async t=>{
  const env=environment();enableEmail(env);const messages=mockEmail(t),{c,userId}=await createEmailAdmin(env);
  const pending=await requestEnrollment(c,messages);
  const batch=env.DB.batch.bind(env.DB);
@@ -167,11 +173,13 @@ test('관리자 권한 회수와 Resend 실패는 인증 완료를 허용하지 
  messages.failNext();
  const unknown=await institution.call('/api/auth/email/reset/request',{method:'POST',body:{username:'missing-user',email:'verified@example.test'}});
  const failure=await institution.call('/api/auth/email/reset/request',{method:'POST',body:{username:'emailadmin',email:'verified@example.test'}});
- assert.equal(unknown.status,200);assert.equal(failure.status,200);
- assert.deepEqual(Object.keys(unknown.body.data).sort(),Object.keys(failure.body.data).sort());
+ assertMismatch(unknown);
+ assert.equal(failure.status,503);
+ assert.equal(failure.body.error.code,'email_delivery_failed');
+ assert.equal(failure.body.data,undefined);
  assert.equal(messages.length,2);
  assert.ok(env.DB.db.prepare('SELECT consumed_at FROM email_challenges WHERE email=?').get('verified@example.test').consumed_at);
- assert.equal((await institution.call('/api/auth/email/reset/confirm',{method:'POST',body:{username:'emailadmin',challengeId:failure.body.data.challengeId,code:messages.at(-1).code,password:'reset-admin-password'}})).status,400);
+ assert.equal((await institution.call('/api/auth/email/reset/confirm',{method:'POST',body:{username:'emailadmin',challengeId:env.DB.db.prepare('SELECT id FROM email_challenges WHERE email=?').get('verified@example.test').id,code:messages.at(-1).code,password:'reset-admin-password'}})).status,400);
 });
 
 test('관리자 권한이 재설정 확인 전에 회수되면 암호를 바꾸지 않는다',async t=>{
@@ -207,7 +215,7 @@ test('동시에 같은 OTP를 제출해도 계정 이메일 변경은 한 번만
 });
 /** SOFTM-EMAIL-FLOW-TEST END */
 
-test('invalid and duplicate addresses never reach Resend; responses do not expose ownership',async t=>{
+test('invalid and duplicate addresses never reach Resend; reset rejects mismatches',async t=>{
  const env=environment(),owner=client(env),other=client(env);
  const a=await owner.signup('institution','owner-account'),b=await other.signup('institution','other-account');
  assert.equal(a.status,201);assert.equal(b.status,201);
@@ -230,7 +238,8 @@ test('invalid and duplicate addresses never reach Resend; responses do not expos
  const enroll=await request('/api/auth/email/enroll/request',{email:address,currentPassword:'long-password-for-test'});
  const wrong=await request('/api/auth/email/reset/request',{username:'other-account',email:address});
  const missing=await request('/api/auth/email/reset/request',{username:'owner-account',email:'missing@example.test'});
- for(const r of [duplicate,enroll,wrong,missing]){
+ assertMismatch(wrong);assertMismatch(missing);
+ for(const r of [duplicate,enroll]){
   assert.equal(r.status,200);assert.deepEqual(Object.keys(r.body.data).sort(),['challengeId','expiresIn']);
   assert.equal(r.body.data.expiresIn,300);
   assert.equal(env.DB.db.prepare('SELECT id FROM email_challenges WHERE id=?').get(r.body.data.challengeId),undefined);
