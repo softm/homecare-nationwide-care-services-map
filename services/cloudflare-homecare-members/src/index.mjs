@@ -190,7 +190,7 @@ async function emailResetConfirm(request,env){
 async function commonAccountLogin(request,env) {
  await rateLimit(request,env,'common-account',20);const body=await jsonBody(request,10000),accessToken=String(body.accessToken||'');
  if(!/^[\w-]{43}$/.test(accessToken))fail('invalid_account_token','한눈 계정 로그인을 다시 진행해 주세요.',401);
- const response=await commonAccountFetch(env,'/api/apps/homecare/session',{headers:{Authorization:`Bearer ${accessToken}`}});
+ const response=await commonAccountFetch(env,'/api/apps/homecare/session',{headers:{Authorization:`Bearer ${accessToken}`,'X-Homecare-Naver-Signup':'1'}});
  const remote=await response.json().catch(()=>null),commonUid=remote?.uid;
  if(!response.ok||remote?.site!=='homecare'||typeof commonUid!=='string'||!commonUid||commonUid.length>128)fail('invalid_account_token','한눈 계정 로그인이 만료되었습니다. 다시 로그인해 주세요.',401);
  let linked=await sql(env.DB,'SELECT user_id FROM common_accounts WHERE common_uid=?',commonUid).first();
@@ -202,8 +202,15 @@ async function commonAccountLogin(request,env) {
   ]);linked={user_id:userId};}
   catch(e){linked=await sql(env.DB,'SELECT user_id FROM common_accounts WHERE common_uid=?',commonUid).first();if(!linked)throw e;}
  }
- const user=await sql(env.DB,'SELECT * FROM users WHERE id=?',linked.user_id).first();
+ let user=await sql(env.DB,'SELECT * FROM users WHERE id=?',linked.user_id).first();
  if(!user||user.kind!=='personal')fail('institution_password_only','기관회원은 아이디로 로그인해 주세요.',403);
+ // Only the authenticated common Worker may supply the hint (never the request body).
+ // Pending, empty names can be filled; completed accounts and edits are never overwritten.
+ const naverName=text(remote.naverSignupName,80);
+ if(naverName&&user.onboarding==='pending'&&!user.name){
+  const filled=await sql(env.DB,"UPDATE users SET name=?,updated_at=? WHERE id=? AND kind='personal' AND onboarding='pending' AND COALESCE(name,'')='' RETURNING *",naverName,now(),user.id).first();
+  user=filled||await sql(env.DB,'SELECT * FROM users WHERE id=?',user.id).first();
+ }
  return sessionResponse(env,user);
 }
 async function workspace(request,env,user) {
