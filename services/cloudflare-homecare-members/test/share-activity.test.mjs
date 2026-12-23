@@ -143,3 +143,57 @@ test('family link creation fails closed without a valid HMAC secret',async()=>{
  assert.equal(result.status,503);assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS total FROM share_activity').get().total,0);
 });
 /** SOFTM-SHARE-LINK-REUSE END */
+
+/** SOFTM-SHARE-METADATA-FALLBACK START 날짜:20261216 : 키 부재에도 소유자 이력은 유지하고 쓰기 작업은 변경 없이 실패 */
+test('missing family URL secret preserves owner metadata and leaves create and reissue fail-closed',async()=>{
+ const env=environment(),c=client(env),h=head();
+ const created=(await c.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'family',records:[note]}})).body.data;
+ const path='/api/activity/shares/'+created.id;
+ const before=env.DB.db.prepare('SELECT id,token_hash,payload,expires_at,revoked_at FROM share_activity WHERE id=?').get(created.id);
+ const aliasCount=env.DB.db.prepare('SELECT COUNT(*) AS total FROM share_activity_tokens WHERE share_id=?').get(created.id).total;
+ const activityCount=env.DB.db.prepare('SELECT COUNT(*) AS total FROM share_activity').get().total;
+ delete env.SHARE_URL_SECRET;
+
+ const listing=await c.call('/api/activity/shares',{headers:h});
+ assert.equal(listing.status,200);
+ const item=listing.body.data.find(entry=>entry.id===created.id);
+ assert.equal(item.url,null);assert.equal(item.urlStatus,'unavailable');assert.equal('payload' in item,false);
+ const detail=await c.call(path,{headers:h});
+ assert.equal(detail.status,200);assert.equal(detail.body.data.url,null);assert.equal(detail.body.data.urlStatus,'unavailable');
+ assert.equal(detail.body.data.payload.records[0].name,note.name);
+
+ const reissued=await c.call(path+'/reissue',{method:'POST',headers:h,body:{}});
+ assert.equal(reissued.status,503);assert.equal(reissued.body.error.code,'share_url_unavailable');
+ const attemptedCreate=await c.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'family',records:[note]}});
+ assert.equal(attemptedCreate.status,503);assert.equal(attemptedCreate.body.error.code,'share_url_unavailable');
+ assert.deepEqual(env.DB.db.prepare('SELECT id,token_hash,payload,expires_at,revoked_at FROM share_activity WHERE id=?').get(created.id),before);
+ assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS total FROM share_activity_tokens WHERE share_id=?').get(created.id).total,aliasCount);
+ assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS total FROM share_activity').get().total,activityCount);
+});
+test('missing family URL secret preserves legacy share metadata and original link',async()=>{
+ const env=environment(),c=client(env);await c.social('metadata-fallback-legacy');
+ const created=(await c.call('/api/me/shares',{method:'POST',body:{title:'기존 가족 공유',records:[note]}})).body.data;
+ const before=env.DB.db.prepare('SELECT id,token_hash,payload,expires_at,revoked_at FROM shares WHERE id=?').get(created.id);
+ delete env.SHARE_URL_SECRET;
+
+ const listing=await c.call('/api/activity/shares');
+ const item=listing.body.data.find(entry=>entry.id===created.id);
+ assert.equal(item.url,null);assert.equal(item.urlStatus,'unavailable');assert.equal(item.legacy,true);
+ const detail=await c.call('/api/activity/shares/'+created.id);
+ assert.equal(detail.status,200);assert.equal(detail.body.data.url,null);assert.equal(detail.body.data.urlStatus,'unavailable');
+ assert.equal(detail.body.data.payload.records[0].name,note.name);
+ const reissued=await c.call('/api/activity/shares/'+created.id+'/reissue',{method:'POST',body:{}});
+ assert.equal(reissued.status,503);assert.equal(reissued.body.error.code,'share_url_unavailable');
+ assert.equal((await c.call('/api/shared',{method:'POST',body:{token:created.url.split('#')[1]}})).status,200);
+ assert.deepEqual(env.DB.db.prepare('SELECT id,token_hash,payload,expires_at,revoked_at FROM shares WHERE id=?').get(created.id),before);
+ assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS total FROM legacy_share_tokens WHERE share_id=?').get(created.id).total,0);
+});
+test('metadata fallback does not hide unrelated family data errors',async()=>{
+ const env=environment(),c=client(env),h=head();
+ const created=(await c.call('/api/activity/shares',{method:'POST',headers:h,body:{kind:'family',records:[note]}})).body.data;
+ delete env.SHARE_URL_SECRET;
+ env.DB.db.prepare('UPDATE share_activity SET payload=NULL WHERE id=?').run(created.id);
+ const result=await c.call('/api/activity/shares',{headers:h});
+ assert.equal(result.status,503);assert.equal(result.body.error.code,'share_unavailable');
+});
+/** SOFTM-SHARE-METADATA-FALLBACK END */
