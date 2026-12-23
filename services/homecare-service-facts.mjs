@@ -19,16 +19,16 @@ async function eligible(db,id){
  if(!row)fail('pilot_not_eligible','승인된 주야간보호 기관만 시범운영할 수 있습니다.',403);return row;
 }
 async function access(db,id,user,isAdmin,write=false){
- await eligible(db,id);
+ const institution=await eligible(db,id);
  if(!isAdmin&&!await sql(db,`SELECT user_id FROM institution_memberships WHERE institution_id=? AND user_id=? AND status='approved' AND role IN(${write?"'owner','editor'":"'owner','editor','viewer'"})`,id,user.id).first())fail('forbidden','이 기관의 운영정보를 관리할 권한이 없습니다.',403);
  const pilot=await sql(db,'SELECT * FROM service_pilot WHERE institution_id=?',id).first();
  if(write&&(!pilot?.enabled||!await sql(db,"SELECT institution_id FROM pilot_agreements WHERE institution_id=? AND status='accepted'",id).first()))fail('pilot_inactive','무료 시범운영 참여와 정보 공개 동의가 필요합니다.',403);
- return pilot;
+ return {pilot,institution};
 }
 export async function managedFacts(db,id,user,isAdmin=false){
- const pilot=await access(db,id,user,isAdmin),items={};
+ const {pilot,institution}=await access(db,id,user,isAdmin),items={};
  for(const row of (await sql(db,'SELECT * FROM service_facts WHERE institution_id=?',id).all()).results)items[row.item_key]={draft:JSON.parse(row.draft_json),live:row.live_json?JSON.parse(row.live_json):null,revision:row.revision};
- return {institutionId:id,pilot:pilot?{enabled:Boolean(pilot.enabled),revision:pilot.revision,joinedAt:pilot.joined_at}:null,items,audit:(await sql(db,'SELECT item_key,action,revision,reason,occurred_at,support_minutes FROM service_fact_audit WHERE institution_id=? ORDER BY id DESC LIMIT 30',id).all()).results};
+ return {institutionId:id,institutionName:institution?.name||'',supportVersion:1,pilot:pilot?{enabled:Boolean(pilot.enabled),revision:pilot.revision,joinedAt:pilot.joined_at}:null,items,audit:(await sql(db,'SELECT item_key,action,revision,reason,occurred_at,support_minutes FROM service_fact_audit WHERE institution_id=? ORDER BY id DESC LIMIT 30',id).all()).results};
 }
 const audit=(db,id,key,user,action,revision,snapshot,reason,minutes,time)=>sql(db,'INSERT INTO service_fact_audit(institution_id,item_key,actor_id,action,revision,snapshot_json,reason,support_minutes,occurred_at) VALUES(?,?,?,?,?,?,?,?,?)',id,key,user.id,action,revision,JSON.stringify(snapshot),reason,minutes,time);
 async function transaction(db,statements){try{await db.batch(statements);}catch(e){if(/CHECK constraint failed|UNIQUE constraint failed/.test(String(e)))fail('conflict','다른 창에서 변경했습니다. 새로 불러온 뒤 다시 확인해 주세요.',409);throw e;}}
@@ -52,8 +52,16 @@ export async function changeFacts(db,id,user,body,isAdmin=false){
  for(const [index,item] of body.items.entries()){
   if(!FACT_KEYS.includes(item.key)||!Number.isInteger(item.revision))fail('invalid_revision','항목과 저장 버전을 확인해 주세요.');
   const old=await sql(db,'SELECT * FROM service_facts WHERE institution_id=? AND item_key=?',id,item.key).first();if(!old||old.revision!==item.revision)fail('conflict','변경된 항목이 있습니다. 새로 불러온 뒤 다시 확인해 주세요.',409);
-  const draft=body.action==='draft'?cleanFact(item.key,item):JSON.parse(old.draft_json);
-  if(body.action==='confirm'&&!knownFact(item.key,draft))fail('empty_confirmation','미확인 항목을 최신 확인으로 게시할 수 없습니다. 내용을 먼저 저장해 주세요.');
+  const previous=JSON.parse(old.draft_json);
+  const draft=body.action==='draft'?cleanFact(item.key,item):previous;
+  if(item.key==='support'&&previous.value.capabilities){
+   // Older editors can still edit the explanation, but cannot reconfirm hidden options.
+   if(!draft.value.capabilities)draft.value.capabilities=previous.value.capabilities;
+   if(body.action==='confirm'&&body.supportVersion!==1)fail('upgrade_required','돌봄 가능 항목을 새로 불러온 뒤 확인해 주세요.',409);
+  }
+  const withdrawing=item.key==='support'&&old.live_json&&draft.value.capabilities&&Object.keys(draft.value.capabilities).length;
+
+  if(body.action==='confirm'&&!withdrawing&&!knownFact(item.key,draft))fail('empty_confirmation','미확인 항목을 최신 확인으로 게시할 수 없습니다. 내용을 먼저 저장해 주세요.');
   const live=body.action==='confirm'?{...draft,source:isAdmin?'operator_phone':'institution',confirmedAt:time,expiresAt:time+FRESH_SECONDS}:null;
   statements.push(sql(db,`UPDATE service_facts SET draft_json=?,live_json=${live?'?':'live_json'},revision=CASE WHEN revision=? THEN revision+1 ELSE 0 END,updated_at=? WHERE institution_id=? AND item_key=?`,JSON.stringify(draft),...(live?[JSON.stringify(live)]:[]),item.revision,time,id,item.key));
   statements.push(audit(db,id,item.key,user,body.action,item.revision+1,live||draft,reason,index===0&&isAdmin?minutes:0,time));
