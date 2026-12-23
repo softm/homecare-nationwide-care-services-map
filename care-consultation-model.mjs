@@ -53,6 +53,43 @@ export function consultationQuestions(type){
   return {id,label,core:Boolean(core),...(appliesTo?{appliesTo}:{}),kind,fields:fields[kind]||[],outcomes:factualIds.has(id)?factual:yesNo};
  });
 }
+// These IDs are private consultation details. Parent answers never imply a child outcome.
+const followUps=[
+ ['shuttle.boarding','승하차 도움','집 앞에서 차에 오르내릴 때 부축해 주실 수 있나요?',['daycare']],
+ ['shuttle.door','집 앞 송영','집 앞에서 승차하고 귀가할 수 있나요?',['daycare']],
+ ['schedule.saturday','토요일 운영','토요일에 운영하거나 방문하나요?',['daycare','home-care','home-bath','home-nursing']],
+ ['availability.saturday','토요일 자리','토요일에 실제 이용할 수 있는 자리가 있나요?',['daycare']],
+ ['mobility.escort','실내 부축','실내에서 걸을 때 옆에서 부축해 주시나요?'],
+ ['mobility.guide','이동 안내','이동할 때 장애물이나 방향을 안내해 주시나요?'],
+ ['support.toilet','화장실 동행','화장실까지 이동할 때 직원이 함께해 주시나요?'],
+ ['support.meal','식사 보조','식사 중 필요한 도움을 받을 수 있나요?'],
+ ['support.fall','낙상 예방','이동 중 넘어지지 않도록 도와주실 수 있나요?'],
+ ['support.memory','인지활동 지원','인지활동 지원을 현재 이용할 수 있나요?'],
+ ['support.night','야간 지원','야간에 도움을 받을 수 있나요?'],
+ ['staff.assignment','담당자 배정','원하는 시간에 담당자 배정이 가능한가요?',['home-care','home-nursing']],
+ ['schedule.morning','오전 방문','오전에 방문할 수 있나요?',['home-care','home-nursing','home-bath']],
+ ['schedule.afternoon','오후 방문','오후에 방문할 수 있나요?',['home-care','home-nursing','home-bath']],
+ ['schedule.evening','저녁 방문','저녁에 방문할 수 있나요?',['home-care','home-nursing','home-bath']]
+];
+export function detailQuestions(type){
+ if(!Object.hasOwn(QUESTION_DEFINITIONS,type))return [];
+ return followUps.filter(([,,,types])=>types?types.includes(type):!['welfare-equipment','home-bath','home-nursing'].includes(type))
+ .map(([id,label,prompt])=>({id,label,prompt,core:false,private:true,fields:[],kind:'',outcomes:{unknown:'미확인',possible:'가능',conditional:'조건부',unavailable:'불가능'}}));
+}
+export function recordQuestions(type){
+ return [...consultationQuestions(type),...detailQuestions(type)];
+}
+// A later call about a different question must not erase an earlier answer.
+export function lastAnswers(record){
+ const calls=consultationHistory(record),replaced=new Set(calls.map(c=>c.supersedes).filter(Boolean)),answers=new Map();
+ for(const call of calls){
+  if(replaced.has(call.id))continue;
+  for(const [id,answer] of Object.entries(call.answers)){
+   if(!answers.has(id))answers.set(id,{answer,date:call.confirmedDate});
+  }
+ }
+ return answers;
+}
 export function applicableQuestions(type,answers={}){
  const selected=answers.service_type?.details?.serviceKind;
  return consultationQuestions(type).filter(q=>!q.appliesTo||q.appliesTo===selected);
@@ -102,10 +139,11 @@ function cleanAnswerDetails(q,value){
 }
 export function cleanCall(type,value,{draft=false}={}){
  if(!object(value)||!validId(value.id)||!validDate(value.confirmedDate)||!object(value.answers))invalid();
- const keys=new Map(consultationQuestions(type).map(q=>[q.id,q]));
+ const keys=new Map(recordQuestions(type).map(q=>[q.id,q]));
  const answers={};
  for(const [key,entry] of Object.entries(value.answers)){
   if(!keys.has(key)||!object(entry)||!Object.hasOwn(CALL_OUTCOMES,entry.outcome))invalid();
+  if(keys.get(key).private&&!Object.hasOwn(keys.get(key).outcomes,entry.outcome))invalid();
   const details=cleanAnswerDetails(keys.get(key),entry.details);
   answers[key]={outcome:entry.outcome,answer:boundedText(entry.answer??'',1000),...(Object.keys(details).length?{details}:{})};
  }
@@ -225,7 +263,7 @@ export function latestConsultation(record){
 export function shareLatestConsultation(record,includeAnswers=false){
  const call=latestConsultation(record);
  if(!call)return null;
- return {confirmedDate:call.confirmedDate,answers:Object.fromEntries(Object.entries(call.answers).map(([id,a])=>[id,{outcome:a.outcome,...(includeAnswers?{answer:a.answer,...(a.details?{details:a.details}:{})}:{})}]))};
+ return {confirmedDate:call.confirmedDate,answers:Object.fromEntries(Object.entries(call.answers).filter(([id])=>!id.includes('.')).map(([id,a])=>[id,{outcome:a.outcome,...(includeAnswers?{answer:a.answer,...(a.details?{details:a.details}:{})}:{})}]))};
 }
 export function shareVisitEvaluation(record){
  if(!record.visitDetail)return null;
