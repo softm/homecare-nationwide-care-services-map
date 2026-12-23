@@ -72,3 +72,12 @@ test('family selection emits only opt-in structured outcomes; forged fields and 
  assert.throws(()=>shareSnapshot({...body,records:Array(4).fill(record)}),{code:'share_limit'});
  assert.throws(()=>shareSnapshot({...body,records:[record,record]}));
 });
+
+test('only opted-in distance bands survive, never raw location',()=>{
+ const record={type:'daycare',institutionId:'101',name:'센터',distanceBand:'1~3km',address:'주소',lat:37};
+ const project=(includeDistance,row=record)=>shareSnapshot({familyVersion:2,includeDistance,records:[row]}).records[0];
+ assert.equal(project(false).distanceBand,undefined);
+ assert.equal(project(true).distanceBand,'1~3km');
+ assert.equal(project(true,{...record,distanceBand:'주소'}).distanceBand,undefined);
+ assert.equal(project(true).lat,undefined);
+});

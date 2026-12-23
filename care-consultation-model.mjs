@@ -54,7 +54,16 @@ export function consultationQuestions(type){
  });
 }
 // These IDs are private consultation details. Parent answers never imply a child outcome.
+export const serviceDays=['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
 const followUps=[
+ ...serviceDays.flatMap((key,i)=>{
+  if(i===5)return [];
+  const day='월화수목금토일'[i]+'요일';
+  return [
+   ['schedule.'+key,day+' 운영',day+'에 운영하거나 방문하나요?',['daycare','home-care','home-nursing','home-bath']],
+   ['availability.'+key,day+' 자리',day+'에 실제 이용할 수 있는 자리가 있나요?',['daycare']]
+  ];
+ }),
  ['shuttle.boarding','승하차 도움','집 앞에서 차에 오르내릴 때 부축해 주실 수 있나요?',['daycare']],
  ['shuttle.door','집 앞 송영','집 앞에서 승차하고 귀가할 수 있나요?',['daycare']],
  ['schedule.saturday','토요일 운영','토요일에 운영하거나 방문하나요?',['daycare','home-care','home-bath','home-nursing']],
@@ -74,12 +83,13 @@ const followUps=[
  ['schedule.afternoon','오후 방문','오후에 방문할 수 있나요?',['home-care','home-nursing','home-bath']],
  ['schedule.evening','저녁 방문','저녁에 방문할 수 있나요?',['home-care','home-nursing','home-bath']]
 ];
+const isDayQuestion=(id,kind)=>serviceDays.some(day=>id===kind+'.'+day);
 export function detailQuestions(type){
  if(!Object.hasOwn(QUESTION_DEFINITIONS,type))return [];
  return followUps.filter(([,,,types])=>types?types.includes(type):!['welfare-equipment','home-bath','home-nursing'].includes(type))
  .map(([id,label,prompt])=>({id,label,prompt,core:false,private:true,
-    fields:id==='schedule.saturday'?fields.schedule.slice(1):[],kind:id==='schedule.saturday'?'schedule':'',
-    outcomes:{...(id==='availability.saturday'?{waiting:'대기'}:{}),unknown:'미확인',possible:'가능',conditional:'조건부',unavailable:'불가능'}}));
+    fields:isDayQuestion(id,'schedule')?fields.schedule.slice(1):[],kind:isDayQuestion(id,'schedule')?'schedule':'',
+    outcomes:{...(isDayQuestion(id,'availability')?{waiting:'대기'}:{}),unknown:'미확인',possible:'가능',conditional:'조건부',unavailable:'불가능'}}));
 }
 export function recordQuestions(type){
  return [...consultationQuestions(type),...detailQuestions(type)];
@@ -91,6 +101,11 @@ export function lastAnswers(record){
   if(replaced.has(call.id))continue;
   for(const [id,answer] of Object.entries(call.answers)){
    if(!answers.has(id))answers.set(id,{answer,date:call.confirmedDate});
+   else {
+    const latest=answers.get(id);
+    if(latest.answer.outcome==='unknown'&&!latest.previous&&!['unknown','not_applicable'].includes(answer.outcome))
+     latest.previous={outcome:answer.outcome,date:call.confirmedDate};
+   }
   }
  }
  return answers;
@@ -148,7 +163,7 @@ export function cleanCall(type,value,{draft=false}={}){
  const answers={};
  for(const [key,entry] of Object.entries(value.answers)){
   if(!keys.has(key)||!object(entry)||!Object.hasOwn(CALL_OUTCOMES,entry.outcome))invalid();
-  if(entry.outcome==='waiting'&&key!=='availability.saturday')invalid();
+  if(entry.outcome==='waiting'&&!isDayQuestion(key,'availability'))invalid();
   if(keys.get(key).private&&!Object.hasOwn(keys.get(key).outcomes,entry.outcome))invalid();
   const details=cleanAnswerDetails(keys.get(key),entry.details);
   answers[key]={outcome:entry.outcome,answer:boundedText(entry.answer??'',1000),...(Object.keys(details).length?{details}:{})};

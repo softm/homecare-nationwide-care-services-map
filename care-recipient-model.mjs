@@ -83,7 +83,10 @@ export function matchingFields(input,previous={}){
             const conflict=key==='transportNeeds'?['own','unknown','ride'].filter(has).length>1:
                 unique.length>1&&(has('none')||has('unknown'));
             if(conflict||key==='careTimeSlots'&&unique.filter(x=>x.startsWith('temporary')).length>1)throw new Error(label+' 선택이 서로 맞지 않습니다.');
-            result[key]=unique;
+            result[key]=key!=='careTimeSlots'?unique:unique.filter(t=>
+                !(has('all')&&['day','weekday','saturday','sunday','night'].includes(t))&&
+                !(has('day')&&['weekday','saturday','sunday'].includes(t)));
+
         }
     }
     const clear=input.clearMatchingKeys??[];

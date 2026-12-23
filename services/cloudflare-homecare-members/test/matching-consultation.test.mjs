@@ -44,3 +44,12 @@ test('private nursing, Saturday hours and waiting round trip without widening ot
  assert.throws(()=>cleanRecord({...old,callHistory:[call(6,{schedule:{outcome:'waiting'}})]}));
  assert.doesNotMatch(JSON.stringify(shareSnapshot({records:[record],includeAnswers:true,includeUseCheck:true})),/비밀|nursing|08:00/);
 });
+
+test('weekday availability is private; previous answer remains dated after unknown',()=>{
+ const key='availability.sunday';
+ const data=cleanRecord({...old,callHistory:[call(1,{[key]:{outcome:'waiting'}}),call(2,{[key]:{outcome:'unknown',answer:'다음에 확인'}})]});
+ const latest=lastAnswers(data).get(key);
+ assert.equal(latest.answer.outcome,'unknown');
+ assert.equal(latest.previous.outcome,'waiting');
+ assert.throws(()=>cleanRecord({...old,type:'home-care',callHistory:[call(1,{[key]:{outcome:'possible'}})]}));
+});

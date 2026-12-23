@@ -70,3 +70,9 @@ test('service switch isolates days and ride, shares boarding, clears inactive ni
  assert.deepEqual(center.transportNeeds,['ride','boarding']);
  assert.deepEqual((await put(5,{preferredServiceType:'home-care'})).preferredDays,[5]);
 });
+
+test('normalized slots keep temporary choices and reject unknown with other slots',()=>{
+ assert.deepEqual(matchingFields({careTimeSlots:['weekday','night','all','temporary']}).careTimeSlots,['all','temporary']);
+ assert.deepEqual(matchingFields({careTimeSlots:['day','sunday','night']}).careTimeSlots,['day','night']);
+ assert.throws(()=>matchingFields({careTimeSlots:['unknown','all']}));
+});
