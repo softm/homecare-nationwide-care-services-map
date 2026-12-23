@@ -270,3 +270,47 @@ test('ownership is rechecked atomically when signup or enrollment OTP is confirm
  assert.equal(env.DB.db.prepare('SELECT email FROM member_emails WHERE user_id=?').get(otherId),undefined);
  assert.equal(env.DB.db.prepare('SELECT email FROM member_emails WHERE user_id=?').get(uid).email,'race-enroll@example.test');
 });
+
+test('reset verification unlock grant is single-use and does not change credentials until final confirmation',async t=>{
+ const env=environment(),c=client(env),other=client(env);
+ const a=await c.signup('institution','reset-step-user'),b=await other.signup('institution','reset-other-user');
+ const uid=a.body.data.user.id;
+ env.DB.db.prepare('INSERT INTO member_emails VALUES(?,?,?,?)').run(uid,'reset-step@example.test',now(),now());
+ enableEmail(env);const messages=mockEmail(t);
+ const call=(route,body)=>c.call('/api/auth/email/reset/'+route,{method:'POST',body});
+ const req=await call('request',{username:'reset-step-user',email:'reset-step@example.test'});
+ assert.equal(req.status,200);
+ const challengeId=req.body.data.challengeId,username='reset-step-user',code=messages[0].code;
+ const original=env.DB.db.prepare('SELECT password_hash FROM credentials WHERE user_id=?').get(uid).password_hash;
+ const wrong=code==='000000'?'000001':'000000';
+ for(let i=0;i<4;i++)assert.equal((await call('verify',{username,challengeId,code:wrong})).status,400);
+ const verified=await call('verify',{username,challengeId,code});
+ assert.equal(verified.status,200);assert.equal(verified.body.data.verified,true);
+ const verificationToken=verified.body.data.verificationToken;assert.match(verificationToken,/^[A-Za-z0-9_-]{43}$/);
+ assert.equal(env.DB.db.prepare('SELECT password_hash FROM credentials WHERE user_id=?').get(uid).password_hash,original);
+ assert.equal(env.DB.db.prepare('SELECT attempts FROM email_challenges WHERE id=?').get(challengeId).attempts,5);
+ const payload={username,challengeId,verificationToken,password:'changed-pass-123'};
+ assert.equal((await call('confirm',{...payload,username:'reset-other-user'})).status,400);
+ assert.equal((await call('confirm',{...payload,verificationToken:'x'.repeat(43)})).status,400);
+ assert.equal((await call('confirm',{username,challengeId,code,password:'changed-pass-123'})).status,400);
+ assert.equal((await call('confirm',payload)).status,200);
+ assert.equal((await call('confirm',payload)).status,400);
+ assert.equal(await verifyPassword('changed-pass-123',env.DB.db.prepare('SELECT password_hash FROM credentials WHERE user_id=?').get(uid).password_hash),true);
+});
+test('reset verification grant expires and is invalidated by a credential change',async t=>{
+ const env=environment(),c=client(env);
+ const a=await c.signup('institution','reset-expire-user'),uid=a.body.data.user.id;
+ env.DB.db.prepare('INSERT INTO member_emails VALUES(?,?,?,?)').run(uid,'reset-expire@example.test',now(),now());
+ enableEmail(env);const messages=mockEmail(t);
+ const call=(route,body)=>c.call('/api/auth/email/reset/'+route,{method:'POST',body});
+ const username='reset-expire-user',email='reset-expire@example.test';
+ for(const scenario of ['expired','credential-changed']){
+  const request=await call('request',{username,email}),challengeId=request.body.data.challengeId;
+  const verified=await call('verify',{username,challengeId,code:messages.at(-1).code});
+  assert.equal(verified.status,200);
+  if(scenario==='expired')env.DB.db.prepare('UPDATE email_challenges SET expires_at=0,created_at=? WHERE id=?').run(now()-61,challengeId);
+  else env.DB.db.prepare('UPDATE credentials SET recovery_hash=? WHERE user_id=?').run('changed-recovery-hash',uid);
+  const result=await call('confirm',{username,challengeId,verificationToken:verified.body.data.verificationToken,password:'changed-pass-123'});
+  assert.ok([400,409].includes(result.status));assert.equal(await verifyPassword('long-password-for-test',env.DB.db.prepare('SELECT password_hash FROM credentials WHERE user_id=?').get(uid).password_hash),true);
+ }
+});
