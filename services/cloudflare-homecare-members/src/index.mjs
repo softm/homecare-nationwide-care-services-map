@@ -1,4 +1,4 @@
-import {issueEmailChallenge,verifyEmailChallenge,resetVerifiedPassword,normalizeEmail,verifyResetOtp,readResetGrant} from './email-auth.mjs';
+import {issueEmailChallenge,verifyEmailChallenge,resetVerifiedPassword,normalizeEmail,verifyResetOtp,readResetGrant,verifyAccountEmailOtp,readVerifiedEmailGrant} from './email-auth.mjs';
 import {createShare,listShares,getShare,reissueShare,changeShare,visitShare,resolveFamily,cleanActivity} from './share-activity.mjs';
 import {guestRecords} from './guest-records.mjs';
 import {inboxInstitutions,inboxList,updateInbox,receiverSettings} from './consultation-inbox.mjs';
@@ -84,13 +84,20 @@ async function signupEmailRequest(request,env){
  if(body.kind!=='institution'||body.terms!==true)fail('invalid_signup','가입 정보를 확인해 주세요.');
  return output(await issueEmailChallenge(request,env,{purpose:'signup',email:body.email,username:login}));
 }
+async function signupEmailVerify(request,env){
+ if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
+ await rateLimit(request,env,'signup-email-verify',15);
+ const body=await jsonBody(request,10000),login=username(body.username),email=normalizeEmail(body.email);
+ if(body.kind!=='institution'||body.terms!==true)fail('invalid_signup','가입 정보를 확인해 주세요.');
+ return output(await verifyAccountEmailOtp(request,env,{challengeId:body.challengeId,code:body.code,purpose:'signup',username:login,email}));
+}
 async function signup(request,env) {
  await rateLimit(request,env,'signup',8);
  const body=await jsonBody(request,10000),login=username(body.username);
  if(body.kind!=='institution')fail('institution_account_required','개인회원은 Google·카카오·네이버로 로그인해 주세요.',403);
  if(body.terms!==true)fail('terms_required','필수 약관 동의를 확인해 주세요.');
  const emailRequired=env.EMAIL_ENABLED==='true';
- const row=emailRequired?await verifyEmailChallenge(request,env,{challengeId:body.challengeId,code:body.code,purpose:'signup'}):null;
+ const row=emailRequired?(Object.hasOwn(body,'verificationToken')?await readVerifiedEmailGrant(request,env,{challengeId:body.challengeId,verificationToken:body.verificationToken,purpose:'signup'}):await verifyEmailChallenge(request,env,{challengeId:body.challengeId,code:body.code,purpose:'signup'})):null;
  if(row&&(row.username!==login||row.email!==normalizeEmail(body.email)))fail('invalid_code','가입 정보와 인증번호를 확인해 주세요.');
  const hash=await hashPassword(body.password),recovery=random(),uid=id(),time=now(),recoveryHash=await sha(recovery);
  try {
@@ -135,7 +142,7 @@ async function recovery(request,env) {
  return output({recoveryCode:next},200,{'Set-Cookie':cookie(env)});
 }
 /** SOFTM-AUTHZ-ATOMIC END */
-async function emailEnroll(request,env,confirm=false){
+async function emailEnroll(request,env,action='request'){
  if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
  const user=await session(request,env,{csrf:true});
  if(user.authenticated_at===0)fail('forbidden','임시 로그인에서는 계정 보안 정보를 변경할 수 없습니다.',403);
@@ -143,8 +150,10 @@ async function emailEnroll(request,env,confirm=false){
  await rateLimit(request,env,'email-enroll',10);
  const body=await jsonBody(request,10000),credential=await sql(env.DB,'SELECT password_hash,recovery_hash FROM credentials WHERE user_id=?',user.id).first();
  if(!credential||!await verifyPassword(body.currentPassword,credential.password_hash))fail('invalid_password','현재 비밀번호를 확인해 주세요.',401);
- if(!confirm)return output(await issueEmailChallenge(request,env,{purpose:'enroll',email:body.email,userId:user.id,username:user.username,credentialSnapshot:credential.recovery_hash}));
- const row=await verifyEmailChallenge(request,env,{challengeId:body.challengeId,code:body.code,purpose:'enroll',userId:user.id});
+ if(action==='request')return output(await issueEmailChallenge(request,env,{purpose:'enroll',email:body.email,userId:user.id,username:user.username,credentialSnapshot:credential.recovery_hash}));
+ if(action==='verify')return output(await verifyAccountEmailOtp(request,env,{challengeId:body.challengeId,code:body.code,purpose:'enroll',userId:user.id,username:user.username,email:normalizeEmail(body.email),credentialSnapshot:credential.recovery_hash}));
+ const row=Object.hasOwn(body,'verificationToken')?await readVerifiedEmailGrant(request,env,{challengeId:body.challengeId,verificationToken:body.verificationToken,purpose:'enroll',userId:user.id}):await verifyEmailChallenge(request,env,{challengeId:body.challengeId,code:body.code,purpose:'enroll',userId:user.id});
+ if(Object.hasOwn(body,'verificationToken')&&row.email!==normalizeEmail(body.email))fail('invalid_code','인증번호를 확인해 주세요.');
  const time=now(),marker=await sha(random());
  const results=await env.DB.batch([
  sql(env.DB,`UPDATE email_challenges SET consumed_at=?,code_hash=? WHERE id=? AND user_id=? AND purpose='enroll' AND code_hash=? AND consumed_at IS NULL AND expires_at>? AND credential_snapshot=? AND EXISTS(SELECT 1 FROM credentials WHERE user_id=? AND recovery_hash=?) AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=? AND user_id=? AND expires_at>?) AND EXISTS(SELECT 1 FROM users u WHERE u.id=email_challenges.user_id AND (u.kind='institution' OR EXISTS(SELECT 1 FROM administrators a WHERE a.user_id=u.id))) AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=?) AND NOT EXISTS(SELECT 1 FROM member_emails WHERE lower(trim(email))=email_challenges.email AND user_id<>email_challenges.user_id)`,time,marker,row.id,user.id,row.code_hash,time,credential.recovery_hash,user.id,credential.recovery_hash,user.token_hash,user.id,time,user.id),
@@ -319,6 +328,7 @@ async function route(request,env) {
   return output(await guestRecords(request,env,mutate?await jsonBody(request):null));
  }
  if(path==='/api/auth/providers'&&request.method==='GET')return output(await providerPublicStates(env));
+ if(path==='/api/auth/email/signup/verify'&&request.method==='POST')return signupEmailVerify(request,env);
  if(path==='/api/auth/email/signup/request'&&request.method==='POST')return signupEmailRequest(request,env);
  if(path==='/api/auth/signup'&&request.method==='POST')return signup(request,env);
  if(path==='/api/auth/login'&&request.method==='POST')return login(request,env);
@@ -330,7 +340,8 @@ async function route(request,env) {
   return output({enabled:user.kind==='institution'||Boolean(await sql(env.DB,'SELECT user_id FROM administrators WHERE user_id=?',user.id).first()),email:row?.email||null,verified:Boolean(row?.verified_at)});
  }
  if(path==='/api/auth/email/enroll/request'&&request.method==='POST')return emailEnroll(request,env);
- if(path==='/api/auth/email/enroll/confirm'&&request.method==='POST')return emailEnroll(request,env,true);
+ if(path==='/api/auth/email/enroll/verify'&&request.method==='POST')return emailEnroll(request,env,'verify');
+ if(path==='/api/auth/email/enroll/confirm'&&request.method==='POST')return emailEnroll(request,env,'confirm');
  if(path==='/api/auth/email/reset/request'&&request.method==='POST')return emailResetRequest(request,env);
  if(path==='/api/auth/email/reset/verify'&&request.method==='POST')return emailResetVerify(request,env);
  if(path==='/api/auth/email/reset/confirm'&&request.method==='POST')return emailResetConfirm(request,env);
