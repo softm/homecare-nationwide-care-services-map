@@ -502,17 +502,26 @@ async function recordPublicEvent(request, env) {
 }
 
 async function listMyInstitutions(request, env) {
+  const params = new URL(request.url).searchParams;
+  const selected = params.has('institutionId') ? assertInstitutionId(params.get('institutionId')) : null;
   const user = await authenticate(request, env);
   const result = await env.DB.prepare(
     `SELECT m.institution_id, m.role, m.approved_at
        FROM institution_memberships m
       WHERE m.user_id = ? AND m.status = 'approved'
-      ORDER BY m.approved_at ASC`,
-  ).bind(user.id).all();
+        AND (? IS NULL OR m.institution_id = ?)
+      ORDER BY m.approved_at ASC, m.institution_id ASC`,
+  ).bind(user.id, selected, selected).all();
   const institutions = [];
   for (const membership of resultRows(result)) {
     const institution = await loadInstitution(env, membership.institution_id, { includeAgreement: true });
     institutions.push({ ...institution, membership: { role: membership.role, approvedAt: membership.approved_at } });
+  }
+  if (selected) {
+    if (!institutions.length || institutions[0].status === 'suspended') {
+      throw new HttpError(403, 'institution_access_denied', '선택한 기관의 승인 상태를 확인해 주세요.');
+    }
+    return success({ user: { id: user.id, email: user.email, name: user.name }, institutions, pendingClaims: [] });
   }
   const claimResult = await env.DB.prepare(
     `SELECT c.id, c.institution_id, c.institution_name, c.status,

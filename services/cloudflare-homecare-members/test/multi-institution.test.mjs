@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {environment,client,institutionBody,pendingRegistration} from './helpers.mjs';
+import {now} from '../src/security.mjs';
+
+test('기관별 증빙·승인·승인 취소가 같은 계정의 다른 기관에 영향을 주지 않는다',async()=>{
+ const env=environment(),member=client(env),admin=client(env);
+ await member.signup('institution','multi-owner');
+ const operator=await admin.social('reviewer');
+ env.DB.db.prepare('INSERT INTO administrators VALUES(?,?)').run(operator.body.data.user.id,now());
+ const post=(c,path,body)=>c.call(path,{method:'POST',body});
+ const approve=r=>post(admin,`/api/admin/registrations/${r.id}/review`,{status:'approved',reason:'기관별 증빙 확인',revision:r.revision});
+ const ids=async()=> (await member.call('/api/institution-inbox')).body.data.map(row=>row.id).sort();
+ const first=(await pendingRegistration(member)).body.data;
+ const approved=await approve(first);
+ assert.equal(approved.status,200);
+ assert.equal((await post(member,'/api/registrations',institutionBody)).status,409);
+ const secondId='24215000295';
+ const second=(await post(member,'/api/registrations',{...institutionBody,institutionId:secondId,institutionName:'두 번째 기관'})).body.data;
+ assert.equal(second.hasDocument,false);
+ const form=new FormData();
+ form.append('document',new File(['%PDF-1.4 second'],'second.pdf',{type:'application/pdf'}));
+ const file=await post(member,`/api/registrations/${second.id}/document`,form);
+ const pending=await post(member,`/api/registrations/${second.id}/submit`,{revision:file.body.data.revision,consent:true});
+ assert.deepEqual(await ids(),[institutionBody.institutionId]);
+ assert.equal((await member.call('/api/institution-inbox/'+secondId)).status,403);
+ assert.equal((await approve(pending.body.data)).status,200);
+ assert.deepEqual(await ids(),[institutionBody.institutionId,secondId]);
+ const cancel=await post(admin,`/api/admin/registrations/${first.id}/cancel-approval`,{revision:approved.body.data.revision,reason:'권한 재심사'});
+ assert.equal(cancel.status,200);
+ assert.deepEqual(await ids(),[secondId]);
+});

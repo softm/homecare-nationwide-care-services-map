@@ -27,7 +27,7 @@ async function adminRegistrationRows(env,rows){
  return rows.map(row=>({...publicRegistration(row),username:users.get(row.user_id)?.username||'',memberName:users.get(row.user_id)?.name||''}));
 }
 export async function listRegistrations(env,user,admin=false,registrationId='') {
- const rows=await (admin?(registrationId?sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations WHERE id=?',registrationId):sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations ORDER BY updated_at DESC LIMIT 100')):sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations WHERE user_id=? ORDER BY updated_at DESC LIMIT 50',user.id)).all();
+ const rows=await (admin?(registrationId?sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations WHERE id=?',registrationId):sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations ORDER BY updated_at DESC LIMIT 100')):sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations WHERE user_id=? ORDER BY updated_at DESC,id DESC',user.id)).all();
  return admin?await adminRegistrationRows(env,rows.results):rows.results.map(publicRegistration);
 }
 export async function listAdminInstitutionRegistrations(env,url){
@@ -44,15 +44,21 @@ export async function saveRegistration(env,user,body) {
  if(old&&['pending','approved'].includes(old.status))fail('review_in_progress','제출한 신청은 심사 결과를 확인한 후 수정할 수 있습니다.',409);
  if(old&&Number(body.revision)!==old.revision)fail('conflict','신청 내용이 변경되었습니다. 새로 불러와 주세요.',409);
  const fields=registrationFields(body,old),rid=old?.id||id(),time=now();
+ // Keep the membership key unique per account even for two simultaneous submissions.
+ const duplicate="EXISTS(SELECT 1 FROM member_registrations WHERE user_id=? AND id<>? AND (institution_id=? OR (source='manual' AND ?='manual' AND business_number=? AND institution_name=? AND address=?)))";
+ const key=[user.id,rid,fields.institution_id,fields.source,fields.business_number,fields.institution_name,fields.address];
+ const alreadyRegistered=()=>fail('duplicate_registration','이미 신청한 기관입니다. 기관별 심사 현황에서 확인해 주세요.',409);
  if(old) {
   const sameInstitution=fields.institution_id===old.institution_id;
-  const result=await sql(env.INSTITUTIONS_DB,`UPDATE member_registrations SET ${Object.keys(fields).map(k=>`${k}=?`).join(',')},status='draft',revision=revision+1,updated_at=?,document_key=?,document_type=?,document_name=? WHERE id=? AND revision=? RETURNING id`,...Object.values(fields),time,sameInstitution?old.document_key:null,sameInstitution?old.document_type:null,sameInstitution?old.document_name:null,rid,old.revision).first();
+  const result=await sql(env.INSTITUTIONS_DB,`UPDATE member_registrations SET ${Object.keys(fields).map(k=>`${k}=?`).join(',')},status='draft',revision=revision+1,updated_at=?,document_key=?,document_type=?,document_name=? WHERE id=? AND revision=? AND NOT ${duplicate} RETURNING id`,...Object.values(fields),time,sameInstitution?old.document_key:null,sameInstitution?old.document_type:null,sameInstitution?old.document_name:null,rid,old.revision,...key).first();
+  if(!result&&(await sql(env.INSTITUTIONS_DB,`SELECT ${duplicate} AS found`,...key).first()).found)alreadyRegistered();
   if(!result)fail('conflict','다른 화면에서 신청이 변경되었습니다.',409);
   if(!sameInstitution&&old.document_key)await sql(env.INSTITUTIONS_DB,'INSERT OR IGNORE INTO member_document_deletions(r2_key,user_id) VALUES(?,?)',old.document_key,user.id).run();
  } else {
   const pending=await sql(env.INSTITUTIONS_DB,"SELECT COUNT(*) AS count FROM member_registrations WHERE user_id=? AND status<>'approved'",user.id).first();
   if(pending.count>=5)fail('registration_limit','진행 중인 신청을 먼저 완료해 주세요.',409);
-  await sql(env.INSTITUTIONS_DB,`INSERT INTO member_registrations(id,user_id,${Object.keys(fields).join(',')},created_at,updated_at) VALUES(${Array(Object.keys(fields).length+4).fill('?').join(',')})`,rid,user.id,...Object.values(fields),time,time).run();
+  const inserted=await sql(env.INSTITUTIONS_DB,`INSERT INTO member_registrations(id,user_id,${Object.keys(fields).join(',')},created_at,updated_at) SELECT ${Array(Object.keys(fields).length+4).fill('?').join(',')} WHERE NOT ${duplicate} RETURNING id`,rid,user.id,...Object.values(fields),time,time,...key).first();
+  if(!inserted)alreadyRegistered();
  }
  return publicRegistration(await sql(env.INSTITUTIONS_DB,'SELECT * FROM member_registrations WHERE id=?',rid).first());
 }
@@ -86,7 +92,7 @@ export async function uploadDocument(request,env,user,rid) {
 }
 export async function submitRegistration(env,user,rid,body) {
  const row=await ownedRegistration(env,user,rid);
- const province=text(body.province,30),city=text(body.city,40),town=text(body.town,80),hasRegion=Object.hasOwn(body,'province');
+ const province=text(body.province,30),city=text(body.city,40),town=text(body.town,80),hasRegion=user.onboarding!=='complete'&&Object.hasOwn(body,'province');
  if(hasRegion&&(Boolean(province)!==Boolean(city)||(town&&!city)))fail('region_incomplete','관심지역을 확인해 주세요.');
  if(user.kind!=='institution'||!row.document_key||body.consent!==true)fail('submission_required','사업자등록증 첨부와 정보 확인 동의가 필요합니다.');
  // 기관 DB 반영 후 회원 DB 연결이 끊겼다면 같은 신청의 재시도로 가입 완료를 복구합니다.
