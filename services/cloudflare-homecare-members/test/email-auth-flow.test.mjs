@@ -56,8 +56,10 @@ test('Resend OTP verifies enrollment and reset while an email change invalidates
   const reset=await c.call('/api/auth/email/reset/request',{method:'POST',body:{username:'email-user',email:'next@example.test'}});
   assert.equal(reset.status,200);assert.equal(reset.body.data.expiresIn,300);
   const unknown=await c.call('/api/auth/email/reset/request',{method:'POST',body:{username:'missing-user',email:'next@example.test'}});
-  assert.deepEqual(Object.keys(unknown.body.data).sort(),['challengeId','expiresIn']);
-  assert.equal(unknown.body.data.expiresIn,reset.body.data.expiresIn);
+  assert.equal(unknown.status,400);
+  assert.equal(unknown.body.error.code,'reset_identity_mismatch');
+  assert.equal(unknown.body.data,undefined);
+  assert.equal(sent.length,5);
   const challenge=env.DB.db.prepare('SELECT * FROM email_challenges WHERE id=?').get(reset.body.data.challengeId);
   assert.equal(challenge.code_hash.length,64);assert.notEqual(challenge.code_hash,sent[4].code);
   const changed=await c.call('/api/auth/email/reset/confirm',{method:'POST',body:{username:'email-user',challengeId:reset.body.data.challengeId,code:sent[4].code,password:'changed-password-123'}});
