@@ -1,3 +1,4 @@
+import {familyProjection} from '../../../care-family-projection.mjs';
 import {cleanUseConditions,cleanUseCheck,shareUseCheck,cleanConsultationFields,mergeConsultationFields,shareLatestConsultation,shareVisitEvaluation} from '../../../care-consultation-model.mjs'; // SOFTM-KEY 날짜:20261121 : 비공개 통화 조건·결과를 허용 필드로만 동기화
 /** SOFTM-MEMBERS START 날짜:20261120 : 사용자 기록과 공유에 허용한 필드만 저장하여 인증·위치 캐시의 유입을 차단 */
 import { fail, text } from './security.mjs';
@@ -63,6 +64,10 @@ export function cleanWorkspace(value) {
 }
 export function shareSnapshot(value) {
  if(value.records?.length>3)fail('share_limit','한 번에 3곳까지 공유할 수 있습니다.');
+ if(value.familyVersion!==undefined){
+  if(value.familyVersion!==2)fail('invalid_family_version','공유 버전을 확인해 주세요.');
+  try{return familyProjection(value);}catch{fail('invalid_family_selection','공유할 기관과 항목을 확인해 주세요.');}
+ }
  const records=(Array.isArray(value.records)?value.records:[]).map(cleanRecord);
  if(!records.length)fail('empty_share','공유할 상담 기록을 선택해 주세요.');
  return {title:text(value.title,100)||'우리 가족 시설 비교',records:records.map(r=>({type:r.type,institutionId:r.institutionId,name:r.name,status:r.status,...(r.comparison?{comparison:r.comparison}:{}),questions:r.questions.map(q=>({text:q.text,checked:q.checked,...(value.includeAnswers===true?{answer:q.answer}:{})})),checklist:r.checklist.map(q=>({text:q.text,checked:q.checked})),...(value.includeUseCheck===true&&r.useCheck?{useCheck:shareUseCheck(r.useCheck)}:{}),...(value.includeUseCheck===true&&r.callHistory?.length?{latestConsultation:shareLatestConsultation(r,value.includeAnswers===true)}:{}),...(value.includeVisitEvaluation===true&&r.visitDetail?{visitEvaluation:shareVisitEvaluation(r)}:{}),...(value.includeNotes===true?{notes:r.notes}:{})}))};
