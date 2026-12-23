@@ -1,4 +1,4 @@
-import {issueEmailChallenge,verifyEmailChallenge,resetVerifiedPassword,normalizeEmail} from './email-auth.mjs';
+import {issueEmailChallenge,verifyEmailChallenge,resetVerifiedPassword,normalizeEmail,verifyResetOtp,readResetGrant} from './email-auth.mjs';
 import {createShare,listShares,getShare,reissueShare,changeShare,visitShare,resolveFamily,cleanActivity} from './share-activity.mjs';
 import {guestRecords} from './guest-records.mjs';
 import {inboxInstitutions,inboxList,updateInbox,receiverSettings} from './consultation-inbox.mjs';
@@ -162,12 +162,19 @@ async function emailResetRequest(request,env){
  if(!user)fail('reset_identity_mismatch','입력하신 아이디와 이메일 정보를 확인해 주세요.',400);
  return output(await issueEmailChallenge(request,env,{purpose:'reset',email,userId:user.id,username:login,credentialSnapshot:user.recovery_hash}));
 }
+async function emailResetVerify(request,env){
+ if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
+ await rateLimit(request,env,'email-reset-verify',15);
+ const body=await jsonBody(request,10000),login=username(body.username);
+ const user=await sql(env.DB,"SELECT u.id FROM users u WHERE u.username=? AND (u.kind='institution' OR EXISTS (SELECT 1 FROM administrators a WHERE a.user_id=u.id))",login).first();
+ return output(await verifyResetOtp(request,env,{challengeId:body.challengeId,code:body.code,userId:user?.id||null}));
+}
 async function emailResetConfirm(request,env){
  if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
  await rateLimit(request,env,'email-reset-confirm',15);
  const body=await jsonBody(request,10000),login=username(body.username);
  const user=await sql(env.DB,"SELECT u.id FROM users u WHERE u.username=? AND (u.kind='institution' OR EXISTS (SELECT 1 FROM administrators a WHERE a.user_id=u.id))",login).first();
- const row=await verifyEmailChallenge(request,env,{challengeId:body.challengeId,code:body.code,purpose:'reset',userId:user?.id||null});
+ const row=Object.hasOwn(body,'verificationToken')?await readResetGrant(request,env,{challengeId:body.challengeId,verificationToken:body.verificationToken,userId:user?.id||null}):await verifyEmailChallenge(request,env,{challengeId:body.challengeId,code:body.code,purpose:'reset',userId:user?.id||null});
  const result=await resetVerifiedPassword(env,row,body.password);
  return output(result,200,{'Set-Cookie':cookie(env)});
 }
@@ -325,6 +332,7 @@ async function route(request,env) {
  if(path==='/api/auth/email/enroll/request'&&request.method==='POST')return emailEnroll(request,env);
  if(path==='/api/auth/email/enroll/confirm'&&request.method==='POST')return emailEnroll(request,env,true);
  if(path==='/api/auth/email/reset/request'&&request.method==='POST')return emailResetRequest(request,env);
+ if(path==='/api/auth/email/reset/verify'&&request.method==='POST')return emailResetVerify(request,env);
  if(path==='/api/auth/email/reset/confirm'&&request.method==='POST')return emailResetConfirm(request,env);
  if(path==='/api/auth/common'&&request.method==='POST')return commonAccountLogin(request,env);
  let match;

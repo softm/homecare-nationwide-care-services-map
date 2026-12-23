@@ -39,6 +39,23 @@ export async function verifyEmailChallenge(request,env,{challengeId,code,purpose
  return row;
 }
 
+// Convert a successfully verified reset OTP into a short-lived, one-time grant.
+export async function verifyResetOtp(request,env,{challengeId,code,userId}){
+ if(!userId)fail('invalid_code','인증번호를 확인해 주세요.');
+ const row=await verifyEmailChallenge(request,env,{challengeId,code,purpose:'reset',userId});
+ const time=now(),grant=random();
+ const updated=await sql(env.DB,`UPDATE email_challenges SET code_hash=? WHERE id=? AND user_id=? AND purpose='reset' AND code_hash=? AND consumed_at IS NULL AND expires_at>? AND EXISTS(SELECT 1 FROM credentials WHERE user_id=? AND recovery_hash=email_challenges.credential_snapshot) AND EXISTS(SELECT 1 FROM member_emails WHERE user_id=? AND email=email_challenges.email AND verified_at>0) AND EXISTS(SELECT 1 FROM users u WHERE u.id=email_challenges.user_id AND (u.kind='institution' OR EXISTS(SELECT 1 FROM administrators a WHERE a.user_id=u.id))) AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=?) RETURNING expires_at`,codeDigest(env,row.id,grant),row.id,userId,row.code_hash,time,userId,userId,userId).first();
+ if(!updated)fail('invalid_code','인증번호를 다시 요청해 주세요.');
+ return {verified:true,verificationToken:grant,expiresIn:updated.expires_at-time};
+}
+export async function readResetGrant(request,env,{challengeId,verificationToken,userId}){
+ await rateLimit(request,env,'email-verify-grant',20);
+ if(!userId||typeof verificationToken!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(verificationToken))fail('invalid_code','인증번호를 다시 확인해 주세요.');
+ const row=await sql(env.DB,"SELECT * FROM email_challenges WHERE id=? AND user_id=? AND purpose='reset' AND consumed_at IS NULL AND expires_at>?",String(challengeId||''),userId,now()).first();
+ if(!row||!equal(row.code_hash,codeDigest(env,row.id,verificationToken)))fail('invalid_code','인증번호를 다시 확인해 주세요.');
+ return row;
+}
+
 // Only a previously verified account email can authorize a reset.
 // The credential snapshot is the existing recovery hash, not a plaintext secret.
 export async function resetVerifiedPassword(env,row,newPassword){
