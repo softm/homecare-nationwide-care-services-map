@@ -70,12 +70,13 @@ test('가입 이메일 OTP를 검증하기 전 계정을 만들지 않고 기존
  assert.equal(stored.email,normalizedEmail);
  assert.ok(stored.verified_at>0);
  env.DB.db.prepare('UPDATE email_challenges SET created_at=? WHERE email=?').run(now()-61,normalizedEmail);
- const enrollment=await c.call('/api/auth/email/enroll/request',{method:'POST',body:{email,currentPassword:'long-password-for-test'}});
+ const changedEmail='changed-institution@example.test';
+ const enrollment=await c.call('/api/auth/email/enroll/request',{method:'POST',body:{email:changedEmail,currentPassword:'long-password-for-test'}});
  assert.equal(enrollment.status,200);
  const enrollmentCode=messages.at(-1).code;
  assert.equal((await c.call('/api/auth/email/enroll/confirm',{method:'POST',body:{challengeId:enrollment.body.data.challengeId,code:enrollmentCode,currentPassword:'long-password-for-test'}})).status,200);
- env.DB.db.prepare('UPDATE email_challenges SET created_at=? WHERE email=?').run(now()-61,normalizedEmail);
- const resetRequest=await c.call('/api/auth/email/reset/request',{method:'POST',body:{username:'newinstitution',email}});
+ env.DB.db.prepare('UPDATE email_challenges SET created_at=? WHERE email=?').run(now()-61,changedEmail);
+ const resetRequest=await c.call('/api/auth/email/reset/request',{method:'POST',body:{username:'newinstitution',email:changedEmail}});
  assert.equal(resetRequest.status,200);
  const resetCode=messages.at(-1).code;
  assert.equal((await c.call('/api/auth/email/reset/confirm',{method:'POST',body:{username:'newinstitution',challengeId:resetRequest.body.data.challengeId,code:resetCode,password:'changed-institution-password'}})).status,200);
