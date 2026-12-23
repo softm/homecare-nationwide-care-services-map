@@ -21,7 +21,7 @@ const QUESTION_DEFINITIONS={
  'nursing-hospital':[['availability','입원 가능·대기'],['admission','입원 절차'],['support','진료·간병·재활 지원'],['fees','실제 이용 비용']]
 };
 // Preserve every legacy ID and label. New question IDs are additive and never reinterpret old answers.
-export const CALL_OUTCOMES={...OUTCOMES,confirmed:'확인함',not_applicable:'미해당'};
+export const CALL_OUTCOMES={...OUTCOMES,waiting:'대기',confirmed:'확인함',not_applicable:'미해당'};
 const yesNo={unknown:'미확인',possible:'가능',conditional:'조건부 가능',unavailable:'어려움',not_applicable:'미해당'};
 const factual={unknown:'미확인',confirmed:'확인함',not_applicable:'미해당'};
 export const SERVICE_KINDS={daycare:'주야간보호',facility:'요양원·공동생활가정','home-care':'방문요양'};
@@ -62,6 +62,7 @@ const followUps=[
  ['mobility.escort','실내 부축','실내에서 걸을 때 옆에서 부축해 주시나요?'],
  ['mobility.guide','이동 안내','이동할 때 장애물이나 방향을 안내해 주시나요?'],
  // SOFTM-GUARDIAN6 날짜:20261224 : 옷 갈아입기 지원을 통화 이력에서 독립 관리
+ ['support.nursing','간호 지원 범위','필요한 간호를 제공하거나 방문간호와 연계할 수 있나요?',['daycare','home-care','short-stay','dementia','nursing-hospital']],
  ['support.dressing','옷 갈아입기','옷을 갈아입을 때 도와주시나요?'],
  ['support.toilet','화장실 동행','화장실까지 이동할 때 직원이 함께해 주시나요?'],
  ['support.meal','식사 보조','식사 중 필요한 도움을 받을 수 있나요?'],
@@ -76,7 +77,9 @@ const followUps=[
 export function detailQuestions(type){
  if(!Object.hasOwn(QUESTION_DEFINITIONS,type))return [];
  return followUps.filter(([,,,types])=>types?types.includes(type):!['welfare-equipment','home-bath','home-nursing'].includes(type))
- .map(([id,label,prompt])=>({id,label,prompt,core:false,private:true,fields:[],kind:'',outcomes:{unknown:'미확인',possible:'가능',conditional:'조건부',unavailable:'불가능'}}));
+ .map(([id,label,prompt])=>({id,label,prompt,core:false,private:true,
+    fields:id==='schedule.saturday'?fields.schedule.slice(1):[],kind:id==='schedule.saturday'?'schedule':'',
+    outcomes:{...(id==='availability.saturday'?{waiting:'대기'}:{}),unknown:'미확인',possible:'가능',conditional:'조건부',unavailable:'불가능'}}));
 }
 export function recordQuestions(type){
  return [...consultationQuestions(type),...detailQuestions(type)];
@@ -145,6 +148,7 @@ export function cleanCall(type,value,{draft=false}={}){
  const answers={};
  for(const [key,entry] of Object.entries(value.answers)){
   if(!keys.has(key)||!object(entry)||!Object.hasOwn(CALL_OUTCOMES,entry.outcome))invalid();
+  if(entry.outcome==='waiting'&&key!=='availability.saturday')invalid();
   if(keys.get(key).private&&!Object.hasOwn(keys.get(key).outcomes,entry.outcome))invalid();
   const details=cleanAnswerDetails(keys.get(key),entry.details);
   answers[key]={outcome:entry.outcome,answer:boundedText(entry.answer??'',1000),...(Object.keys(details).length?{details}:{})};

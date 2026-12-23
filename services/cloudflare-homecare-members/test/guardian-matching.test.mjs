@@ -53,3 +53,20 @@ test('v6 protects new fields from old clients, consent, clear and conflict',asyn
  assert.equal((await v6({...common,clearMatchingKeys:['nightPlan']},2)).profile.nightPlan,undefined);
 });
 // SOFTM-GUARDIAN6 END
+
+test('service switch isolates days and ride, shares boarding, clears inactive nights',async()=>{
+ const request=fixture();
+ const put=async(rev,fields)=>(await request({...base,matchingConsent:MATCH_CONSENT,detailConsent:EXT_CONSENT,...fields},rev,user,true)).profile;
+ await put(0,{preferredServiceType:'daycare',preferredDays:[1,3],transportNeeds:['ride','boarding'],careTimeSlots:['night'],nightPlan:'visit'});
+ const home=await put(1,{preferredServiceType:'home-care',careTimeSlots:['weekday']});
+ assert.equal(home.preferredDays,undefined);
+ assert.equal(home.nightPlan,undefined);
+ assert.deepEqual(home.transportNeeds,['boarding']);
+ assert.equal((await request()).profile.servicePreferences,undefined);
+ await put(2,{preferredDays:[5],servicePreferences:{daycare:{preferredDays:[7]}}});
+ await request(base,3);
+ const center=await put(4,{preferredServiceType:'daycare'});
+ assert.deepEqual(center.preferredDays,[1,3]);
+ assert.deepEqual(center.transportNeeds,['ride','boarding']);
+ assert.deepEqual((await put(5,{preferredServiceType:'home-care'})).preferredDays,[5]);
+});

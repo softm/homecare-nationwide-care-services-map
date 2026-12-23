@@ -70,6 +70,8 @@ export function shareSnapshot(value) {
  }
  const records=(Array.isArray(value.records)?value.records:[]).map(cleanRecord);
  if(!records.length)fail('empty_share','공유할 상담 기록을 선택해 주세요.');
- return {title:text(value.title,100)||'우리 가족 시설 비교',records:records.map(r=>({type:r.type,institutionId:r.institutionId,name:r.name,status:r.status,...(r.comparison?{comparison:r.comparison}:{}),questions:r.questions.map(q=>({text:q.text,checked:q.checked,...(value.includeAnswers===true?{answer:q.answer}:{})})),checklist:r.checklist.map(q=>({text:q.text,checked:q.checked})),...(value.includeUseCheck===true&&r.useCheck?{useCheck:shareUseCheck(r.useCheck)}:{}),...(value.includeUseCheck===true&&r.callHistory?.length?{latestConsultation:shareLatestConsultation(r,value.includeAnswers===true)}:{}),...(value.includeVisitEvaluation===true&&r.visitDetail?{visitEvaluation:shareVisitEvaluation(r)}:{}),...(value.includeNotes===true?{notes:r.notes}:{})}))};
+ return {title:text(value.title,100)||'우리 가족 시설 비교',records:records.map(r=>({type:r.type,institutionId:r.institutionId,name:r.name,status:r.status,...(r.comparison?{comparison:r.comparison}:{}),// Legacy free text can include private care needs. Preserve only progress.
+ questions:r.questions.map((q,i)=>({text:'상담 질문 '+(i+1),checked:q.checked})),
+ checklist:r.checklist.map((q,i)=>({text:'확인 항목 '+(i+1),checked:q.checked})),...(value.includeUseCheck===true&&r.useCheck?{useCheck:shareUseCheck(r.useCheck)}:{}),...(value.includeUseCheck===true&&r.callHistory?.length?{latestConsultation:shareLatestConsultation(r,false)}:{}),...(value.includeVisitEvaluation===true&&r.visitDetail?{visitEvaluation:shareVisitEvaluation(r)}:{})}))};
 }
 /** SOFTM-MEMBERS END */

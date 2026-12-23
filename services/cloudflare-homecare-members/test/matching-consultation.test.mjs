@@ -24,3 +24,23 @@ test('reject unknown, mismatched and invalid detail outcomes, retain prior call 
  assert.throws(()=>preserveConsultationFields([first],[cleanRecord({...old,callHistory:[{...a,notes:'changed'}]})]),{status:409});
  assert.equal(first.callHistory[0].notes,'');
 });
+
+test('legacy creation never publishes question, checklist, note or answer text',()=>{
+ for(const include of [true,false]){
+  const entry={...old,notes:'비밀',checklist:[{id:'old',text:'비밀',checked:true}],callHistory:[call(1,{schedule:{outcome:'possible',answer:'비밀'}})]};
+  const snapshot=shareSnapshot({records:[entry],includeNotes:include,includeUseCheck:include,includeAnswers:include});
+  assert.doesNotMatch(JSON.stringify(snapshot),/기존|비밀/);
+  assert.equal(snapshot.records[0].questions[0].checked,true);
+ }
+});
+
+test('private nursing, Saturday hours and waiting round trip without widening other outcomes',()=>{
+ const answers={'support.nursing':{outcome:'conditional',answer:'비밀'},'schedule.saturday':{outcome:'possible',details:{start:'08:00',end:'17:00'}},'availability.saturday':{outcome:'waiting'}};
+ const record=cleanRecord({...old,callHistory:[call(5,answers)]});
+ const saved=record.callHistory[0].answers;
+ assert.equal(saved['schedule.saturday'].details.start,'08:00');
+ assert.equal(saved['availability.saturday'].outcome,'waiting');
+ assert.equal(saved['support.nursing'].answer,'비밀');
+ assert.throws(()=>cleanRecord({...old,callHistory:[call(6,{schedule:{outcome:'waiting'}})]}));
+ assert.doesNotMatch(JSON.stringify(shareSnapshot({records:[record],includeAnswers:true,includeUseCheck:true})),/비밀|nursing|08:00/);
+});

@@ -9,7 +9,7 @@ export function validateGuardian(name,phone) {
 // SOFTM-GUARDIAN6 START 날짜:20261224 : 구버전에서 표현할 수 없는 필드 보존
 function protectedKeys(profile){
     const extra={mobilitySupport:['dressing'],behaviorNeeds:['visitBath','specialist'],careTimeSlots:['day','sunday','temporaryDay','temporaryUnknown']};
-    const keys=['longTermGap','nightPlan'];
+    const keys=['longTermGap','nightPlan','servicePreferences'];
     for(const [k,values] of Object.entries(extra))if(profile?.[k]?.some(v=>values.includes(v)))keys.push(k);
     if(profile?.transportNeeds?.includes('boarding')&&profile.transportNeeds.some(v=>['own','unknown'].includes(v)))keys.push('transportNeeds');
     return keys;
@@ -20,6 +20,30 @@ async function readRecipient(env,user,modern=true) {
     const profile=row?JSON.parse(row.payload):null;
     if(profile&&!modern)for(const key of protectedKeys(profile))delete profile[key];
     return {matchingVersion:MATCH_CONSENT,capabilities:[EXT_CONSENT],profile,revision:row?.revision||0,consentVersion:row?.consent_version||'',consentAt:row?.consent_at||null,guardian:{userId:user.id,name:owner.name,phone:owner.phone},contactRecipient:'account-holder'};
+}
+// Only the server builds this archive from previously validated selections.
+function mergePreferences(body,previous){
+    const old=previous?.preferredServiceType;
+    const prior={...previous};
+    const archive={...prior.servicePreferences};
+    const next=body.clearMatchingKeys?.includes?.('preferredServiceType')?null:body.preferredServiceType??old;
+    if(old!==next && (old||Object.keys(archive).length)){
+        const transport=prior.transportNeeds||[];
+        if(old)archive[old]={preferredDays:prior.preferredDays,transportNeeds:transport.filter(x=>x!=='boarding')};
+        const restored=Object.hasOwn(archive,next)?archive[next]:{};
+        delete archive[next];
+        delete prior.preferredDays;
+        if(restored.preferredDays)prior.preferredDays=restored.preferredDays;
+        const merged=[...(restored.transportNeeds||[]),...transport.filter(x=>x==='boarding')];
+        if(merged.length)prior.transportNeeds=merged;
+        else delete prior.transportNeeds;
+    }
+    const result=matchingFields(body,prior);
+    if(Object.keys(archive).length)result.servicePreferences=archive;
+    if((Object.hasOwn(body,'careTimeSlots')||body.clearMatchingKeys?.includes('careTimeSlots')) &&
+        previous?.careTimeSlots?.some(x=>['night','all'].includes(x)) &&
+        !result.careTimeSlots?.some(x=>['night','all'].includes(x)))delete result.nightPlan;
+    return result;
 }
 export async function recipientRoute(request,env,user) {
     const modern=new URL(request.url).searchParams.get('matching')==='v6';
@@ -47,7 +71,7 @@ export async function recipientRoute(request,env,user) {
         for(const key of protectedKeys(prior))if(prior&&Object.hasOwn(prior,key))delete body[key];
     }
     try{
-        Object.assign(profile,matchingFields(body,prior||{}));
+        Object.assign(profile,mergePreferences(body,prior));
         if(!modern&&protectedKeys(profile).some(k=>Object.hasOwn(body,k)))throw Error('추가 항목 저장 동의가 필요합니다.');
     }catch(error){fail('invalid_recipient',error.message);}
     if(extended || prior?.matchingConsent===MATCH_CONSENT){
