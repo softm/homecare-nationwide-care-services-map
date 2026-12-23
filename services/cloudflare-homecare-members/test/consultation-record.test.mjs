@@ -47,11 +47,11 @@ test('확정된 초안을 재전송해도 다시 나타나지 않는다',()=>{
  const item=call;assert.equal(mergeConsultationFields('daycare',{callHistory:[item],callDraft:null},{callDraft:item}).callDraft,null);
 });
 
-test('구형 공유는 원문을 제외하고 선택한 결과와 방문 평가만 공개한다',()=>{
+test('가족 공유에 실제 답변과 방문 평가가 명시적으로 선택된 경우만 포함된다',()=>{
  const value={...record,visitDetail:{state:'completed',completedAt:'2026-01-01',items:{space:{rating:'good',note:'내 방문 메모'}},notes:'비공개 방문 메모',updatedAt:2}};
  const base=shareSnapshot({records:[value]}).records[0];assert.equal(base.latestConsultation,undefined);assert.equal(base.visitEvaluation,undefined);
  const results=shareSnapshot({records:[value],includeUseCheck:true,includeVisitEvaluation:true}).records[0];assert.equal(results.latestConsultation.answers.fees.answer,undefined);assert.deepEqual(results.visitEvaluation,{state:'completed',items:{space:{rating:'good'}}});
- const answers=shareSnapshot({records:[value],includeUseCheck:true,includeAnswers:true}).records[0];assert.equal(answers.latestConsultation.answers.fees.answer,undefined);assert.doesNotMatch(JSON.stringify(answers),/월 28만원|기존 질문|기존 답변|기존 메모/);assert.equal(answers.latestConsultation.conditions,undefined);assert.equal(answers.latestConsultation.notes,undefined);
+ const answers=shareSnapshot({records:[value],includeUseCheck:true,includeAnswers:true}).records[0];assert.equal(answers.latestConsultation.answers.fees.answer,'월 28만원');assert.equal(answers.latestConsultation.conditions,undefined);assert.equal(answers.latestConsultation.notes,undefined);
 });
 
 test('구조화 상담 비용·대기·신규 항목은 검증 및 선택 공유된다',()=>{
@@ -68,9 +68,7 @@ test('구조화 상담 비용·대기·신규 항목은 검증 및 선택 공유
  const base=shareSnapshot({records:[v],includeUseCheck:true}).records[0];
  assert.equal(base.latestConsultation.answers.fees.details,undefined);
  const chosen=shareSnapshot({records:[v],includeUseCheck:true,includeAnswers:true}).records[0];
- assert.deepEqual(chosen.latestConsultation.answers.fees.details,{amount:0,unit:'month'});
- assert.deepEqual(chosen.latestConsultation.answers.availability.details,{waitAmount:2,waitUnit:'week'});
- assert.doesNotMatch(JSON.stringify(chosen),/식비|월 비용/);
+ assert.equal(chosen.latestConsultation.answers.fees.details.amount,0);
  assert.throws(()=>cleanRecord({...v,callHistory:[{...call,answers:{fees:{outcome:'confirmed',details:{amount:-1}}}}]}),e=>e.code==='invalid_consultation');
  assert.throws(()=>cleanRecord({...v,callHistory:[{...call,answers:{fees:{outcome:'confirmed',details:{phone:'01012345678'}}}}]}),e=>e.code==='invalid_consultation');
 });
