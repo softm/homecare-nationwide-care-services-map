@@ -1,5 +1,5 @@
 /** SOFTM-GUARDIAN START 날짜:20261120 : 대상자 정보 소유권·별도 동의를 검증하고 연락 대상을 가입한 보호자로 고정 */
-import {validateRecipient,CARE_CONSENT_VERSION} from '../../../care-recipient-model.mjs';
+import {MATCH_CONSENT,MATCH_FIELDS,matchingFields,validateRecipient,CARE_CONSENT_VERSION} from '../../../care-recipient-model.mjs';
 import {sql,fail,now,text,jsonBody} from './security.mjs';
 export function validateGuardian(name,phone) {
     const guardian={name:text(name,80),phone:text(phone,30)};
@@ -9,11 +9,12 @@ export function validateGuardian(name,phone) {
 async function readRecipient(env,user) {
     const row=await sql(env.DB,'SELECT * FROM care_recipients WHERE user_id=?',user.id).first();
     const owner=await sql(env.DB,'SELECT name,phone FROM users WHERE id=?',user.id).first();
-    return {profile:row?JSON.parse(row.payload):null,revision:row?.revision||0,consentVersion:row?.consent_version||'',consentAt:row?.consent_at||null,guardian:{userId:user.id,name:owner.name,phone:owner.phone},contactRecipient:'account-holder'};
+    return {matchingVersion:MATCH_CONSENT,profile:row?JSON.parse(row.payload):null,revision:row?.revision||0,consentVersion:row?.consent_version||'',consentAt:row?.consent_at||null,guardian:{userId:user.id,name:owner.name,phone:owner.phone},contactRecipient:'account-holder'};
 }
 export async function recipientRoute(request,env,user) {
     if(user.kind!=='personal')fail('personal_only','돌봄 대상자 정보는 일반회원 계정에서 관리합니다.',403);
     if(request.method==='GET')return Response.json({data:await readRecipient(env,user)});
+    if(!/^\d+$/.test(request.headers.get('If-Match')||''))fail('revision_required','변경 버전이 필요합니다.',428);
     const revision=Number(request.headers.get('If-Match'));
     if(!request.headers.has('If-Match') || !Number.isSafeInteger(revision) || revision<0)fail('revision_required','대상자 정보를 먼저 불러와 주세요.',428);
     if(request.method==='DELETE') {
@@ -25,6 +26,17 @@ export async function recipientRoute(request,env,user) {
     let profile;
     try{profile=validateRecipient(body);}catch(e){fail('invalid_recipient',e.message);}
     validateGuardian(user.name,user.phone);
+    const extended=Object.keys(MATCH_FIELDS).some(key=>Object.hasOwn(body,key));
+    if(extended && body.matchingConsent!==MATCH_CONSENT)fail('matching_consent','검색용 돌봄정보 저장 동의를 확인해 주세요.');
+    // Never accept another user's payload or revision. The UPDATE below also checks for racing saves.
+    const prior=revision ? (await readRecipient(env,user)).profile : null;
+    try{
+        Object.assign(profile,matchingFields(body,prior||{}));
+    }catch(error){fail('invalid_recipient',error.message);}
+    if(extended || prior?.matchingConsent===MATCH_CONSENT){
+        profile.matchingConsent=MATCH_CONSENT;
+        profile.matchingConsentAt=extended?now():prior.matchingConsentAt;
+    }
     const time=now();
     // 연락처는 요청 본문의 임의 값 대신 로그인 계정에서만 읽습니다.
     const updateProfile=revision===0?
