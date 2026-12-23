@@ -62,6 +62,19 @@ export function cleanWorkspace(value) {
  }
  return {v:1,baskets,activeCompare,savedStates,conditions,consultations};
 }
+// Only validated amounts and units may accompany explicitly selected legacy outcomes.
+function legacyOutcomes(record,includeDetails){
+ const summary=shareLatestConsultation(record,includeDetails);
+ if(!summary||!includeDetails)return summary;
+ for(const [id,answer] of Object.entries(summary.answers)){
+  delete answer.answer;
+  const keys=id==='fees'?['amount','unit']:['availability','staff_wait'].includes(id)?['waitAmount','waitUnit']:[];
+  const details=Object.fromEntries(keys.filter(key=>Object.hasOwn(answer.details||{},key)).map(key=>[key,answer.details[key]]));
+  if(Object.keys(details).length)answer.details=details;
+  else delete answer.details;
+ }
+ return summary;
+}
 export function shareSnapshot(value) {
  if(value.records?.length>3)fail('share_limit','한 번에 3곳까지 공유할 수 있습니다.');
  if(value.familyVersion!==undefined){
@@ -72,6 +85,6 @@ export function shareSnapshot(value) {
  if(!records.length)fail('empty_share','공유할 상담 기록을 선택해 주세요.');
  return {title:text(value.title,100)||'우리 가족 시설 비교',records:records.map(r=>({type:r.type,institutionId:r.institutionId,name:r.name,status:r.status,...(r.comparison?{comparison:r.comparison}:{}),// Legacy free text can include private care needs. Preserve only progress.
  questions:r.questions.map((q,i)=>({text:'상담 질문 '+(i+1),checked:q.checked})),
- checklist:r.checklist.map((q,i)=>({text:'확인 항목 '+(i+1),checked:q.checked})),...(value.includeUseCheck===true&&r.useCheck?{useCheck:shareUseCheck(r.useCheck)}:{}),...(value.includeUseCheck===true&&r.callHistory?.length?{latestConsultation:shareLatestConsultation(r,false)}:{}),...(value.includeVisitEvaluation===true&&r.visitDetail?{visitEvaluation:shareVisitEvaluation(r)}:{})}))};
+ checklist:r.checklist.map((q,i)=>({text:'확인 항목 '+(i+1),checked:q.checked})),...(value.includeUseCheck===true&&r.useCheck?{useCheck:shareUseCheck(r.useCheck)}:{}),...(value.includeUseCheck===true&&r.callHistory?.length?{latestConsultation:legacyOutcomes(r,value.includeAnswers===true)}:{}),...(value.includeVisitEvaluation===true&&r.visitDetail?{visitEvaluation:shareVisitEvaluation(r)}:{})}))};
 }
 /** SOFTM-MEMBERS END */

@@ -14,13 +14,16 @@ test('anonymous shares persist, separate owners, canonical URLs, unique visit ev
  assert.equal((await a.call('/api/activity/shares/'+data.id,{method:'PATCH',headers:h,body:{delivery:'copied'}})).status,200);
  await a.call('/api/activity/shares/'+data.id,{method:'DELETE',headers:h});assert.equal((await b.call('/api/activity/visit',{method:'POST',body:visit})).status,404);
 });
-test('guest family sharing explicitly includes selected private fields only, token required and expires',async()=>{
+test('guest family sharing excludes raw notes and answers even with legacy flags, token required and expires',async()=>{
  const env=environment(),c=client(env),h=head();const body={kind:'family',title:'가족',records:[note]};
  let created=(await c.call('/api/activity/shares',{method:'POST',headers:h,body})).body.data;
  let result=await c.call('/api/shared',{method:'POST',body:{token:created.url.split('#')[1],eventId:crypto.randomUUID(),visitor:random()}});assert.equal(result.status,200);assert.equal(result.body.data.records[0].notes,undefined);assert.equal(result.body.data.records[0].phone,undefined);assert.equal(result.body.data.records[0].questions[0].answer,undefined);
  assert.equal((await c.call('/api/activity/visit',{method:'POST',body:{id:created.id,eventId:crypto.randomUUID(),visitor:random()}})).status,404);
  created=(await c.call('/api/activity/shares',{method:'POST',headers:h,body:{...body,includeNotes:true,includeAnswers:true}})).body.data;
- result=await c.call('/api/shared',{method:'POST',body:{token:created.url.split('#')[1]}});assert.equal(result.body.data.records[0].notes,note.notes);assert.equal(result.body.data.records[0].questions[0].answer,'개인 답변');
+ result=await c.call('/api/shared',{method:'POST',body:{token:created.url.split('#')[1]}});assert.equal(result.status,200);
+ assert.equal(result.body.data.records[0].notes,undefined);
+ assert.deepEqual(result.body.data.records[0].questions[0],{text:'상담 질문 1',checked:true});
+ assert.doesNotMatch(JSON.stringify(result.body.data),/비공개 메모|개인 답변|비용\?/);
  env.DB.db.prepare('UPDATE share_activity SET expires_at=? WHERE id=?').run(now()-1,created.id);assert.equal((await c.call('/api/shared',{method:'POST',body:{token:created.url.split('#')[1]}})).status,404);
 });
 test('guest notes persist, isolate owners, reject stale revision and allow deletion snapshot',async()=>{
