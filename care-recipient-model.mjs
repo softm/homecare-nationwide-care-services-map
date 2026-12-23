@@ -42,3 +42,43 @@ export function recipientMatching(profile,type) {
     return {criteria,questions};
 }
 /** SOFTM-GUARDIAN END */
+
+// Optional matching fields. Omitted fields are unanswered, never inferred as "no".
+export const MATCH_CONSENT='care-matching-20261224';
+export const MATCH_FIELDS={
+    sensoryNeeds:['시각과 인지',{vision:'시야 불편',direction:'길 찾기 어려움',memory:'기억력',none:'없음'}],
+    mobilitySupport:['이동 지원',{arm:'실내 부축',toilet:'화장실 동행',walker:'보행기',fall:'낙상',equipment:'이동 보조용품'}],
+    behaviorNeeds:['추가 지원',{bath:'목욕',nursing:'전문 간호',cognitive:'인지활동',hospital:'입원 치료 문의'}],
+    mealSupport:['식사',{assist:'식사 보조'}],
+    livingArrangement:['생활 환경',{family:'가족과 거주',alone:'혼자 거주',limited:'집에서 장기 돌봄 곤란',unknown:'잘 모르겠어요'},'single'],
+    careTimeSlots:['가족이 돌보기 어려운 시간',{weekday:'평일 낮',saturday:'토요일 낮',night:'야간',all:'종일',temporary:'일시적 숙박',unknown:'잘 모르겠어요'}],
+    preferredDays:['희망 요일',{1:'월',2:'화',3:'수',4:'목',5:'금',6:'토',7:'일'}],
+    transportNeeds:['차량 이용',{ride:'송영 필수',boarding:'승하차 도움',own:'직접 이동',unknown:'미정'}],
+    preferredSetting:['어디서 돌봄을 받고 싶으세요?',{center:'센터에서',home:'집에서',residential:'장기 입소',either:'상관없음',unknown:'잘 모르겠어요'},'single'],
+    outing:['낮에 외출할 수 있나요?',{yes:'외출 가능',assisted:'도움이 있으면 가능',hard:'외출 어려움',unknown:'잘 모르겠어요'},'single'],
+    gradeStatus:['등급 확인',{pending:'신청 중',unknown:'모름'},'single'],
+    eligibleBenefits:['인정받은 급여 종류',{home:'재가급여',facility:'시설급여',unknown:'잘 모르겠어요'}],
+    preferredServiceType:['희망 서비스',{daycare:'주야간보호',facility:'요양원·공동생활가정','home-care':'방문요양','home-bath':'방문목욕','home-nursing':'방문간호','short-stay':'단기보호','welfare-equipment':'복지용구',dementia:'치매전담형','nursing-hospital':'요양병원'},'single']
+};
+export function matchingFields(input,previous={}){
+    const result={};
+    for(const [key,[label,options,kind]] of Object.entries(MATCH_FIELDS)){
+        if(!Object.hasOwn(input,key)){
+            if(Object.hasOwn(previous,key))result[key]=previous[key];
+            continue;
+        }
+        const value=input[key];
+        const valid=x=>(key==='preferredDays'?Number.isInteger(x):typeof x==='string')&&Object.hasOwn(options,x);
+        if(kind==='single'){
+            if(!valid(value))throw new Error(label+' 항목을 확인해 주세요.');
+            result[key]=value;
+        }else{
+            if(!Array.isArray(value)||value.length>Object.keys(options).length||!value.every(valid))throw new Error(label+' 항목을 확인해 주세요.');
+            const unique=[...new Set(value)];
+            if(unique.length>1&&unique.some(x=>['none','unknown','own'].includes(x)))throw new Error(label+' 선택이 서로 맞지 않습니다.');
+            result[key]=unique;
+        }
+    }
+    if(input.grade)delete result.gradeStatus;
+    return result;
+}
