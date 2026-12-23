@@ -314,3 +314,44 @@ test('reset verification grant expires and is invalidated by a credential change
   assert.ok([400,409].includes(result.status));assert.equal(await verifyPassword('long-password-for-test',env.DB.db.prepare('SELECT password_hash FROM credentials WHERE user_id=?').get(uid).password_hash),true);
  }
 });
+
+test('signup OTP verification grants password entry without creating an account and remains one-time',async t=>{
+ const env=environment(),c=client(env);enableEmail(env);const messages=mockEmail(t);
+ const fields={kind:'institution',terms:true,username:'signup-gate',email:'signup-gate@example.test'};
+ const req=await c.call('/api/auth/email/signup/request',{method:'POST',body:fields});assert.equal(req.status,200);
+ const challengeId=req.body.data.challengeId,code=messages[0].code;
+ const verify=body=>c.call('/api/auth/email/signup/verify',{method:'POST',body:{...fields,challengeId,...body}});
+ const wrong=code==='000000'?'000001':'000000';
+ assert.equal((await verify({code:wrong})).status,400);
+ const good=await verify({code});assert.equal(good.status,200);assert.equal(good.body.data.verified,true);
+ assert.equal(env.DB.db.prepare('SELECT count(*) n FROM users').get().n,0);
+ const payload={...fields,password:'long-password-for-test',challengeId,verificationToken:good.body.data.verificationToken};
+ const complete=body=>c.call('/api/auth/signup',{method:'POST',body});
+ assert.equal((await complete({...payload,email:'wrong@example.test'})).status,400);
+ assert.equal((await complete({...payload,verificationToken:'x'.repeat(43)})).status,400);
+ assert.equal((await complete(payload)).status,201);
+ assert.equal((await complete(payload)).status,400);
+ assert.equal(env.DB.db.prepare('SELECT count(*) n FROM users').get().n,1);
+});
+
+test('email enrollment OTP verification does not save address until final action; grant is bound to account and address',async t=>{
+ const env=environment(),c=client(env),other=client(env);
+ const a=await c.signup('institution','enroll-gate'),b=await other.signup('institution','enroll-other-gate');
+ const uid=a.body.data.user.id,original='original@example.test';
+ env.DB.db.prepare('INSERT INTO member_emails VALUES(?,?,?,?)').run(uid,original,now(),now());
+ enableEmail(env);const messages=mockEmail(t);
+ const fields={email:'new-enroll@example.test',currentPassword:'long-password-for-test'};
+ const call=(route,body,who=c)=>who.call('/api/auth/email/enroll/'+route,{method:'POST',body});
+ const req=await call('request',fields);assert.equal(req.status,200);
+ const challengeId=req.body.data.challengeId,code=messages[0].code,wrong=code==='000000'?'000001':'000000';
+ assert.equal((await call('verify',{...fields,challengeId,code:wrong})).status,400);
+ const good=await call('verify',{...fields,challengeId,code});assert.equal(good.status,200);assert.equal(good.body.data.verified,true);
+ assert.equal(env.DB.db.prepare('SELECT email FROM member_emails WHERE user_id=?').get(uid).email,original);
+ const payload={...fields,challengeId,verificationToken:good.body.data.verificationToken};
+ assert.equal((await call('confirm',payload,other)).status,400);
+ assert.equal((await call('confirm',{...payload,email:'wrong@example.test'})).status,400);
+ assert.equal((await call('confirm',payload)).status,200);
+ assert.equal((await call('confirm',payload)).status,400);
+ assert.equal(env.DB.db.prepare('SELECT email FROM member_emails WHERE user_id=?').get(uid).email,fields.email);
+ assert.equal(env.DB.db.prepare('SELECT email FROM member_emails WHERE user_id=?').get(b.body.data.user.id),undefined);
+});
