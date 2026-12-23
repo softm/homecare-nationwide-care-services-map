@@ -159,9 +159,8 @@ async function emailResetRequest(request,env){
  await rateLimit(request,env,'email-reset-request',5);
  const body=await jsonBody(request,10000),login=username(body.username),email=normalizeEmail(body.email);
  const user=await sql(env.DB,"SELECT u.id,c.recovery_hash FROM users u JOIN credentials c ON c.user_id=u.id JOIN member_emails e ON e.user_id=u.id WHERE u.username=? AND (u.kind='institution' OR EXISTS (SELECT 1 FROM administrators a WHERE a.user_id=u.id)) AND e.email=? AND e.verified_at>0 AND NOT EXISTS(SELECT 1 FROM deletion_jobs WHERE user_id=u.id)",login,email).first();
- if(!user)return output({challengeId:id(),expiresIn:300});
- try{return output(await issueEmailChallenge(request,env,{purpose:'reset',email,userId:user.id,username:login,credentialSnapshot:user.recovery_hash}));}
- catch(e){if(e.code==='rate_limited'||e.code==='email_delivery_failed')return output({challengeId:id(),expiresIn:300});throw e;}
+ if(!user)fail('reset_identity_mismatch','입력하신 아이디와 이메일 정보를 확인해 주세요.',400);
+ return output(await issueEmailChallenge(request,env,{purpose:'reset',email,userId:user.id,username:login,credentialSnapshot:user.recovery_hash}));
 }
 async function emailResetConfirm(request,env){
  if(env.EMAIL_ENABLED!=='true')fail('email_unavailable','이메일 인증을 사용할 수 없습니다.',503);
