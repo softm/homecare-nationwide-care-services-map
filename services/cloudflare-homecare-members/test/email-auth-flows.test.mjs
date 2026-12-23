@@ -206,3 +206,58 @@ test('동시에 같은 OTP를 제출해도 계정 이메일 변경은 한 번만
  assert.equal(env.DB.db.prepare('SELECT consumed_at FROM email_challenges WHERE id=?').get(challenge.challengeId).consumed_at>0,true);
 });
 /** SOFTM-EMAIL-FLOW-TEST END */
+
+test('invalid and duplicate addresses never reach Resend; responses do not expose ownership',async t=>{
+ const env=environment(),owner=client(env),other=client(env);
+ const a=await owner.signup('institution','owner-account'),b=await other.signup('institution','other-account');
+ assert.equal(a.status,201);assert.equal(b.status,201);
+ const uid=a.body.data.user.id,address='shared@example.test';
+ env.DB.db.prepare('INSERT INTO member_emails VALUES(?,?,?,?)').run(uid,address,now(),now());
+ enableEmail(env);const messages=mockEmail(t);
+ const request=(path,body,ip='test')=>other.call(path,{method:'POST',body,headers:{'CF-Connecting-IP':ip}});
+ const signupBody={kind:'institution',terms:true,username:'new-account'};
+ for(const [i,email] of [undefined,'','   ','bad@domain',{},'a@@example.test'].entries()){
+  for(const [path,body] of [
+   ['/api/auth/email/signup/request',{...signupBody,email}],
+   ['/api/auth/email/reset/request',{username:'owner-account',email}],
+   ['/api/auth/email/enroll/request',{email,currentPassword:'long-password-for-test'}]
+  ]){
+   const response=await request(path,body,'invalid-'+i);
+   assert.equal(response.status,400);assert.equal(response.body.error.code,'invalid_email');
+  }
+ }
+ const duplicate=await request('/api/auth/email/signup/request',{...signupBody,email:' SHARED@example.test '});
+ const enroll=await request('/api/auth/email/enroll/request',{email:address,currentPassword:'long-password-for-test'});
+ const wrong=await request('/api/auth/email/reset/request',{username:'other-account',email:address});
+ const missing=await request('/api/auth/email/reset/request',{username:'owner-account',email:'missing@example.test'});
+ for(const r of [duplicate,enroll,wrong,missing]){
+  assert.equal(r.status,200);assert.deepEqual(Object.keys(r.body.data).sort(),['challengeId','expiresIn']);
+  assert.equal(r.body.data.expiresIn,300);
+  assert.equal(env.DB.db.prepare('SELECT id FROM email_challenges WHERE id=?').get(r.body.data.challengeId),undefined);
+ }
+ assert.equal(messages.length,0);
+ const own=await owner.call('/api/auth/email/enroll/request',{method:'POST',body:{email:address,currentPassword:'long-password-for-test'}});
+ assert.equal(own.status,200);assert.equal(messages.length,1);
+ assert.equal(messages[0].to,address);
+});
+
+test('ownership is rechecked atomically when signup or enrollment OTP is confirmed',async t=>{
+ const env=environment(),owner=client(env),other=client(env);
+ const a=await owner.signup('institution','owner-race'),b=await other.signup('institution','other-race');
+ const uid=a.body.data.user.id,otherId=b.body.data.user.id;
+ enableEmail(env);const messages=mockEmail(t);
+ const signupBody={kind:'institution',terms:true,username:'new-race',email:'race-signup@example.test'};
+ const signup=await other.call('/api/auth/email/signup/request',{method:'POST',body:signupBody});
+ assert.equal(signup.status,200);
+ const enroll=await other.call('/api/auth/email/enroll/request',{method:'POST',body:{email:'race-enroll@example.test',currentPassword:'long-password-for-test'}});
+ assert.equal(enroll.status,200);assert.equal(messages.length,2);
+ env.DB.db.prepare('INSERT INTO member_emails VALUES(?,?,?,?)').run(uid,signupBody.email,now(),now());
+ const blockedSignup=await other.call('/api/auth/signup',{method:'POST',body:{...signupBody,password:'long-password-for-test',challengeId:signup.body.data.challengeId,code:messages[0].code}});
+ assert.equal(blockedSignup.status,409);
+ assert.equal(env.DB.db.prepare('SELECT count(*) n FROM users').get().n,2);
+ env.DB.db.prepare('UPDATE member_emails SET email=? WHERE user_id=?').run('race-enroll@example.test',uid);
+ const blockedEnroll=await other.call('/api/auth/email/enroll/confirm',{method:'POST',body:{currentPassword:'long-password-for-test',challengeId:enroll.body.data.challengeId,code:messages[1].code}});
+ assert.equal(blockedEnroll.status,409);
+ assert.equal(env.DB.db.prepare('SELECT email FROM member_emails WHERE user_id=?').get(otherId),undefined);
+ assert.equal(env.DB.db.prepare('SELECT email FROM member_emails WHERE user_id=?').get(uid).email,'race-enroll@example.test');
+});
