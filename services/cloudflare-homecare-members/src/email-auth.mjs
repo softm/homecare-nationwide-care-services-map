@@ -17,9 +17,9 @@ export async function issueEmailChallenge(request,env,{purpose,email,userId=null
  if(!['signup','enroll','reset'].includes(purpose))throw Error('invalid purpose');
  email=normalizeEmail(email);
  await rateLimit(request,env,'email-issue',5);
- // A neutral challenge response must not disclose whether another account owns an address.
- // The same account may reverify its own address; reset retains its existing identity check.
- if(purpose!=='reset'&&await sql(env.DB,'SELECT 1 FROM member_emails WHERE lower(trim(email))=? AND user_id IS NOT ? LIMIT 1',email,userId).first())return {challengeId:id(),expiresIn:300};
+ if(purpose!=='reset'&&await sql(env.DB,'SELECT 1 FROM member_emails WHERE lower(trim(email))=? LIMIT 1',email).first()){
+  fail('email_already_registered','이미 등록된 이메일입니다. 다른 이메일을 입력해 주세요.',409);
+ }
  const time=now(),challengeId=id(),code=String(randomInt(1000000)).padStart(6,'0');
  const digest=codeDigest(env,challengeId,code);
  const row=await sql(env.DB,`INSERT INTO email_challenges(id,user_id,username,email,purpose,code_hash,created_at,expires_at,credential_snapshot)

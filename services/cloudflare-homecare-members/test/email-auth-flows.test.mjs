@@ -239,15 +239,14 @@ test('invalid and duplicate addresses never reach Resend; reset rejects mismatch
  const wrong=await request('/api/auth/email/reset/request',{username:'other-account',email:address});
  const missing=await request('/api/auth/email/reset/request',{username:'owner-account',email:'missing@example.test'});
  assertMismatch(wrong);assertMismatch(missing);
- for(const r of [duplicate,enroll]){
-  assert.equal(r.status,200);assert.deepEqual(Object.keys(r.body.data).sort(),['challengeId','expiresIn']);
-  assert.equal(r.body.data.expiresIn,300);
-  assert.equal(env.DB.db.prepare('SELECT id FROM email_challenges WHERE id=?').get(r.body.data.challengeId),undefined);
+ const own=await owner.call('/api/auth/email/enroll/request',{method:'POST',body:{email:address,currentPassword:'long-password-for-test'}});
+ for(const r of [duplicate,enroll,own]){
+  assert.equal(r.status,409);
+  assert.equal(r.body.error.code,'email_already_registered');
+  assert.equal(r.body.data,undefined);
  }
  assert.equal(messages.length,0);
- const own=await owner.call('/api/auth/email/enroll/request',{method:'POST',body:{email:address,currentPassword:'long-password-for-test'}});
- assert.equal(own.status,200);assert.equal(messages.length,1);
- assert.equal(messages[0].to,address);
+ assert.equal(env.DB.db.prepare('SELECT count(*) n FROM email_challenges WHERE email=?').get(address).n,0);
 });
 
 test('ownership is rechecked atomically when signup or enrollment OTP is confirmed',async t=>{
