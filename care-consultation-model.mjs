@@ -61,6 +61,8 @@ const followUps=[
  ['availability.saturday','토요일 자리','토요일에 실제 이용할 수 있는 자리가 있나요?',['daycare']],
  ['mobility.escort','실내 부축','실내에서 걸을 때 옆에서 부축해 주시나요?'],
  ['mobility.guide','이동 안내','이동할 때 장애물이나 방향을 안내해 주시나요?'],
+ // SOFTM-GUARDIAN6 날짜:20261224 : 옷 갈아입기 지원을 통화 이력에서 독립 관리
+ ['support.dressing','옷 갈아입기','옷을 갈아입을 때 도와주시나요?'],
  ['support.toilet','화장실 동행','화장실까지 이동할 때 직원이 함께해 주시나요?'],
  ['support.meal','식사 보조','식사 중 필요한 도움을 받을 수 있나요?'],
  ['support.fall','낙상 예방','이동 중 넘어지지 않도록 도와주실 수 있나요?'],

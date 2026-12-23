@@ -45,13 +45,17 @@ export function recipientMatching(profile,type) {
 
 // Optional matching fields. Omitted fields are unanswered, never inferred as "no".
 export const MATCH_CONSENT='care-matching-20261224';
+// SOFTM-GUARDIAN6 START 날짜:20261224 : 같은 입력 계약을 기본 폼·맞춤찾기·Worker에 적용
+export const EXT_CONSENT='guardian-details-v6';
 export const MATCH_FIELDS={
     sensoryNeeds:['시각과 인지',{vision:'시야 불편',direction:'길 찾기 어려움',memory:'기억력',none:'없음'}],
-    mobilitySupport:['이동 지원',{arm:'실내 부축',toilet:'화장실 동행',walker:'보행기',fall:'낙상',equipment:'이동 보조용품'}],
-    behaviorNeeds:['추가 지원',{bath:'목욕',nursing:'전문 간호',cognitive:'인지활동',hospital:'입원 치료 문의'}],
+    mobilitySupport:['이동 지원',{arm:'실내 부축',toilet:'화장실 동행',walker:'보행기',fall:'낙상',equipment:'이동 보조용품 문의',dressing:'옷 갈아입기'}],
+    behaviorNeeds:['추가 지원',{bath:'목욕 도움',visitBath:'방문목욕 희망',specialist:'전담 돌봄 희망',nursing:'전문 간호',cognitive:'인지활동',hospital:'입원 치료 문의'}],
     mealSupport:['식사',{assist:'식사 보조'}],
     livingArrangement:['생활 환경',{family:'가족과 거주',alone:'혼자 거주',limited:'집에서 장기 돌봄 곤란',unknown:'잘 모르겠어요'},'single'],
-    careTimeSlots:['가족이 돌보기 어려운 시간',{weekday:'평일 낮',saturday:'토요일 낮',night:'야간',all:'종일',temporary:'일시적 숙박',unknown:'잘 모르겠어요'}],
+    careTimeSlots:['가족이 돌보기 어려운 시간',{day:'낮 시간',sunday:'일요일 낮',temporaryDay:'며칠간 낮만',temporaryUnknown:'며칠간 (숙박 미정)',weekday:'평일 낮',saturday:'토요일 낮',night:'야간',all:'종일',temporary:'일시적 숙박',unknown:'잘 모르겠어요'}],
+    longTermGap:['집에서 장기 돌봄이 어려운가요?',{yes:'어려워요',no:'가능해요',unknown:'미정'},'single'],
+    nightPlan:['밤에 어떤 도움이 필요한가요?',{visit:'집으로 방문',stay:'일시 숙박',residential:'장기 입소',unknown:'미정'},'single'],
     preferredDays:['희망 요일',{1:'월',2:'화',3:'수',4:'목',5:'금',6:'토',7:'일'}],
     transportNeeds:['차량 이용',{ride:'송영 필수',boarding:'승하차 도움',own:'직접 이동',unknown:'미정'}],
     preferredSetting:['어디서 돌봄을 받고 싶으세요?',{center:'센터에서',home:'집에서',residential:'장기 입소',either:'상관없음',unknown:'잘 모르겠어요'},'single'],
@@ -75,10 +79,21 @@ export function matchingFields(input,previous={}){
         }else{
             if(!Array.isArray(value)||value.length>Object.keys(options).length||!value.every(valid))throw new Error(label+' 항목을 확인해 주세요.');
             const unique=[...new Set(value)];
-            if(unique.length>1&&unique.some(x=>['none','unknown','own'].includes(x)))throw new Error(label+' 선택이 서로 맞지 않습니다.');
+            const has=x=>unique.includes(x);
+            const conflict=key==='transportNeeds'?['own','unknown','ride'].filter(has).length>1:
+                unique.length>1&&(has('none')||has('unknown'));
+            if(conflict||key==='careTimeSlots'&&unique.filter(x=>x.startsWith('temporary')).length>1)throw new Error(label+' 선택이 서로 맞지 않습니다.');
             result[key]=unique;
         }
+    }
+    const clear=input.clearMatchingKeys??[];
+    if(!Array.isArray(clear)||clear.length>Object.keys(MATCH_FIELDS).length)throw Error('초기화 항목을 확인해 주세요.');
+    for(const key of clear){
+        if(typeof key!=='string'||!Object.hasOwn(MATCH_FIELDS,key)||Object.hasOwn(input,key))throw Error('중복되거나 잘못된 초기화 항목입니다.');
+        delete result[key];
     }
     if(input.grade)delete result.gradeStatus;
     return result;
 }
+
+// SOFTM-GUARDIAN6 END

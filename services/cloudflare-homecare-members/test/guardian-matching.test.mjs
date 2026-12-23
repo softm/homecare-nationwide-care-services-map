@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {recipientRoute} from '../src/recipients.mjs';
-import {MATCH_CONSENT,matchingFields} from '../../../care-recipient-model.mjs';
+import {EXT_CONSENT,MATCH_CONSENT,matchingFields} from '../../../care-recipient-model.mjs';
 
 const user={id:'one',name:'테스트',phone:'01000000000',kind:'personal'};
 const base={relationship:'parent',sex:'unspecified',mobility:'assisted',careNeeds:['daily'],authority:'subject-consent',healthConsent:true};
@@ -10,8 +10,8 @@ function fixture(){
     const db=new DatabaseSync(':memory:');
     db.exec("CREATE TABLE users(id TEXT,name TEXT,phone TEXT); INSERT INTO users VALUES('one','A',''),('two','B',''); CREATE TABLE care_recipients(user_id TEXT PRIMARY KEY,payload TEXT,consent_version TEXT,consent_at INTEGER,revision INTEGER,updated_at INTEGER)");
     const DB={prepare:q=>({bind:(...values)=>({first:()=>db.prepare(q).get(...values),run:()=>({meta:db.prepare(q).run(...values)})})}),batch:items=>items.map(x=>x.run())};
-    return async(body,rev=0,owner=user)=>{
-        const req=new Request('https://example.invalid/api/me/care-recipient',{method:body?'PUT':'GET',headers:{'Content-Type':'application/json','If-Match':String(rev)},body:JSON.stringify(body)});
+    return async(body,rev=0,owner=user,modern=false)=>{
+        const req=new Request('https://example.invalid/api/me/care-recipient'+(modern?'?matching=v6':''),{method:body?'PUT':'GET',headers:{'Content-Type':'application/json','If-Match':String(rev)},body:JSON.stringify(body)});
         return (await (await recipientRoute(req,{DB},owner)).json()).data;
     };
 }
@@ -33,3 +33,23 @@ test('consent, authority, versions and enum validation',async()=>{
     for(const input of [{preferredDays:[0]},{preferredDays:['6']},{preferredDays:Array(8).fill(1)},{transportNeeds:['own','ride']},{outing:'invalid'},{sensoryNeeds:['vision','none']},{preferredServiceType:[]}])assert.throws(()=>matchingFields(input));
     assert.equal((await call()).revision,0);
 });
+// SOFTM-GUARDIAN6 START 날짜:20261224 : 기존·신규 API 사이 왕복 저장
+test('v6 protects new fields from old clients, consent, clear and conflict',async()=>{
+ const request=fixture(),v6=(body,rev)=>request(body,rev,user,true);
+ const common={...base,matchingConsent:MATCH_CONSENT,detailConsent:EXT_CONSENT};
+ const added={mobilitySupport:['arm','dressing'],careTimeSlots:['sunday'],transportNeeds:['own','boarding'],longTermGap:'yes',nightPlan:'visit'};
+ await assert.rejects(v6({...common,...added,detailConsent:''},0),{status:400});
+ const first=await v6({...common,...added},0);
+ assert.ok(first.capabilities.includes(EXT_CONSENT));
+ assert.equal((await request()).profile.mobilitySupport,undefined);
+ await request({...base,mobilitySupport:['toilet'],matchingConsent:MATCH_CONSENT,burden:'reduced40'},1);
+ const preserved=(await v6()).profile;
+ for(const [k,value] of Object.entries(added))assert.deepEqual(preserved[k],value);
+ assert.equal(preserved.detailConsentAt,first.profile.detailConsentAt);
+ assert.equal(preserved.burden,'reduced40');
+ await assert.rejects(v6({...common,clearMatchingKeys:['mobility']},2),{status:400});
+ await assert.rejects(v6({...common,nightPlan:'visit',clearMatchingKeys:['nightPlan']},2),{status:400});
+ await assert.rejects(v6({...common,clearMatchingKeys:['nightPlan']},1),{status:409});
+ assert.equal((await v6({...common,clearMatchingKeys:['nightPlan']},2)).profile.nightPlan,undefined);
+});
+// SOFTM-GUARDIAN6 END

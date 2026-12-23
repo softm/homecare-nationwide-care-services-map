@@ -2,7 +2,8 @@
 import {recordQuestions,visitItemsFor,VISIT_LABELS,VISIT_RATINGS,CALL_OUTCOMES} from './care-consultation-model.mjs';
 
 export const familyNotes={call:'방문 전에 기관에 한 번 더 문의해 주세요.',visit:'함께 방문할 날짜를 정해 주세요.',compare:'운영 시간과 비용을 함께 비교해 주세요.'};
-const general={
+const general={ // SOFTM-GUARDIAN6 날짜:20261224 : 공유 시 일반화
+ 'support.dressing':'일상생활 지원',
  'shuttle.boarding':'차량 승하차','shuttle.door':'송영 범위','mobility.escort':'실내 이동 지원',
  'mobility.guide':'이동 안내','support.toilet':'화장실 동행','support.meal':'식사 지원',
  'support.fall':'이동 안전','support.memory':'활동 지원','support.night':'야간 지원'
