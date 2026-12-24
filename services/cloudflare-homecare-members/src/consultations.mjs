@@ -1,8 +1,9 @@
+import {submitted} from './consultation-funnel.mjs';
 import {INSTITUTION_CONSENT} from './consultation-inbox.mjs';
 import {fail,now,sha,equal,sql,rateLimit} from './security.mjs';
 
 export const CONSULTATION_CONSENT='consultation-20261214';
-const TYPES=['daycare','facility','home-care','home-nursing','home-bath','short-stay','welfare-equipment','dementia','nursing-hospital'];
+export const TYPES=['daycare','facility','home-care','home-nursing','home-bath','short-stay','welfare-equipment','dementia','nursing-hospital'];
 function field(value,name,max,required=false){
  if(value==null&&!required)return '';
  if(typeof value!=='string'||value.trim().length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))fail('invalid_consultation',`${name}을 확인해 주세요.`);
@@ -32,6 +33,7 @@ export async function saveConsultation(request,env,user,body){
  await env.DB.batch(tasks);
  const row=await owned(env,body);
  if(row.payload_hash!==hash||row.user_id!==(user?.id||null))fail('receipt_conflict','이미 접수된 내용입니다. 새 상담은 창을 다시 열어 주세요.',409);
+ if(body.attempt)await submitted(env,body.attempt,row,body.institutionType,TYPES).catch(()=>console.warn('consultation metric unavailable'));
  return receipt(row);
 }
 export async function consultationNotification(request,env,body,action){
@@ -46,7 +48,7 @@ export async function consultationNotification(request,env,body,action){
  return receipt(await owned(env,body));
 }
 export async function listConsultations(env){return (await sql(env.DB,'SELECT id,user_id,payload,created_at,notification_status,notification_attempts FROM consultation_requests WHERE expires_at>? ORDER BY created_at DESC LIMIT 100',now()).all()).results.map(row=>({...row,payload:JSON.parse(row.payload)}));}
-export async function cleanConsultations(env){await env.DB.batch([sql(env.DB,'DELETE FROM consultation_requests WHERE expires_at<=?',now()),sql(env.DB,"UPDATE consultation_requests SET notification_status='unknown',notification_updated_at=? WHERE notification_status='sending' AND notification_updated_at<?",now(),now()-300)]);}
+export async function cleanConsultations(env){await env.DB.batch([sql(env.DB,'DELETE FROM consultation_attempts WHERE opened_at<?',now()-90*86400),sql(env.DB,'DELETE FROM consultation_requests WHERE expires_at<=?',now()),sql(env.DB,"UPDATE consultation_requests SET notification_status='unknown',notification_updated_at=? WHERE notification_status='sending' AND notification_updated_at<?",now(),now()-300)]);}
 
 // Requester access is independent of the institution inbox. A signed-in owner
 // uses the authenticated session; a guest proves possession of the receipt.
