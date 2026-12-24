@@ -51,3 +51,47 @@ if __name__ == '__main__':
     from sync_nhis_static import refresh_source_file
     path = refresh_source_file({'id': '15127484', 'extension': 'xlsx', 'prefix': 'nhis_five_a_'})
     print(path, len(read_awards(path)))
+
+
+# Use NHIS round labels, not visit dates or the institution number's parity.
+# A delayed 2021 evaluation may have taken place in 2022.
+def regular_streak(row, service, history):
+    current = row.get('ev') or {}
+    if row.get('g') != 'A' or current.get('evaluationType') != 'regular':
+        return []
+    if service == 'facility':
+        cycle = (2018, 2021, 2025)
+    elif service in SERVICES.values() or service in ('short-stay', 'home-nursing'):
+        cycle = {2023: (2016, 2019, 2023), 2024: (2017, 2020, 2024)}.get(current.get('year'))
+    else:
+        return []
+    if not cycle or current.get('year') != cycle[-1] or not row.get('d'):
+        return []
+    entries = [item for item in history if item.get('service') == current.get('service')]
+    regular = sorted((item for item in entries if item.get('evaluationType') == 'regular'),
+                     key=lambda item: item.get('date') or '', reverse=True)
+    if len(regular) < 2 or regular[0].get('date') != current.get('date'):
+        return []
+    if any(item.get('year') != year or item.get('grade') != 'A' or
+           (item.get('date') or '') < row['d'] for item, year in zip(regular[:2], reversed(cycle))):
+        return []
+    if any(item.get('evaluationType') != 'regular' and (item.get('date') or '') >= regular[1]['date']
+           for item in entries):
+        return []
+    # The older round is only available for some institutions in the 15127484 extract.
+    third = regular[2:3]
+    if third:
+        if third[0].get('year') == cycle[0] and third[0].get('grade') == 'A' and (third[0].get('date') or '') >= row['d']:
+            return list(cycle)
+    elif cycle[0] in row.get('nhisAYears', []) and cycle[1] in row['nhisAYears']:
+        return list(cycle)
+    return list(cycle[1:])
+
+
+def annotate_streaks(records, history):
+    for service, rows in records.items():
+        for row in rows:
+            row.pop('regularAYears', None)
+            years = regular_streak(row, service, history.get(row['i'], []))
+            if years:
+                row['regularAYears'] = years
