@@ -3,7 +3,6 @@ import hashlib
 import re
 from pathlib import Path
 
-import openpyxl
 
 SOURCE = Path(__file__).resolve().parents[1] / 'source-data/nhis_five_a_20231231.xlsx'
 DIGEST = '6fc6b5fe191c6b7d47be4db874ad71055618da73bd2ef2f4b78b579c51cbfc2c'
@@ -16,6 +15,7 @@ def read_awards(path=SOURCE):
     # One-off extract dated 2024-03-22. Review any replacement before publication.
     if hashlib.sha256(path.read_bytes()).hexdigest() != DIGEST:
         raise ValueError('15127484 원본 변경 감지. 집계기간과 급여구분을 재검토하세요.')
+    import openpyxl  # Only XLSX builds need the collector dependency.
     book = openpyxl.load_workbook(path, read_only=True, data_only=True)
     awards = {}
     try:
