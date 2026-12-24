@@ -114,6 +114,7 @@ jobs:
           if [ "$MODE" != photos-full ]; then test -n "$DATA_GO_KR_SERVICE_KEY"; fi
           python -m py_compile scripts/sync_nhis_static.py scripts/validate_nhis_static.py
           python scripts/photo_titles.test.py
+          python scripts/test_nhis_incremental.py
       - name: 증분·기관·순환·재시도 수집
         if: steps.plan.outputs.run == 'true' && steps.plan.outputs.mode != 'full' && steps.plan.outputs.mode != 'photos-full'
         env:
@@ -166,10 +167,25 @@ jobs:
       - name: 생성물 검증
         if: steps.plan.outputs.run == 'true'
         run: npm run check
+      # Failed validation must not publish partial data. Keep the collected
+      # changes as a recovery artifact instead of losing them in runner cleanup.
+      - name: 증분 실패 복구 자료 보존
+        if: failure() && steps.plan.outputs.run == 'true' && (steps.plan.outputs.mode == 'incremental' || steps.plan.outputs.mode == 'retry')
+        run: |
+          git add -N -- data/nhis source-data
+          git diff --binary HEAD -- data/nhis source-data > "$RUNNER_TEMP/nhis-incremental-recovery.patch"
+      - name: 증분 실패 복구 자료 업로드
+        if: failure() && steps.plan.outputs.run == 'true' && (steps.plan.outputs.mode == 'incremental' || steps.plan.outputs.mode == 'retry')
+        uses: actions/upload-artifact@v4
+        with:
+          name: nhis-incremental-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/nhis-incremental-recovery.patch
+          if-no-files-found: warn
+          retention-days: 14
       - name: 변경 커밋 및 반영
         if: steps.plan.outputs.run == 'true'
         run: |
-          if git diff --quiet -- data source-data regions *-map.html index.html sitemap.xml; then exit 0; fi # SOFTM-DATA-REGIONS 날짜:20260904 : 지역 목록만 바뀐 경우도 누락 없이 반영
+          if [ -z "$(git status --porcelain -- data source-data regions *-map.html index.html sitemap.xml)" ]; then exit 0; fi # SOFTM-DATA-REGIONS 날짜:20260904 : 지역 목록만 바뀐 경우도 누락 없이 반영
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add data source-data regions *-map.html index.html sitemap.xml # SOFTM-DATA-REGIONS 날짜:20260904 : 수집 자료·지역 목록·사이트맵을 같은 회차에 반영

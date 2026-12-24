@@ -232,12 +232,12 @@ class DataGoClient:
             if fixture and fixture.exists():
                 return ET.fromstring(fixture.read_text(encoding="utf-8"))
             raise RuntimeError("DATA_GO_KR_SERVICE_KEY가 없고 사용할 XML fixture도 없습니다.")
-        if self.calls >= self.max_calls:
-            raise ApiBudgetExceeded(f"공공데이터 일일 호출 상한 {self.max_calls:,}회에 도달했습니다.")
-        self.calls += 1
         query = {"serviceKey": self.service_key, **params}
         last_error: Exception | None = None
         for attempt in range(5):
+            if self.calls >= self.max_calls:
+                raise ApiBudgetExceeded(f"공공데이터 일일 호출 상한 {self.max_calls:,}회에 도달했습니다.")
+            self.calls += 1
             try:
                 response = self.session.get(url, params=query, timeout=(8, 25))
                 # /** SOFTM-NHIS-API-LIMIT START 날짜:20260903 : 실제 일일 호출 제한에 도달하면 불필요한 재시도와 실패 문서 생성을 즉시 중단 */
@@ -320,7 +320,7 @@ def merge_live_catalog(client: DataGoClient, catalog: list[dict[str, Any]]) -> t
         for row in rows:
             institution_id = digits(row.get("longTermAdminSym"))
             service_code = clean(row.get("adminPttnCd")).upper()
-            if not institution_id:
+            if not re.fullmatch(r"\d{11}", institution_id):
                 continue
             seen.add(institution_id)
             item = indexed.setdefault(institution_id, {
@@ -330,6 +330,14 @@ def merge_live_catalog(client: DataGoClient, catalog: list[dict[str, Any]]) -> t
             })
             if clean(row.get("adminNm")):
                 item["name"] = clean(row.get("adminNm"))
+            # Preserve source-provided administrative codes; the province query is
+            # authoritative even when the search endpoint omits location fields.
+            region_codes = dict(item.get("regionCodes") or {})
+            if clean(row.get("siDoCd")) or not clean(region_codes.get("province")):
+                region_codes["province"] = clean(row.get("siDoCd")) or province_code
+            if clean(row.get("siGunGuCd")):
+                region_codes["city"] = clean(row.get("siGunGuCd"))
+            item["regionCodes"] = region_codes
             item["installationDate"] = iso_date(row.get("stpRptDt")) or item.get("installationDate", "")
             if service_code and not any(service["code"] == service_code for service in item["services"]):
                 item["services"].append({"code": service_code, "name": TYPE_LABELS.get(service_code, service_code), "category": category_for(service_code), "capacity": None})
@@ -344,6 +352,12 @@ def catalog_hash(item: dict[str, Any]) -> str:
     return hashlib.sha256(json_bytes(watched)).hexdigest()[:16]
 
 
+def incremental_catalog_hash(item: dict[str, Any]) -> str:
+    watched = {key: clean(item.get(key)) for key in ("name", "region", "address", "phone", "designationDate", "installationDate", "closedDate")}
+    watched["services"] = item.get("services") or []
+    return hashlib.sha256(json_bytes(watched)).hexdigest()[:16]
+
+
 def catalog_changes(old_rows: list[dict[str, Any]], new_rows: list[dict[str, Any]], live_seen: set[str]) -> tuple[dict[str, Any], set[str]]:
     old = {item["id"]: item for item in old_rows}
     new = {item["id"]: item for item in new_rows}
@@ -352,7 +366,7 @@ def catalog_changes(old_rows: list[dict[str, Any]], new_rows: list[dict[str, Any
     changed = []
     changed_ids = set(added)
     for institution_id in sorted(set(old) & set(new)):
-        fields = [key for key in ("name", "address", "phone", "designationDate", "installationDate", "services") if old[institution_id].get(key) != new[institution_id].get(key)]
+        fields = [key for key in ("name", "region", "address", "phone", "designationDate", "installationDate", "services") if old[institution_id].get(key) != new[institution_id].get(key)]
         if fields:
             changed.append({"id": institution_id, "fields": fields})
             changed_ids.add(institution_id)
@@ -848,6 +862,326 @@ def save_checkpoint(path: Path | None, args: argparse.Namespace, state: dict[str
     })
 
 
+# Incremental publication keeps the last validated catalog/detail pair until a
+# candidate is ready. The queue and staging files are outside the public detail
+# glob, so an API cap or incomplete institution cannot invalidate good records.
+def region_pair(region: str, address: str = "") -> tuple[str, str] | None:
+    from build_nationwide_care_services import PROVINCE_NAMES, split_region
+    province, city = split_region(clean(region), clean(address))
+    if province not in set(PROVINCE_NAMES.values()) or not re.fullmatch(r"[가-힣]+(?:시|군|구)(?: [가-힣]+구)?", city):
+        return None
+    return province, city
+
+
+def region_code_key(codes: dict[str, Any]) -> tuple[str, str] | None:
+    province, city = clean(codes.get("province")), clean(codes.get("city"))
+    return (province, city) if province and city else None
+
+
+def known_regions(rows: list[dict[str, Any]]) -> dict[tuple[str, str], tuple[str, str]]:
+    matches: dict[tuple[str, str], set[tuple[str, str]]] = defaultdict(set)
+    for row in rows:
+        key = region_code_key(row.get("regionCodes") or {})
+        pair = region_pair(row.get("region", ""), row.get("address", ""))
+        if key and pair:
+            matches[key].add(pair)
+    return {key: next(iter(values)) for key, values in matches.items() if len(values) == 1}
+
+
+def preserve_candidate_metadata(candidate: dict[str, Any], previous: dict[str, Any]) -> dict[str, Any]:
+    """Missing live-search fields are not evidence that known metadata vanished."""
+    candidate = dict(candidate)
+    old_codes, new_codes = previous.get("regionCodes") or {}, candidate.get("regionCodes") or {}
+    conflict = any(clean(old_codes.get(key)) and clean(new_codes.get(key)) and clean(old_codes[key]) != clean(new_codes[key]) for key in ("province", "city"))
+    if not conflict:
+        for key in ("region", "address", "postalCode", "phone"):
+            if not clean(candidate.get(key)):
+                candidate[key] = previous.get(key, "")
+        candidate["regionCodes"] = {**old_codes, **{k: v for k, v in new_codes.items() if clean(v)}}
+    if not clean(candidate.get("name")):
+        candidate["name"] = previous.get("name", "")
+    return candidate
+
+
+def resolve_candidate(candidate: dict[str, Any], document: dict[str, Any], regions: dict) -> dict[str, Any] | None:
+    """Only official institution identity/address or an unambiguous code pair may fill a gap."""
+    candidate = dict(candidate)
+    basic = document.get("basic") or {}
+    codes = {**(candidate.get("regionCodes") or {}), **{k: v for k, v in (basic.get("regionCodes") or {}).items() if clean(v)}}
+    name = clean(basic.get("name")) or clean(candidate.get("name"))
+    address = clean(candidate.get("address"))
+    official_addresses, official_names = set(), set()
+    for detail in document.get("serviceDetails", {}).values():
+        page = detail.get("officialPage") or {}
+        if page.get("institutionId") != candidate["id"]:
+            continue
+        fields = page.get("tabs", {}).get("11", {}).get("fields", {})
+        identity = clean(fields.get("장기요양기관"))
+        match = re.fullmatch(r"(.+?)\s*\(\s*" + re.escape(candidate["id"]) + r"\s*\)", identity)
+        if match:
+            official_names.add(clean(match.group(1)))
+            value = clean(fields.get("주소"))
+            if region_pair("", value):
+                official_addresses.add(value)
+    # Different services must not silently resolve to conflicting institutions/regions.
+    pairs = {region_pair("", value) for value in official_addresses}
+    if len(official_names) > 1 or len(pairs) > 1:
+        return None
+    if official_names:
+        name = next(iter(official_names))
+    if official_addresses:
+        address = sorted(official_addresses)[0]
+    pair = next(iter(pairs)) if pairs else (region_pair(candidate.get("region", "")) or region_pair("", address))
+    code_pair = regions.get(region_code_key(codes))
+    if not pair:
+        pair = code_pair
+    if not name or not pair:
+        return None
+    candidate.update(name=name, region=" ".join(pair), address=address, regionCodes=codes)
+    candidate["contentHash"] = catalog_hash(candidate)
+    return candidate
+
+
+def service_ready(document: dict[str, Any], code: str) -> bool:
+    detail = document.get("serviceDetails", {}).get(code, {})
+    return bool(detail) and not detail.get("failures") and set(DETAIL_OPERATIONS).issubset(detail.get("sections", {})) and set(map(str, OFFICIAL_DETAIL_TABS)).issubset(detail.get("officialPage", {}).get("tabs", {}))
+
+
+def queue_fingerprint(candidate: dict[str, Any]) -> str:
+    return hashlib.sha256(json_bytes({k: v for k, v in candidate.items() if k != "contentHash"})).hexdigest()
+
+
+def run_incremental(args, scopes, client, old_document, evaluations_document, generated_at):
+    """Checkpoint changed/unvisited candidates; publish only validated pairs."""
+    published = {row["id"]: row for row in old_document.get("institutions", [])}
+    if not published:
+        raise RuntimeError("증분 수집에는 검증된 기존 카탈로그가 필요합니다.")
+    queue_path = DATA_ROOT / "checkpoints" / "incremental-pending.json"
+    saved = load_json(queue_path, {"schemaVersion": 1, "items": {}})
+    if saved.get("schemaVersion") != 1 or not isinstance(saved.get("items"), dict):
+        raise RuntimeError("증분 대기열 스키마 오류")
+    # load_json is lenient for legacy data; a corrupt durable checkpoint must fail closed.
+    if queue_path.exists():
+        saved = json.loads(queue_path.read_text(encoding="utf-8"))
+        if saved.get("schemaVersion") != 1 or not isinstance(saved.get("items"), dict):
+            raise RuntimeError("증분 대기열 스키마 오류")
+    pending = saved["items"]
+    for key, entry in pending.items():
+        if not re.fullmatch(r"\d{11}", key) or not isinstance(entry, dict) or entry.get("candidate", {}).get("id") != key or not set(entry.get("needs", [])).issubset({"details", "photos"}) or not entry.get("needs"):
+            raise RuntimeError("증분 대기열 기관기호 또는 범위 오류")
+    failures = []
+    catalog_status = "not_requested"
+    budget_exhausted = False
+    live_seen = set()
+
+    def safe_message(error):
+        value = str(error)
+        if client.service_key:
+            value = value.replace(client.service_key, "[redacted]")
+        return re.sub(r"(?i)(serviceKey=)[^&\s]+", r"\1[redacted]", value)[:300]
+
+    def save_queue():
+        write_json(queue_path, {"schemaVersion": 1, "updatedAt": generated_at, "items": pending})
+
+    def enqueue(candidate, needs):
+        key = candidate["id"]
+        if not re.fullmatch(r"\d{11}", key):
+            raise RuntimeError("증분 후보 기관기호 오류")
+        previous = pending.get(key)
+        fingerprint = queue_fingerprint(candidate)
+        if previous and previous.get("fingerprint") == fingerprint:
+            # Do not requeue a completed detail merely because a photo remains.
+            return
+        pending[key] = {"candidate": candidate, "fingerprint": fingerprint,
+                        "needs": sorted(set(needs)), "doneServices": [],
+                        "attempts": (previous or {}).get("attempts", 0), "lastAttemptAt": (previous or {}).get("lastAttemptAt", "")}
+
+    if "catalog" in scopes and args.mode == "incremental":
+        try:
+            candidates = build_xlsx_catalog()
+            if client.service_key:
+                candidates, live_seen = merge_live_catalog(client, candidates)
+            catalog_status = "complete"
+            for row in candidates:
+                key = row["id"]
+                prior = published.get(key) or pending.get(key, {}).get("candidate", {})
+                candidate = preserve_candidate_metadata(row, prior)
+                if key not in published or incremental_catalog_hash(candidate) != incremental_catalog_hash(published[key]):
+                    enqueue(candidate, {"details", "photos"})
+        except ApiBudgetExceeded as error:
+            # No incomplete national listing is promoted, even if some pages succeeded.
+            catalog_status, budget_exhausted = "budget_exhausted", True
+            failures.append({"id": "", "scope": "catalog", "message": safe_message(error)})
+        except (RuntimeError, requests.RequestException) as error:
+            catalog_status = "failed"
+            failures.append({"id": "", "scope": "catalog", "message": safe_message(error)})
+
+    # Existing failure lists still work with explicit retry, without deleting other failures.
+    legacy = {scope: load_json(DATA_ROOT / "failures" / f"{scope}.json", {"items": []}).get("items", []) for scope in ("details", "photos")}
+    if args.mode == "retry":
+        for scope in ("details", "photos"):
+            if scope not in scopes:
+                continue
+            for failure in legacy[scope]:
+                key = digits(failure.get("id"))
+                if key in published:
+                    if key not in pending:
+                        enqueue(published[key], {scope})
+                    elif scope not in pending[key]["needs"]:
+                        pending[key]["needs"].append(scope)
+    save_queue()
+
+    targets = sorted(pending, key=lambda key: (pending[key].get("attempts", 0), pending[key].get("lastAttemptAt", ""), key))
+    if args.limit_institutions:
+        targets = targets[:args.limit_institutions]
+    regions = known_regions(list(published.values()))
+    processed = detail_success = photo_success = detail_updated = photo_updated = unchanged = 0
+    resolved = {"details": set(), "photos": set()}
+    for key in targets:
+        if budget_exhausted:
+            break
+        entry = pending[key]
+        needs = set(entry["needs"])
+        if not (needs & scopes):
+            continue
+        candidate = entry["candidate"]
+        codes = sorted({s["code"] for s in candidate.get("services", []) if s.get("code")})
+        entry["attempts"] += 1
+        entry["lastAttemptAt"] = generated_at
+        processed += 1
+        if "details" in needs and "details" in scopes:
+            path = DATA_ROOT / "details" / key[:2] / f"{key}.json.gz"
+            stage = DATA_ROOT / "checkpoints" / "incremental-details" / key[:2] / f"{key}.json.gz"
+            done = set(entry.get("doneServices", []))
+            document = load_json(stage, {}) if done else load_json(path, {})
+            if document.get("id") != key:
+                document, done = {}, set()
+            done = {code for code in done if service_ready(document, code)}
+            try:
+                if not codes:
+                    raise RuntimeError("급여종류 코드 없음")
+                for code in codes:
+                    if code in done:
+                        continue
+                    detail = fetch_detail(client, candidate, code)
+                    document = merge_detail_document(document, candidate, detail, evaluations_document.get("institutions", {}))
+                    if service_ready(document, code):
+                        done.add(code)
+                    write_gzip_json(stage, document)
+                    entry["doneServices"] = sorted(done)
+                    save_queue()
+                if not set(codes).issubset(done):
+                    raise RuntimeError("공단 상세 일부 미완료")
+                ready = resolve_candidate(candidate, document, regions)
+                if not ready:
+                    # Retry original detail on later attempts; do not indefinitely reuse an unresolved snapshot.
+                    entry["doneServices"] = []
+                    raise RuntimeError("기관명 또는 행정구역 확인 필요")
+                document["serviceDetails"] = {code: document["serviceDetails"][code] for code in codes}
+                document["name"] = ready["name"]
+                document["basic"] = {**document.get("basic", {}), **{k: ready[k] for k in ("name", "region", "address", "regionCodes")}}
+                document["services"] = ready["services"]
+                write_gzip_json(path, document)
+                published[key] = ready
+                entry["candidate"] = ready
+                entry["fingerprint"] = queue_fingerprint(ready)
+                entry["doneServices"] = []
+                needs.remove("details")
+                stage.unlink(missing_ok=True)
+                detail_success += 1
+                detail_updated += 1
+                resolved["details"].add(key)
+                entry.pop("lastError", None)
+            except ApiBudgetExceeded as error:
+                budget_exhausted = True
+                entry["lastError"] = safe_message(error)
+                failures.append({"id": key, "scope": "details", "message": entry["lastError"]})
+            except Exception as error:
+                entry["lastError"] = safe_message(error)
+                failures.append({"id": key, "scope": "details", "message": entry["lastError"]})
+        # Photos for an unpublished or unresolved candidate are deferred; successful
+        # photos already removed from the queue are never repeated by a detail retry.
+        if not budget_exhausted and "details" not in needs and "photos" in needs and "photos" in scopes and key in published:
+            try:
+                code = preferred_service(published[key], args.type.upper())
+                if not code:
+                    raise RuntimeError("급여종류 코드 없음")
+                raw_limit = os.getenv("NHIS_MAX_PHOTOS_PER_INSTITUTION", "all").strip().lower()
+                limit = 0 if raw_limit in {"", "0", "all", "unlimited"} else max(1, int(raw_limit))
+                photo = collect_photos(published[key], code, limit, os.getenv("NHIS_PHOTO_MODE", "remote").strip().lower())
+                if photo.get("id") != key or (not limit and not photo.get("collectionComplete")):
+                    raise RuntimeError("사진 수집 미완료")
+                path = DATA_ROOT / "photos" / key[:2] / f"{key}.json"
+                old_photo = load_json(path, {})
+                if old_photo.get("collectionComplete") and not photo.get("collectionComplete"):
+                    raise RuntimeError("기존 전체사진 보존: 미완료 응답")
+                write_json(path, photo)
+                needs.remove("photos")
+                photo_success += 1
+                photo_updated += 1
+                resolved["photos"].add(key)
+                entry.pop("lastError", None)
+            except Exception as error:
+                entry["lastError"] = safe_message(error)
+                failures.append({"id": key, "scope": "photos", "message": entry["lastError"]})
+        entry["needs"] = sorted(needs)
+        if not needs:
+            del pending[key]
+        save_queue()
+
+    catalog = sorted(published.values(), key=lambda row: row["id"])
+    if catalog != old_document.get("institutions", []):
+        write_json(DATA_ROOT / "catalog.json", {**old_document, "generatedAt": generated_at, "count": len(catalog), "institutions": catalog})
+        changes, _ = catalog_changes(old_document["institutions"], catalog, live_seen)
+        # A live-search absence is not confirmation of closure.
+        changes["removed"] = []
+        write_json(DATA_ROOT / "changes.json", {"schemaVersion": SCHEMA_VERSION, "generatedAt": generated_at, **changes})
+    for scope in ("details", "photos"):
+        if scope in scopes:
+            remaining = [item for item in legacy[scope] if digits(item.get("id")) not in resolved[scope]]
+            current = [item for item in failures if item["scope"] == scope]
+            replaced = {item["id"] for item in current}
+            write_json(DATA_ROOT / "failures" / f"{scope}.json", {"schemaVersion": SCHEMA_VERSION, "generatedAt": generated_at,
+                       "items": [item for item in remaining if item.get("id") not in replaced] + current})
+    save_queue()
+    stats = {"mode": args.mode, "scope": sorted(scopes), "targets": len(targets), "processed": processed,
+             "detailSuccess": detail_success, "photoSuccess": photo_success, "updated": detail_updated + photo_updated,
+             "unchanged": unchanged, "failures": len(failures), "apiCalls": client.calls, "shardIndex": args.shard_index,
+             "shardCount": args.shard_count, "pendingCount": len(pending), "catalogRefreshStatus": catalog_status,
+             "budgetExhausted": budget_exhausted}
+    if catalog_status in {"failed", "budget_exhausted"}:
+        stats["catalogRefreshError"] = next((item["message"] for item in failures if item["scope"] == "catalog"), "")
+    return catalog, stats, failures
+
+
+def finalize_manifest(args, catalog, generated_at, checkpoint_state, stats):
+    manifest = load_json(DATA_ROOT / "manifest.json", {})
+    completed_shards = []
+    for checkpoint_file in ((DATA_ROOT / "checkpoints").glob(f"{args.mode}-*.json") if (DATA_ROOT / "checkpoints").exists() else []):
+        checkpoint = load_json(checkpoint_file, {})
+        if checkpoint.get("completed") and checkpoint.get("shard", {}).get("count") == args.shard_count:
+            completed_shards.append(checkpoint["shard"]["index"])
+    detail_ids = sorted(path.name.removesuffix(".json.gz") for path in (DATA_ROOT / "details").glob("*/*.json.gz")) if (DATA_ROOT / "details").exists() else []  # SOFTM-NHIS-GZIP 날짜:20260903 : 매니페스트가 실제 압축 상세 파일을 기준으로 기관기호를 기록
+    photo_ids = sorted(path.stem for path in (DATA_ROOT / "photos").glob("*/*.json")) if (DATA_ROOT / "photos").exists() else []
+    manifest.update({
+        "schemaVersion": SCHEMA_VERSION, "detailProfile": DETAIL_PROFILE, "cycleId": checkpoint_state.get("cycleId") or datetime.now(timezone.utc).strftime("%Y%m"), "mode": args.mode, "generatedAt": generated_at, "updatedAt": generated_at, "catalogCount": len(catalog), # SOFTM-NHIS-OFFICIAL-PAGE 날짜:20260903 : 배포 데이터가 공단 화면 보완 규격인지 확인 가능하게 기록
+        "detailCount": len(detail_ids), "detailIds": detail_ids,
+        "photoManifestCount": len(photo_ids), "photoIds": photo_ids,
+        "evaluationCount": load_json(DATA_ROOT / "evaluations.json", {}).get("count", 0),
+        "completedShards": sorted(set(completed_shards)),
+        "lastRun": stats,
+        "updatedCount": stats["updated"], "unchangedCount": stats["unchanged"], "failureCount": stats["failures"],
+        "sources": {
+            "catalogApi": "https://www.data.go.kr/data/15059029/openapi.do", "detailApi": "https://www.data.go.kr/data/15058856/openapi.do",
+            "facilityFile": "https://www.data.go.kr/data/15124763/fileData.do", "evaluationFile": "https://www.data.go.kr/data/15104801/fileData.do",
+            "evaluationFollowupFile": "https://www.data.go.kr/data/15168158/fileData.do", # SOFTM-EVALUATION-SOURCES 날짜:20261205 : 수시평가의 별도 공식 출처 기록
+            "officialDetailPage": PHOTO_PAGE, # SOFTM-NHIS-OFFICIAL-PAGE 날짜:20260903 : 기본·근속·CCTV 화면 항목의 실제 수집 출처
+        },
+    })
+    write_json(DATA_ROOT / "manifest.json", manifest)
+    print(json.dumps(manifest["lastRun"], ensure_ascii=False, indent=2))
+
+
 def main() -> int:
     load_local_env()
     parser = argparse.ArgumentParser(description=__doc__)
@@ -881,7 +1215,20 @@ def main() -> int:
     service_key = "" if args.mode == "fixture" else os.getenv("DATA_GO_KR_SERVICE_KEY", "").strip() # SOFTM-NHIS-FIXTURE 날짜:20260902 : 로컬 키가 있어도 fixture 모드는 네트워크를 호출하지 않음
     fixture_dir = FIXTURE_ROOT if args.mode == "fixture" or not service_key else None
     client = DataGoClient(service_key, min(MAX_DAILY_CALLS, args.max_calls), fixture_dir)
-    old_catalog = load_json(DATA_ROOT / "catalog.json", {"institutions": []}).get("institutions", [])
+    old_document = load_json(DATA_ROOT / "catalog.json", {"institutions": []})
+    old_catalog = old_document.get("institutions", [])
+    if args.mode in {"incremental", "retry"}:
+        generated_at = now_iso()
+        evaluations_document = load_json(DATA_ROOT / "evaluations.json", {"institutions": {}})
+        if "evaluations" in scopes:
+            evaluations_document = build_evaluation_document(evaluation_source_paths(), generated_at)
+            write_json(DATA_ROOT / "evaluations.json", evaluations_document)
+            write_evaluation_history_shards(evaluations_document["institutions"], DATA_ROOT / "evaluation-history", generated_at)
+        catalog, stats, failures = run_incremental(args, scopes, client, old_document, evaluations_document, generated_at)
+        finalize_manifest(args, catalog, generated_at, {}, stats)
+        # Controlled incomplete records are retained in the durable queue. The
+        # strict build/check still must succeed before a production commit.
+        return 0
     # /** SOFTM-NHIS-DETAIL-TARGET START 날짜:20260903 : 기관목록 수집 뒤 상세 수집이 같은 최종 기관목록 전체를 대상으로 이어지도록 보장 */
     catalog = build_xlsx_catalog() if "catalog" in scopes else old_catalog
     if not catalog:
@@ -986,31 +1333,8 @@ def main() -> int:
         write_json(DATA_ROOT / "failures" / "details.json", {"schemaVersion": SCHEMA_VERSION, "generatedAt": generated_at, "items": detail_failures})
     if "photos" in scopes:
         write_json(DATA_ROOT / "failures" / "photos.json", {"schemaVersion": SCHEMA_VERSION, "generatedAt": generated_at, "items": photo_failures})
-    manifest = load_json(DATA_ROOT / "manifest.json", {})
-    completed_shards = []
-    for checkpoint_file in ((DATA_ROOT / "checkpoints").glob(f"{args.mode}-*.json") if (DATA_ROOT / "checkpoints").exists() else []):
-        checkpoint = load_json(checkpoint_file, {})
-        if checkpoint.get("completed") and checkpoint.get("shard", {}).get("count") == args.shard_count:
-            completed_shards.append(checkpoint["shard"]["index"])
-    detail_ids = sorted(path.name.removesuffix(".json.gz") for path in (DATA_ROOT / "details").glob("*/*.json.gz")) if (DATA_ROOT / "details").exists() else []  # SOFTM-NHIS-GZIP 날짜:20260903 : 매니페스트가 실제 압축 상세 파일을 기준으로 기관기호를 기록
-    photo_ids = sorted(path.stem for path in (DATA_ROOT / "photos").glob("*/*.json")) if (DATA_ROOT / "photos").exists() else []
-    manifest.update({
-        "schemaVersion": SCHEMA_VERSION, "detailProfile": DETAIL_PROFILE, "cycleId": checkpoint_state.get("cycleId") or datetime.now(timezone.utc).strftime("%Y%m"), "mode": args.mode, "generatedAt": generated_at, "updatedAt": generated_at, "catalogCount": len(catalog), # SOFTM-NHIS-OFFICIAL-PAGE 날짜:20260903 : 배포 데이터가 공단 화면 보완 규격인지 확인 가능하게 기록
-        "detailCount": len(detail_ids), "detailIds": detail_ids,
-        "photoManifestCount": len(photo_ids), "photoIds": photo_ids,
-        "evaluationCount": load_json(DATA_ROOT / "evaluations.json", {}).get("count", 0),
-        "completedShards": sorted(set(completed_shards)),
-        "lastRun": {"mode": args.mode, "scope": sorted(scopes), "targets": len(targets), "processed": processed_count, "detailSuccess": detail_success, "photoSuccess": photo_success, "updated": detail_updated + photo_updated, "unchanged": unchanged_count, "failures": len(failures), "apiCalls": client.calls, "shardIndex": args.shard_index, "shardCount": args.shard_count},
-        "updatedCount": detail_updated + photo_updated, "unchangedCount": unchanged_count, "failureCount": len(failures),
-        "sources": {
-            "catalogApi": "https://www.data.go.kr/data/15059029/openapi.do", "detailApi": "https://www.data.go.kr/data/15058856/openapi.do",
-            "facilityFile": "https://www.data.go.kr/data/15124763/fileData.do", "evaluationFile": "https://www.data.go.kr/data/15104801/fileData.do",
-            "evaluationFollowupFile": "https://www.data.go.kr/data/15168158/fileData.do", # SOFTM-EVALUATION-SOURCES 날짜:20261205 : 수시평가의 별도 공식 출처 기록
-            "officialDetailPage": PHOTO_PAGE, # SOFTM-NHIS-OFFICIAL-PAGE 날짜:20260903 : 기본·근속·CCTV 화면 항목의 실제 수집 출처
-        },
-    })
-    write_json(DATA_ROOT / "manifest.json", manifest)
-    print(json.dumps(manifest["lastRun"], ensure_ascii=False, indent=2))
+    stats = {"mode": args.mode, "scope": sorted(scopes), "targets": len(targets), "processed": processed_count, "detailSuccess": detail_success, "photoSuccess": photo_success, "updated": detail_updated + photo_updated, "unchanged": unchanged_count, "failures": len(failures), "apiCalls": client.calls, "shardIndex": args.shard_index, "shardCount": args.shard_count}
+    finalize_manifest(args, catalog, generated_at, checkpoint_state, stats)
     return 1 if failures and not (detail_success or photo_success) else 0
 
 
