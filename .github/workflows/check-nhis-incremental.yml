@@ -1,0 +1,31 @@
+name: Verify NHIS incremental checkpoint safety
+on:
+  pull_request:
+    paths:
+      - 'scripts/sync_nhis_static.py'
+      - 'scripts/test_nhis_incremental.py'
+      - '.github/workflows/refresh-nhis-static.yml'
+      - '.github/workflows/check-nhis-incremental.yml'
+permissions:
+  contents: read
+jobs:
+  fixture-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements.txt
+      - name: Offline incremental regression (no production credentials or collection)
+        env:
+          DATA_GO_KR_SERVICE_KEY: ''
+        run: |
+          python -m py_compile scripts/sync_nhis_static.py
+          python scripts/test_nhis_incremental.py
