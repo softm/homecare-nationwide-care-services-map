@@ -26,7 +26,7 @@ from urllib.parse import urljoin
 import openpyxl
 import requests
 from care_categories import CATEGORY_CODES, category_for  # SOFTM-CARE-CATEGORIES 날짜:20260904 : 지도와 수집 카탈로그에 동일한 기본 급여 분류를 적용
-from nhis_evaluations import build_evaluation_document, read_evaluation_rows, write_evaluation_history_shards  # SOFTM-EVALUATION-HISTORY 날짜:20261205 : 평가 원본 전체 행 정규화와 브라우저용 묶음을 독립 모듈에서 공유
+from nhis_evaluations import include_archived_round, build_evaluation_document, read_evaluation_rows, write_evaluation_history_shards  # SOFTM-EVALUATION-HISTORY 날짜:20261205 : 평가 원본 전체 행 정규화와 브라우저용 묶음을 독립 모듈에서 공유
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1220,6 +1220,8 @@ def main() -> int:
     if args.mode in {"incremental", "retry"}:
         generated_at = now_iso()
         evaluations_document = load_json(DATA_ROOT / "evaluations.json", {"institutions": {}})
+        if evaluations_document.get("sourceFiles") and "evaluations" not in scopes:
+            include_archived_round(evaluations_document)
         if "evaluations" in scopes:
             evaluations_document = build_evaluation_document(evaluation_source_paths(), generated_at)
             write_json(DATA_ROOT / "evaluations.json", evaluations_document)
@@ -1245,6 +1247,8 @@ def main() -> int:
         write_json(DATA_ROOT / "catalog.json", {"schemaVersion": SCHEMA_VERSION, "generatedAt": generated_at, "source": ["data.go.kr:15059029", "data.go.kr:15124763"], "count": len(catalog), "institutions": catalog})
         write_json(DATA_ROOT / "changes.json", {"schemaVersion": SCHEMA_VERSION, "generatedAt": generated_at, **changes})
     evaluations_document = load_json(DATA_ROOT / "evaluations.json", {"institutions": {}})
+    if evaluations_document.get("sourceFiles") and "evaluations" not in scopes:
+        include_archived_round(evaluations_document)
     if "evaluations" in scopes:
         # /** SOFTM-EVALUATION-HISTORY START 날짜:20261205 : 기관 수와 평가 이력 수·연도별 수를 분리해 원본 전체 반영 여부를 검증 가능하게 기록 */
         evaluations_document = build_evaluation_document(evaluation_source_paths(), generated_at)

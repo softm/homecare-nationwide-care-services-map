@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from nhis_evaluations import read_evaluation_rows
+from nhis_evaluations import include_archived_round
 from nhis_five_a import annotate, read_awards, annotate_streaks
 from care_categories import CATEGORY_CODES, DEMENTIA_CODES
 
@@ -104,21 +104,6 @@ def build_record(institution, detail, evaluations, category):
     if evaluation:
         row.update({"ev": evaluation, "g": evaluation.get("grade"), "es": evaluation.get("score"), "ey": evaluation["year"], "ed": evaluation.get("date"), "et": evaluation.get("service", "").split(".", 1)[-1]})
     return {key: value for key, value in row.items() if value not in (None, "")}
-
-
-def include_archived_round(document):
-    # 15104801 / 20230926 includes 2018 plus overlapping 2019–2021 rounds.
-    # The next scheduled full evaluation sync incorporates this CSV automatically.
-    source = ROOT / "source-data/nhis_longtermcare_evaluations_20230926.csv"
-    if source.name in document.get("sourceFiles", []):
-        return
-    for key, rows in read_evaluation_rows(source).items():
-        for row in rows:
-            if row["year"] != 2018:
-                continue
-            history = document["institutions"].setdefault(key, [])
-            if not any(r["evaluation"] == row["evaluation"] and r["service"] == row["service"] for r in history):
-                history.append(row)
 
 
 def build_records(data_root=DATA_ROOT):
