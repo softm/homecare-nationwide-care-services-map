@@ -1,8 +1,9 @@
+import {opened,funnel} from './consultation-funnel.mjs';
 import {issueEmailChallenge,verifyEmailChallenge,resetVerifiedPassword,normalizeEmail,verifyResetOtp,readResetGrant,verifyAccountEmailOtp,readVerifiedEmailGrant} from './email-auth.mjs';
 import {createShare,listShares,getShare,reissueShare,changeShare,visitShare,resolveFamily,cleanActivity} from './share-activity.mjs';
 import {guestRecords} from './guest-records.mjs';
 import {inboxInstitutions,inboxList,updateInbox,receiverSettings} from './consultation-inbox.mjs';
-import {saveConsultation,consultationNotification,listConsultations,cleanConsultations,requesterConsultations,requesterConsultationDetail,updateRequesterConsultation} from './consultations.mjs';
+import {TYPES as consultationTypes,saveConsultation,consultationNotification,listConsultations,cleanConsultations,requesterConsultations,requesterConsultationDetail,updateRequesterConsultation} from './consultations.mjs';
 import {managedFacts,changeFacts,enrollPilot,pilotDashboard,publicFacts} from '../../homecare-service-facts.mjs'; // SOFTM-KEY 날짜:20261121 : 기존 회원 인증에 시범운영 항목 권한 연결
 /** SOFTM-MEMBERS START 날짜:20261120 : 돌봄한눈 전용 인증·회원 기록·기관 가입 API */
 import { fail, now, random, id, sha, challenge, equal, password, username, hashPassword, verifyPassword, text, cookie, token, allowedOrigin, requireOrigin, jsonBody, sql, publicUser, profile, rateLimit, TERMS } from './security.mjs';
@@ -312,6 +313,14 @@ async function route(request,env) {
  if(mutate)requireOrigin(request,env);
  const origin=request.headers.get('Origin');if(origin&&!allowedOrigin(origin,env))fail('origin_denied','허용되지 않은 출처입니다.',403);
  if(request.headers.has(PREVIEW_HEADER)&&((path.startsWith('/api/auth/')&&mutate&&path!=='/api/auth/logout')||(request.method==='DELETE'&&['/api/me/account','/api/me/vault'].includes(path))))fail('forbidden','임시 로그인에서는 로그인·계정 보안 설정을 변경할 수 없습니다.',403);
+ if(path==='/api/consultation-requests/open'&&request.method==='POST'){
+  if(token(request,env))await session(request,env,{csrf:true});
+  return output(await opened(request,env,await jsonBody(request,512),consultationTypes));
+ }
+ if(path==='/api/admin/consultation-funnel'&&request.method==='GET'){
+  await admin(request,env);
+  return output(await funnel(env,url.searchParams,consultationTypes));
+ }
  if(path==='/api/consultation-requests'&&request.method==='POST'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await saveConsultation(request,env,user,await jsonBody(request,14000)),201);}
  if(path==='/api/consultation-requests/notification'&&request.method==='POST'){if(token(request,env))await session(request,env,{csrf:true});const body=await jsonBody(request,1000);if(!['start','finish'].includes(body.action))fail('invalid_notification','요청을 확인해 주세요.');return output(await consultationNotification(request,env,body,body.action));}
  if(path==='/api/consultation-requests/mine'&&request.method==='POST'){const user=token(request,env)?await session(request,env,{csrf:true}):null;return output(await requesterConsultations(request,env,user,await jsonBody(request,20000)));}
