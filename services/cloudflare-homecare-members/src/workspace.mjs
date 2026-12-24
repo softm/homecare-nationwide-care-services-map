@@ -1,4 +1,3 @@
-import {familyProjection} from '../../../care-family-projection.mjs';
 import {cleanUseConditions,cleanUseCheck,shareUseCheck,cleanConsultationFields,mergeConsultationFields,shareLatestConsultation,shareVisitEvaluation} from '../../../care-consultation-model.mjs'; // SOFTM-KEY 날짜:20261121 : 비공개 통화 조건·결과를 허용 필드로만 동기화
 /** SOFTM-MEMBERS START 날짜:20261120 : 사용자 기록과 공유에 허용한 필드만 저장하여 인증·위치 캐시의 유입을 차단 */
 import { fail, text } from './security.mjs';
@@ -62,29 +61,10 @@ export function cleanWorkspace(value) {
  }
  return {v:1,baskets,activeCompare,savedStates,conditions,consultations};
 }
-// Only validated amounts and units may accompany explicitly selected legacy outcomes.
-function legacyOutcomes(record,includeDetails){
- const summary=shareLatestConsultation(record,includeDetails);
- if(!summary||!includeDetails)return summary;
- for(const [id,answer] of Object.entries(summary.answers)){
-  delete answer.answer;
-  const keys=id==='fees'?['amount','unit']:['availability','staff_wait'].includes(id)?['waitAmount','waitUnit']:[];
-  const details=Object.fromEntries(keys.filter(key=>Object.hasOwn(answer.details||{},key)).map(key=>[key,answer.details[key]]));
-  if(Object.keys(details).length)answer.details=details;
-  else delete answer.details;
- }
- return summary;
-}
 export function shareSnapshot(value) {
  if(value.records?.length>3)fail('share_limit','한 번에 3곳까지 공유할 수 있습니다.');
- if(value.familyVersion!==undefined){
-  if(value.familyVersion!==2)fail('invalid_family_version','공유 버전을 확인해 주세요.');
-  try{return familyProjection(value);}catch{fail('invalid_family_selection','공유할 기관과 항목을 확인해 주세요.');}
- }
  const records=(Array.isArray(value.records)?value.records:[]).map(cleanRecord);
  if(!records.length)fail('empty_share','공유할 상담 기록을 선택해 주세요.');
- return {title:text(value.title,100)||'우리 가족 시설 비교',records:records.map(r=>({type:r.type,institutionId:r.institutionId,name:r.name,status:r.status,...(r.comparison?{comparison:r.comparison}:{}),// Legacy free text can include private care needs. Preserve only progress.
- questions:r.questions.map((q,i)=>({text:'상담 질문 '+(i+1),checked:q.checked})),
- checklist:r.checklist.map((q,i)=>({text:'확인 항목 '+(i+1),checked:q.checked})),...(value.includeUseCheck===true&&r.useCheck?{useCheck:shareUseCheck(r.useCheck)}:{}),...(value.includeUseCheck===true&&r.callHistory?.length?{latestConsultation:legacyOutcomes(r,value.includeAnswers===true)}:{}),...(value.includeVisitEvaluation===true&&r.visitDetail?{visitEvaluation:shareVisitEvaluation(r)}:{})}))};
+ return {title:text(value.title,100)||'우리 가족 시설 비교',records:records.map(r=>({type:r.type,institutionId:r.institutionId,name:r.name,status:r.status,...(r.comparison?{comparison:r.comparison}:{}),questions:r.questions.map(q=>({text:q.text,checked:q.checked,...(value.includeAnswers===true?{answer:q.answer}:{})})),checklist:r.checklist.map(q=>({text:q.text,checked:q.checked})),...(value.includeUseCheck===true&&r.useCheck?{useCheck:shareUseCheck(r.useCheck)}:{}),...(value.includeUseCheck===true&&r.callHistory?.length?{latestConsultation:shareLatestConsultation(r,value.includeAnswers===true)}:{}),...(value.includeVisitEvaluation===true&&r.visitDetail?{visitEvaluation:shareVisitEvaluation(r)}:{}),...(value.includeNotes===true?{notes:r.notes}:{})}))};
 }
 /** SOFTM-MEMBERS END */
