@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from nhis_five_a import annotate, read_awards
+from nhis_five_a import annotate, read_awards, annotate_streaks
 from care_categories import CATEGORY_CODES, DEMENTIA_CODES
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -143,6 +143,7 @@ def build_records(data_root=DATA_ROOT):
     for rows in records.values():
         rows.sort(key=lambda row: (row.get("p", ""), row.get("c", ""), row["n"], row["i"]))
     annotate(records, read_awards())
+    annotate_streaks(records, evaluations["institutions"])
     return records, catalog["generatedAt"][:10], hospitals["sourceDate"]
 
 
