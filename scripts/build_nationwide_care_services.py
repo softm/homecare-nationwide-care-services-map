@@ -7,6 +7,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from nhis_evaluations import include_archived_round
 from nhis_five_a import annotate, read_awards, annotate_streaks
 from care_categories import CATEGORY_CODES, DEMENTIA_CODES
 
@@ -108,6 +109,8 @@ def build_record(institution, detail, evaluations, category):
 def build_records(data_root=DATA_ROOT):
     catalog = read_json(data_root / "nhis/catalog.json")
     evaluations = read_json(data_root / "nhis/evaluations.json")
+    if evaluations.get("sourceFiles"):
+        include_archived_round(evaluations)
     hospitals = read_json(data_root / "hira/nursing-hospitals.json")
     records = {category: [] for category in CATEGORIES}
     region_lookup, road_lookup = {}, {}

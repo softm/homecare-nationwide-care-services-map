@@ -6,6 +6,7 @@ import gzip
 import json
 import re
 import sys
+from nhis_evaluations import include_archived_round
 from collections import Counter
 from pathlib import Path
 
@@ -66,6 +67,7 @@ def main():
     assert required_categories.issubset(categories), f"급여종류 누락: {sorted(required_categories - categories)}"
 
     # /** SOFTM-EVALUATION-HISTORY START 날짜:20261205 : 공식 평가 CSV의 모든 연도 이력이 정규화 뒤에도 보존되는지 전체 검사 */
+    include_archived_round(evaluations)
     evaluation_institutions = evaluations.get("institutions", {})
     evaluation_rows = [row for rows in evaluation_institutions.values() for row in rows]
     evaluation_years = Counter(str(row.get("year")) for row in evaluation_rows if row.get("year"))
@@ -75,9 +77,9 @@ def main():
     ]
     assert evaluations.get("count") == len(evaluation_institutions), "평가 기관 수가 실제 기관 묶음과 다릅니다."
     assert evaluations.get("recordCount") == len(evaluation_rows), "평가 이력 수가 실제 행 수와 다릅니다."
-    assert len(evaluation_rows) >= 41_776, "공식 주기성 과거 평가 또는 수시평가 이력이 다시 제거됐습니다."
+    assert len(evaluation_rows) >= 46_063, "공식 주기성 과거 평가 또는 수시평가 이력이 다시 제거됐습니다."
     assert evaluations.get("years") == dict(sorted(evaluation_years.items())), "평가연도별 건수 메타데이터가 실제 이력과 다릅니다."
-    assert {"2019", "2020", "2021", "2023", "2024", "2025"}.issubset(evaluation_years), "필수 정기평가 회차가 누락됐습니다."
+    assert {"2018", "2019", "2020", "2021", "2023", "2024", "2025"}.issubset(evaluation_years), "필수 정기평가 회차가 누락됐습니다."
     assert len(evaluation_keys) == len(set(evaluation_keys)), "기관·급여·평가회차가 같은 과거·최신 파일 행이 중복됐습니다."
     assert any(row.get("year") == 2021 and str(row.get("date", "")).startswith("2022-") for row in evaluation_rows), "2022년까지 연장된 2021년 평가 이력이 누락됐습니다."
     assert any(row.get("year") == 2025 and row.get("service2025") is not None for row in evaluation_rows), "2025년 개편 평가영역 점수가 누락됐습니다."
@@ -96,6 +98,7 @@ def main():
         assert all(institution_id.startswith(shard["prefix"]) for institution_id in values), f"다른 접두어 기관이 섞였습니다: {path.name}"
         actual_count = sum(len(rows) for rows in values.values())
         assert shard.get("recordCount") == actual_count, f"평가 이력 묶음 건수가 다릅니다: {path.name}"
+        assert all(evaluation_institutions.get(i) == rows for i, rows in values.items()), f"기관별 평가 이력 불일치: {path.name}"
         shard_institutions.update(values)
         shard_record_count += actual_count
     assert shard_institutions == set(evaluation_institutions) and shard_record_count == len(evaluation_rows), "브라우저용 평가 이력 묶음이 전체 평가자료와 다릅니다."

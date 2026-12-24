@@ -95,6 +95,29 @@ def build_evaluation_document(paths: Path | Iterable[Path], generated_at: str) -
     }
 
 
+def include_archived_round(document):
+    # 15104801 / 20230926 includes 2018 plus overlapping 2019–2021 rounds.
+    # The next scheduled full evaluation sync incorporates this CSV automatically.
+    source = Path(__file__).resolve().parents[1] / "source-data/nhis_longtermcare_evaluations_20230926.csv"
+    if source.name in document.get("sourceFiles", []):
+        return
+    added = 0
+    new_ids = 0
+    for key, rows in read_evaluation_rows(source).items():
+        for row in rows:
+            if row["year"] != 2018:
+                continue
+            new_ids += int(key not in document["institutions"])
+            history = document["institutions"].setdefault(key, [])
+            if not any(r["evaluation"] == row["evaluation"] and r["service"] == row["service"] for r in history):
+                history.append(row)
+                added += 1
+    document["count"] += new_ids
+    document["recordCount"] += added
+    document["years"]["2018"] = document["years"].get("2018", 0) + added
+    document["sourceFiles"].insert(0, source.name)
+
+
 def write_evaluation_history_shards(institutions: dict[str, list[dict[str, Any]]], directory: Path, generated_at: str) -> list[Path]:
     shards: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(dict)
     for institution_id, rows in institutions.items():
