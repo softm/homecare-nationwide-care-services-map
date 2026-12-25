@@ -2,6 +2,10 @@ name: Verify NHIS incremental checkpoint safety
 on:
   pull_request:
     paths:
+      - 'package.json'
+      - 'scripts/build-care-gap-map.mjs'
+      - 'scripts/care-gap-map.test.mjs'
+      - 'scripts/care-gap-refresh.test.mjs'
       - 'scripts/sync_nhis_static.py'
       - 'scripts/test_nhis_incremental.py'
       - '.github/workflows/refresh-nhis-static.yml'
@@ -11,7 +15,7 @@ permissions:
 jobs:
   fixture-regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,3 +33,10 @@ jobs:
         run: |
           python -m py_compile scripts/sync_nhis_static.py
           python scripts/test_nhis_incremental.py
+      - name: Offline generated-data pipeline regression (no collection or deployment)
+        env:
+          DATA_GO_KR_SERVICE_KEY: ''
+          NHIS_PHOTO_MODE: remote
+        run: |
+          npm run build
+          npm run check

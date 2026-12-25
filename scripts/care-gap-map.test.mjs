@@ -44,7 +44,8 @@ test('배포 데이터는 230개 지역의 인구·경계·기관 집계를 모�
     assert.equal(collection.features.length, 230);
     assert.equal(collection.meta.populationDate, '2026-10-31');
     assert.equal(collection.meta.recognitionDate, '2026-08-31');
-    assert.equal(collection.meta.institutionDate, '2026-09-30');
+    assert.equal(collection.meta.institutionDate, manifest.facility.sourceDate);
+    assert.equal(collection.meta.sources.find(source => source.url === 'https://dolbomhannun.kr/data-status.html')?.date, manifest.facility.sourceDate);
     assert.deepEqual(collection.meta.diagnostics, { institutionUnmatched: 0, boundaryUnmatched: 0 });
     assert.equal(new Set(collection.features.map(feature => feature.properties.id)).size, 230);
     for (const feature of collection.features) {
