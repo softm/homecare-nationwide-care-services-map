@@ -12,7 +12,6 @@ const manifestPath = path.join(root, 'data/care/manifest.json');
 const GENERATED_AT = '2026-11-23';
 const POPULATION_DATE = '2026-10-31';
 const RECOGNITION_DATE = '2026-08-31';
-const INSTITUTION_DATE = '2026-09-30';
 const COMBINED_PROVINCE = '전남광주통합특별시';
 const GWANGJU_REGIONS = new Set(['동구', '서구', '남구', '북구', '광산구']);
 const GEOMDAN_LEGAL_DONGS = new Set(['금곡동', '당하동', '대곡동', '마전동', '백석동', '불로동', '시천동', '오류동', '왕길동', '원당동']);
@@ -31,15 +30,20 @@ const ALL_TYPES = CARE_TYPES.filter(([type]) => type !== 'dementia').map(([type]
 const RECOGNITION_FIELDS = ['1등급', '2등급', '3등급', '4등급', '5등급', '인지지원등급'];
 
 function args(argv = process.argv.slice(2)) {
-    const result = { check: false };
+    const result = { check: false, refreshInstitutions: false };
     for (let index = 0; index < argv.length; index += 1) {
         const value = argv[index];
         if (value === '--check') result.check = true;
+        else if (value === '--refresh-institutions') result.refreshInstitutions = true;
         else if (value === '--population-csv') result.population = argv[++index];
         else if (value === '--recognition-csv') result.recognition = argv[++index];
         else if (value === '--boundary-geojson') result.boundary = argv[++index];
         else throw new Error(`알 수 없는 인수: ${value}`);
     }
+    if ((result.check || result.refreshInstitutions) && (result.population || result.recognition || result.boundary)) {
+        throw new Error('기관 갱신·검증 모드에서는 기존 인구·인정자·경계를 사용합니다.');
+    }
+    if (result.check && result.refreshInstitutions) throw new Error('검증과 갱신 모드를 함께 사용할 수 없습니다.');
     return result;
 }
 
@@ -186,12 +190,13 @@ function attachPopulation(regions, rows) {
     }
 }
 
-async function attachInstitutions(regions, manifest) {
+async function attachInstitutions(regions, manifest, careDir = path.dirname(manifestPath)) {
     let unmatched = 0;
     for (const [type] of CARE_TYPES) {
-        const compressed = await readFile(path.join(root, 'data/care', manifest[type].file));
+        const compressed = await readFile(path.join(careDir, manifest[type].file));
         const rows = JSON.parse(gunzipSync(compressed).toString('utf8'));
         for (const row of rows) {
+            if (!String(row.i ?? '').trim()) throw new Error(`기관기호 누락: ${type}`);
             const candidate = institutionRegionCandidate(row);
             const target = resolveRegion(regions, candidate.provinceName, candidate.currentRegion);
             if (!target) { unmatched += 1; continue; }
@@ -324,12 +329,66 @@ function validate(collection) {
     return collection;
 }
 
+function institutionDate(manifest) {
+    const dates = new Set(CARE_TYPES.map(([type]) => manifest[type]?.sourceDate));
+    const date = [...dates][0];
+    if (dates.size !== 1 || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) {
+        throw new Error('공단 지도 매니페스트의 기관 기준일이 누락되거나 일치하지 않습니다.');
+    }
+    return date;
+}
+
+function validateInstitutionTotals(collection, manifest) {
+    if (collection.meta.diagnostics.institutionUnmatched !== 0) {
+        throw new Error(`기관 지역 미연결 ${collection.meta.diagnostics.institutionUnmatched}건`);
+    }
+    for (const [type] of CARE_TYPES) {
+        const total = collection.features.reduce((sum, item) => sum + item.properties.counts[type], 0);
+        if (!Number.isSafeInteger(manifest[type]?.count) || total !== manifest[type].count) {
+            throw new Error(`${type} 기관 수 불일치: ${total} / ${manifest[type]?.count}`);
+        }
+    }
+    return collection;
+}
+
+function withRevision(collection) {
+    delete collection.meta.revision;
+    collection.meta.revision = createHash('sha256').update(`${JSON.stringify(collection)}\n`).digest('hex').slice(0, 16);
+    return collection;
+}
+
+// SOFTM-CARE-GAP-REFRESH 날짜:20261225 : 수집 회차마다 기관 공급 집계만 재생성하고
+// 기존 공식 인구·인정자·경계 및 그 기준일은 변경하지 않는다.
+export async function refreshInstitutionCounts(previous, manifest, careDir = path.dirname(manifestPath)) {
+    const collection = structuredClone(validate(previous));
+    const regions = new Map(collection.features.map(({ properties: p }) => [p.id, {
+        province: p.province,
+        region: p.region,
+        institutions: Object.fromEntries([['all', new Set()], ...CARE_TYPES.map(([type]) => [type, new Set()])])
+    }]));
+    const unmatched = await attachInstitutions(regions, manifest, careDir);
+    for (const item of collection.features) {
+        item.properties.counts = Object.fromEntries(Object.entries(regions.get(item.properties.id).institutions)
+            .map(([type, values]) => [type, values.size]));
+    }
+    const date = institutionDate(manifest);
+    collection.meta.institutionDate = date;
+    const source = collection.meta.sources.find(source => source.url === 'https://dolbomhannun.kr/data-status.html');
+    if (!source) throw new Error('기관 수집 출처가 누락되었습니다.');
+    source.date = date;
+    collection.meta.diagnostics.institutionUnmatched = unmatched;
+    validateInstitutionTotals(collection, manifest);
+    // Keep the existing revision when no source dates or counts changed.
+    return JSON.stringify(previous) === JSON.stringify(collection) ? collection : withRevision(collection);
+}
+
 async function build(options) {
     if (!options.population || !options.recognition) throw new Error('--population-csv와 --recognition-csv가 필요합니다.');
     const [populationBuffer, recognitionBuffer, manifest] = await Promise.all([
         readFile(path.resolve(options.population)), readFile(path.resolve(options.recognition)),
         readFile(manifestPath, 'utf8').then(JSON.parse)
     ]);
+    const date = institutionDate(manifest);
     const regions = recognitionRegions(parseCsv(decodeCsv(recognitionBuffer)));
     attachPopulation(regions, parseCsv(decodeCsv(populationBuffer)));
     const institutionUnmatched = await attachInstitutions(regions, manifest);
@@ -342,7 +401,7 @@ async function build(options) {
             generatedAt: GENERATED_AT,
             populationDate: POPULATION_DATE,
             recognitionDate: RECOGNITION_DATE,
-            institutionDate: INSTITUTION_DATE,
+            institutionDate: date,
             boundaryDate: options.boundary ? '2026-10-01' : '2026-04-01',
             recognitionDefinition: '65세 이상 장기요양 1~5등급·인지지원등급 인정자',
             suppressionMethod: '공단 비식별값 *는 1~4명 범위를 보존하고 지도 색상에는 중간값 2.5명을 사용',
@@ -353,14 +412,13 @@ async function build(options) {
                 { label: '행정안전부 주민등록 인구통계', date: POPULATION_DATE, url: 'https://jumin.mois.go.kr/etcStatOldAge.do' },
                 { label: '국민건강보험공단 노인장기요양보험 등급판정 현황', date: RECOGNITION_DATE, url: 'https://www.data.go.kr/data/3051421/fileData.do' },
                 { label: '대한민국 행정동 경계(admdongkor)', date: options.boundary ? '2026-10-01' : '2026-04-01', url: 'https://github.com/vuski/admdongkor' },
-                { label: '돌봄한눈 국민건강보험공단 장기요양기관 수집 목록', date: INSTITUTION_DATE, url: 'https://dolbomhannun.kr/data-status.html' } // SOFTM-DOMAIN-MIGRATION 날짜:20261124 : 수요·공급 지도의 출처 링크를 새 공식 주소로 연결
+                { label: '돌봄한눈 국민건강보험공단 장기요양기관 수집 목록', date: date, url: 'https://dolbomhannun.kr/data-status.html' } // SOFTM-DOMAIN-MIGRATION 날짜:20261124 : 수요·공급 지도의 출처 링크를 새 공식 주소로 연결
             ],
             diagnostics: { institutionUnmatched, boundaryUnmatched }
         },
         features
     });
-    const json = `${JSON.stringify(collection)}\n`;
-    collection.meta.revision = createHash('sha256').update(json).digest('hex').slice(0, 16);
+    withRevision(validateInstitutionTotals(collection, manifest));
     await mkdir(path.dirname(outputPath), { recursive: true });
     await writeFile(outputPath, `${JSON.stringify(collection)}\n`);
     return collection;
@@ -368,9 +426,19 @@ async function build(options) {
 
 async function main() {
     const options = args();
-    if (options.check) {
-        const collection = validate(JSON.parse(await readFile(outputPath, 'utf8')));
-        console.log(`돌봄 공백 지도 데이터 확인: ${collection.features.length}개 지역 · ${collection.meta.revision}`);
+    if (options.check || options.refreshInstitutions) {
+        const previous = JSON.parse(await readFile(outputPath, 'utf8'));
+        const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+        const collection = await refreshInstitutionCounts(previous, manifest);
+        if (options.check) {
+            if (JSON.stringify(previous) !== JSON.stringify(collection)) {
+                throw new Error('돌봄 공백 지도 기관 집계가 최신 목록과 다릅니다. --refresh-institutions로 갱신하세요.');
+            }
+            console.log(`돌봄 공백 지도 데이터 확인: ${collection.features.length}개 지역 · ${collection.meta.revision}`);
+        } else {
+            await writeFile(outputPath, `${JSON.stringify(collection)}\n`);
+            console.log(`돌봄 공백 지도 기관 집계 갱신: ${collection.features.length}개 지역 · ${collection.meta.revision}`);
+        }
         return;
     }
     const collection = await build(options);
