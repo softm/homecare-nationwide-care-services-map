@@ -1,4 +1,4 @@
-import {opened,funnel} from './consultation-funnel.mjs';
+import {opened,funnel,socialVisit,socialReport} from './consultation-funnel.mjs';
 import {issueEmailChallenge,verifyEmailChallenge,resetVerifiedPassword,normalizeEmail,verifyResetOtp,readResetGrant,verifyAccountEmailOtp,readVerifiedEmailGrant} from './email-auth.mjs';
 import {createShare,listShares,getShare,reissueShare,changeShare,visitShare,resolveFamily,cleanActivity} from './share-activity.mjs';
 import {guestRecords} from './guest-records.mjs';
@@ -313,6 +313,14 @@ async function route(request,env) {
  if(mutate)requireOrigin(request,env);
  const origin=request.headers.get('Origin');if(origin&&!allowedOrigin(origin,env))fail('origin_denied','허용되지 않은 출처입니다.',403);
  if(request.headers.has(PREVIEW_HEADER)&&((path.startsWith('/api/auth/')&&mutate&&path!=='/api/auth/logout')||(request.method==='DELETE'&&['/api/me/account','/api/me/vault'].includes(path))))fail('forbidden','임시 로그인에서는 로그인·계정 보안 설정을 변경할 수 없습니다.',403);
+ if(path==='/api/social-visits'&&request.method==='POST'){
+  if(token(request,env))await session(request,env,{csrf:true});
+  return output(await socialVisit(request,env,await jsonBody(request,160)));
+ }
+ if(path==='/api/admin/social-funnel'&&request.method==='GET'){
+  await admin(request,env);
+  return output(await socialReport(env,url.searchParams));
+ }
  if(path==='/api/consultation-requests/open'&&request.method==='POST'){
   if(token(request,env))await session(request,env,{csrf:true});
   return output(await opened(request,env,await jsonBody(request,512),consultationTypes));

@@ -22,6 +22,7 @@ export function environment(){
  DB.db.exec(readFileSync(new URL('../migrations/0090_email_auth.sql',import.meta.url),'utf8'));
  DB.db.exec(readFileSync(new URL('../migrations/0091_member_town.sql',import.meta.url),'utf8'));
  DB.db.exec(readFileSync(new URL('../migrations/0092_consultation_funnel.sql',import.meta.url),'utf8'));
+ DB.db.exec(readFileSync(new URL('../migrations/0093_social_visits.sql',import.meta.url),'utf8'));
  /** SOFTM-EMAIL-FIXTURE END */
  INSTITUTIONS_DB.db.exec(readFileSync(new URL('../../cloudflare-homecare/migrations/0001_initial.sql',import.meta.url),'utf8'));
  INSTITUTIONS_DB.db.exec(readFileSync(new URL('../../cloudflare-homecare/migrations/0006_member_registration.sql',import.meta.url),'utf8'));
