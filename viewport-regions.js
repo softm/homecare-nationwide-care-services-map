@@ -14,12 +14,38 @@
         return `${p}|${c}`;
     }
 
-    function regionBounds(province, city) {
+    /** SOFTM-REGION-TRANSITION START 날짜:20261226 : 신설·분구 명칭을 원본 그대로 유지하고 확인된 이전 관할 범위만 후보 축소에 사용 */
+    // 2026-07-01 인천 개편: 이전 경계의 합집합은 검색용 상위 범위일 뿐 신설구의 실제 외곽선이 아니다.
+    const predecessors = {
+        '인천광역시|검단구': ['인천광역시|서구'],
+        '인천광역시|서해구': ['인천광역시|서구'],
+        '인천광역시|제물포구': ['인천광역시|중구', '인천광역시|동구'],
+        '인천광역시|영종구': ['인천광역시|중구']
+    };
+    function validBounds(box) {
+        return Array.isArray(box) && box.length === 4 && box.every(Number.isFinite)
+            && box[0] <= box[2] && box[1] <= box[3];
+    }
+    function regionCoverage(province, city) {
         const index = global.NATIONAL_REGION_BOUNDS?.regions;
         if (!index) throw new Error('지도 지역 범위 자료를 불러오지 못했습니다.');
-        const key = regionKey(province, city);
-        return index[key] || index[key.split('|')[0] + '|'] || null;
+        const key = regionKey(province, city), provinceKey = key.split('|')[0] + '|';
+        if (validBounds(index[key])) return { key, kind: 'exact', box: index[key] };
+        const previous = Object.hasOwn(predecessors, key) ? predecessors[key].map(k => index[k]) : [];
+        if (previous.length && previous.every(validBounds)) {
+            const box = [Math.min(...previous.map(b => b[0])), Math.min(...previous.map(b => b[1])),
+                Math.max(...previous.map(b => b[2])), Math.max(...previous.map(b => b[3]))];
+            return { key, kind: 'predecessor', box };
+        }
+        // 미등록 시군구는 전국 공통으로 시도 범위를 사용한다. 시도마저 미확인인 경우 좌표로만 판정한다.
+        if (validBounds(index[provinceKey])) return { key, kind: 'province', box: index[provinceKey] };
+        return { key, kind: 'unbounded', box: null };
     }
+
+    function regionBounds(province, city) {
+        return regionCoverage(province, city).box;
+    }
+    /** SOFTM-REGION-TRANSITION END */
 
     /** SOFTM-REGION-FILL START 날짜:20261129 : 정수 배율 맞춤 뒤 경계보다 화면이 지나치게 넓을 때만 한 단계 더 확대 */
     function shouldTightenRegionFit(box, bounds, minimumRatio = 1.65) {
@@ -73,11 +99,15 @@
         const decisions = new Map(), regions = new Map(), candidates = [];
         for (const row of rows) {
             const key = `${row.p}|${row.c}`;
-            if (!decisions.has(key)) decisions.set(key, intersects(regionBounds(row.p, row.c), bounds));
+            if (!decisions.has(key)) {
+                const coverage = regionCoverage(row.p, row.c);
+                decisions.set(key, { coverage, intersects: intersects(coverage.box, bounds) });
+            } // SOFTM-REGION-TRANSITION 날짜:20261226 : 신설구의 미검증 읍면동 경계는 후보 제외에 사용하지 않음
             const point = coordFor(row);
             const known = point && Number.isFinite(point.lat) && Number.isFinite(point.lng);
-            const neighborhood = known ? null : neighborhoodBounds(row);
-            if (!(known ? contains(bounds, point) : decisions.get(key) && (!neighborhood || intersects(neighborhood, bounds, neighborhoodMargin)))) continue;
+            const decision = decisions.get(key);
+            const neighborhood = known || decision.coverage.kind !== 'exact' ? null : neighborhoodBounds(row);
+            if (!(known ? contains(bounds, point) : decision.intersects && (!neighborhood || intersects(neighborhood, bounds, neighborhoodMargin)))) continue;
             candidates.push(row);
             regions.set(key, { province: row.p, city: row.c });
         }
@@ -121,6 +151,6 @@
     }
     /** SOFTM-VIEWPORT-RESOLVE END */
 
-    global.MapViewportSearch = { select, resolve, regionKey, regionBounds, rowNeighborhood, shouldTightenRegionFit };
+    global.MapViewportSearch = { select, resolve, regionKey, regionBounds, regionCoverage, rowNeighborhood, shouldTightenRegionFit };
 })(window);
 /** SOFTM-VIEWPORT-CANDIDATES END */

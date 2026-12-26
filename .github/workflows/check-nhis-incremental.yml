@@ -3,6 +3,13 @@ on:
   pull_request:
     paths:
       - 'package.json'
+      # SOFTM-REGION-TRANSITION 날짜:20261226 : 신규 지역 변경도 비수집 PR 회귀 검증으로 검증
+      - 'viewport-regions.js'
+      - 'region-bounds.js'
+      - 'region-outlines.js'
+      - 'scripts/viewport-regions.test.mjs'
+      - 'scripts/build_region_bounds.mjs'
+      - 'source-data/regions/**'
       - 'scripts/build-care-gap-map.mjs'
       - 'scripts/care-gap-map.test.mjs'
       - 'scripts/care-gap-refresh.test.mjs'
