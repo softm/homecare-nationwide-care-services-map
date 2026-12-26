@@ -48,7 +48,7 @@ export async function consultationNotification(request,env,body,action){
  return receipt(await owned(env,body));
 }
 export async function listConsultations(env){return (await sql(env.DB,'SELECT id,user_id,payload,created_at,notification_status,notification_attempts FROM consultation_requests WHERE expires_at>? ORDER BY created_at DESC LIMIT 100',now()).all()).results.map(row=>({...row,payload:JSON.parse(row.payload)}));}
-export async function cleanConsultations(env){await env.DB.batch([sql(env.DB,'DELETE FROM consultation_attempts WHERE opened_at<?',now()-90*86400),sql(env.DB,'DELETE FROM consultation_requests WHERE expires_at<=?',now()),sql(env.DB,"UPDATE consultation_requests SET notification_status='unknown',notification_updated_at=? WHERE notification_status='sending' AND notification_updated_at<?",now(),now()-300)]);}
+export async function cleanConsultations(env){await env.DB.batch([sql(env.DB,'DELETE FROM social_visits WHERE started<?',now()-90*86400),sql(env.DB,'DELETE FROM consultation_attempts WHERE opened_at<?',now()-90*86400),sql(env.DB,'DELETE FROM consultation_requests WHERE expires_at<=?',now()),sql(env.DB,"UPDATE consultation_requests SET notification_status='unknown',notification_updated_at=? WHERE notification_status='sending' AND notification_updated_at<?",now(),now()-300)]);}
 
 // Requester access is independent of the institution inbox. A signed-in owner
 // uses the authenticated session; a guest proves possession of the receipt.

@@ -38,3 +38,31 @@ test('late opening and retries do not double count, old applications still work'
  await c.call(path+'/open',{method:'POST',body:a});
  assert.equal(env.DB.db.prepare('SELECT count(*) n FROM consultation_attempts').get().n,1);
 });
+test('tagged visits are anonymous, expiring, and counted once across multiple receipts',async()=>{
+ const env=environment(),c=client(env),db=env.DB.db;
+ const url='/api/social-visits',admin='/api/admin/social-funnel?days=7';
+ const visit={id:crypto.randomUUID(),code:'ig01'};
+ const post=(url,body)=>c.call(url,{method:'POST',body});
+ assert.equal((await c.call(admin)).status,401);
+ assert.equal((await post(url,{...visit,code:'not-a-channel'})).status,400);
+ for(const code of ['ig01','yt02'])assert.equal((await post(url,{...visit,code})).status,200);
+ for(let i=0;i<2;i++){
+  const a={...attempt(),visitId:visit.id};
+  if(!i)assert.equal((await post(path+'/open',a)).status,200);
+  assert.equal((await post(path,body(a))).status,201);
+ }
+ db.prepare("UPDATE consultation_inbox SET status='completed',updated_at=?").run(now());
+ const old=crypto.randomUUID();
+ await post(url,{id:old,code:'fb02'});
+ db.prepare('UPDATE social_visits SET started=? WHERE visit_id=?').run(now()-1802,old);
+ await post(path+'/open',{...attempt(),visitId:old});
+ const user=(await c.social()).body.data.user;
+ assert.equal((await c.call(admin)).status,403);
+ db.prepare('INSERT INTO administrators(user_id,created_at) VALUES(?,?)').run(user.id,now());
+ const result=(await c.call(admin)).body.data;
+ assert.deepEqual(result.rows,[{code:'fb02',visits:1,opened:0,submitted:0,completed:0},{code:'ig01',visits:1,opened:1,submitted:1,completed:1}]);
+ assert.ok(!JSON.stringify(result).includes(visit.id));
+ db.prepare('UPDATE social_visits SET started=?').run(now()-91*86400);
+ await cleanConsultations(env);
+ assert.equal(db.prepare('SELECT count(*) n FROM social_visits').get().n,0);
+});
