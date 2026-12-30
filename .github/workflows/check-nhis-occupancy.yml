@@ -1,0 +1,28 @@
+# /** SOFTM-OCCUPANCY-CHECK START 날짜:20261231 : 현원 변경 시 기존 남은자리 색인도 함께 검증한다. */
+name: Verify published occupancy index
+on:
+  pull_request:
+    paths:
+      - 'scripts/build_nhis_vacancy_index.py'
+      - 'scripts/test_nhis_occupancy.py'
+      - 'data/nhis/vacancy-index.json.gz'
+      - '.github/workflows/check-nhis-occupancy.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 scripts/test_nhis_occupancy.py
+      - run: npm run check:vacancy
+# /** SOFTM-OCCUPANCY-CHECK END */
