@@ -1,3 +1,4 @@
+# /** SOFTM-OCCUPANCY-CHECK START 날짜:20261231 : 현원 변경 시 기존 남은자리 색인도 함께 검증한다. */
 name: Verify published occupancy index
 on:
   pull_request:
@@ -24,3 +25,4 @@ jobs:
           node-version: 22
       - run: python3 scripts/test_nhis_occupancy.py
       - run: npm run check:vacancy
+# /** SOFTM-OCCUPANCY-CHECK END */

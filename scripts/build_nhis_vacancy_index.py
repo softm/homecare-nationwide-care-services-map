@@ -6,13 +6,15 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone  # SOFTM-OCCUPANCY 날짜:20261231 : 국내 기준 수집일로 맞춘다.
 from pathlib import Path
 
+# /** SOFTM-OCCUPANCY-SCOPE START 날짜:20261231 : 급여 분류와 국내 날짜 기준을 목록과 일치시킨다. */
 from care_categories import CATEGORY_CODES
 
 KST = timezone(timedelta(hours=9))
 RESIDENTIAL = CATEGORY_CODES["daycare"] | CATEGORY_CODES["facility"] | CATEGORY_CODES["short-stay"]
+# /** SOFTM-OCCUPANCY-SCOPE END */
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +26,7 @@ def numeric(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+# /** SOFTM-OCCUPANCY START 날짜:20261231 : 잔여석으로 역산하지 않고 수집일과 양쪽 현원이 확인된 급여만 제공한다. */
 def occupied_on(code: str, detail: dict, current: dict) -> tuple[int, str] | None:
     """Count only directly reported people on a dated service snapshot."""
     if code not in RESIDENTIAL or detail.get("serviceCode") != code:
@@ -39,10 +42,11 @@ def occupied_on(code: str, detail: dict, current: dict) -> tuple[int, str] | Non
     except (AttributeError, KeyError, ValueError, OverflowError):
         return None
     return sum(figures), day
+# /** SOFTM-OCCUPANCY END */
 
 
 def build_index() -> dict[str, object]:
-    occupancy = {}
+    occupancy = {}  # SOFTM-OCCUPANCY 날짜:20261231 : 공개 현원 0명도 보존한다.
     vacant: dict[str, int | float] = {}
     complete = 0
 
@@ -55,9 +59,11 @@ def build_index() -> dict[str, object]:
         for service_code, detail in sorted((document.get("serviceDetails") or {}).items()):
             capacity = ((detail.get("sections") or {}).get("capacity") or {})
             current = capacity.get("current") or {}
+            # /** SOFTM-OCCUPANCY-INDEX START 날짜:20261231 : 기존 순회에서 기관과 급여가 일치한 현원만 담아 상세 선조회를 피한다. */
             entry = occupied_on(service_code, detail, current)
             if entry is not None and path.name == f"{institution_id}.json.gz":
                 occupancy[f"{institution_id}:{service_code}"] = list(entry)
+            # /** SOFTM-OCCUPANCY-INDEX END */
             values = (capacity.get("capacity"), current.get("male"), current.get("female"))
             if not all(numeric(value) for value in values):
                 continue
@@ -72,8 +78,7 @@ def build_index() -> dict[str, object]:
         "completeRecordCount": complete,
         "vacantRecordCount": len(vacant),
         "vacant": vacant,
-        # Optional, independent of capacity and vacancy. [headcount, collection day in Korea].
-        "occupancy": occupancy,
+        "occupancy": occupancy,  # SOFTM-OCCUPANCY 날짜:20261231 : 기존 색인에 [현원, 국내 수집일]을 선택 필드로 추가한다.
     }
 
 

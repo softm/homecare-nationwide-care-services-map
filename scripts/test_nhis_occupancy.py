@@ -1,3 +1,4 @@
+# /** SOFTM-OCCUPANCY-TEST START 날짜:20261231 : 0명과 미확인을 구분하고 급여 혼합과 수집일 오류를 방지한다. */
 """Offline tests for the optional occupancy field in the vacancy index."""
 import gzip
 import json
@@ -51,3 +52,4 @@ class OccupancyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+# /** SOFTM-OCCUPANCY-TEST END */
