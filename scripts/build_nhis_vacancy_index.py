@@ -6,7 +6,13 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from care_categories import CATEGORY_CODES
+
+KST = timezone(timedelta(hours=9))
+RESIDENTIAL = CATEGORY_CODES["daycare"] | CATEGORY_CODES["facility"] | CATEGORY_CODES["short-stay"]
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,7 +24,25 @@ def numeric(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def occupied_on(code: str, detail: dict, current: dict) -> tuple[int, str] | None:
+    """Count only directly reported people on a dated service snapshot."""
+    if code not in RESIDENTIAL or detail.get("serviceCode") != code:
+        return None
+    figures = (current.get("male"), current.get("female"))
+    if any(type(n) is not int or n < 0 for n in figures):
+        return None
+    try:
+        stamp = datetime.fromisoformat(detail["collectedAt"].replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            return None
+        day = stamp.astimezone(KST).date().isoformat()
+    except (AttributeError, KeyError, ValueError, OverflowError):
+        return None
+    return sum(figures), day
+
+
 def build_index() -> dict[str, object]:
+    occupancy = {}
     vacant: dict[str, int | float] = {}
     complete = 0
 
@@ -31,6 +55,9 @@ def build_index() -> dict[str, object]:
         for service_code, detail in sorted((document.get("serviceDetails") or {}).items()):
             capacity = ((detail.get("sections") or {}).get("capacity") or {})
             current = capacity.get("current") or {}
+            entry = occupied_on(service_code, detail, current)
+            if entry is not None and path.name == f"{institution_id}.json.gz":
+                occupancy[f"{institution_id}:{service_code}"] = list(entry)
             values = (capacity.get("capacity"), current.get("male"), current.get("female"))
             if not all(numeric(value) for value in values):
                 continue
@@ -45,6 +72,8 @@ def build_index() -> dict[str, object]:
         "completeRecordCount": complete,
         "vacantRecordCount": len(vacant),
         "vacant": vacant,
+        # Optional, independent of capacity and vacancy. [headcount, collection day in Korea].
+        "occupancy": occupancy,
     }
 
 
