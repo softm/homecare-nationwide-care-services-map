@@ -15,14 +15,21 @@ class PhotoTitleTests(unittest.TestCase):
         self.assertEqual(len(sync.parse_photos(f"<ul>{items}</ul>", 2)), 2)
 
     def test_unlimited_collection_fetches_every_source_page(self):
-        first = '<ul><li><a href="/npbs/r/a/201/selectBlbdArtiDtl.web?id=1"><img src="/npbs/attachfile/sendFileThumbnailTop.web?keyValue=ST000001"></a></li></ul><script>totalPageCount: 2</script>'
-        second = '<ul><li><a href="/npbs/r/a/201/selectBlbdArtiDtl.web?id=2"><img src="/npbs/attachfile/sendFileThumbnailTop.web?keyValue=ST000002"></a></li></ul>'
+        # /** SOFTM-PHOTO-GUARD START 날짜:20270101 : 실 응답처럼 페이지와 기관 식별자가 있는 목록으로 검증 */
+        def page(index, numbers):
+            rows = "".join(
+                f'<li><a href="/npbs/r/a/201/selectBlbdArtiDtl.web?ltcAdminSym=24119000037&blbdId=2203&artiId=A{i}">'
+                f'<img src="/npbs/attachfile/sendFileThumbnailTop.web?keyValue=ST{i}"></a></li>' for i in numbers)
+            return (f'<div class="board-img-list"><ul>{rows}</ul></div>'
+                    f'<script>var pageInfo = {{currentPageNo: {index}, recordCountPerPage: 12, totalPageCount: 2}};</script>')
+        first, second = page(1, range(1, 13)), page(2, [13])
+        # /** SOFTM-PHOTO-GUARD END */
         session = Mock()
         session.get.return_value.text = first
         session.post.return_value.text = second
         with patch.object(sync.requests, "Session", return_value=session):
             result = sync.collect_photos({"id": "24119000037"}, "B03", 0, "fixture")
-        self.assertEqual(result["count"], 2)
+        self.assertEqual(result["count"], 13)  # SOFTM-PHOTO-GUARD 날짜:20270101 : 첫 쪽 12건과 마지막 1건
         self.assertTrue(result["collectionComplete"])
         self.assertEqual((result["sourcePageCount"], result["collectedPageCount"]), (2, 2))
 

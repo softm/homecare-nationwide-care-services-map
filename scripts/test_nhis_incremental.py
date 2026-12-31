@@ -225,5 +225,140 @@ class IncrementalTests(unittest.TestCase):
         self.assertEqual(get.call_count, 1)
 
 
+# /** SOFTM-PHOTO-GUARD START 날짜:20270101 : 공단 비정상 응답이 정상본과 타 기관의 재시도를 지우지 않는지 검증 */
+class PhotoGuardTests(unittest.TestCase):
+    def setUp(self):
+        import collect_missing_nhis_photos as additional
+        self.extra = additional
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.row = candidate(OLD, codes=("B03",))
+        self.path = self.root / "photos" / OLD[:2] / f"{OLD}.json"
+        self.failures = self.root / "failures" / "photos.json"
+        sync.write_json(self.root / "catalog.json", {"institutions": [self.row]})
+        sync.write_json(self.failures, {"items": [{"id": OTHER, "scope": "photos", "message": "other"}]})
+        sync.write_json(self.path, {"id": OLD, "checkedAt": DATE, "count": 10, "photos": [{"key": str(i)} for i in range(10)]})
+        self.before = self.path.read_bytes()
+        self.session = Mock()
+        for ctx in (patch.object(sync, "DATA_ROOT", self.root), patch.object(additional, "DATA", self.root),
+                    patch.object(sync.time, "sleep"), patch.object(additional.STOP, "wait"),
+                    patch.object(sync.requests, "Session", return_value=self.session),
+                    patch.dict(sync.os.environ, DATA_GO_KR_SERVICE_KEY="", NHIS_MAX_PHOTOS_PER_INSTITUTION="all")):
+            ctx.start()
+            self.addCleanup(ctx.stop)
+
+    @staticmethod
+    def link(i):
+        return f"/npbs/r/a/201/selectBlbdArtiDtl.web?ltcAdminSym={OLD}&amp;adminPttnCd=B03&amp;blbdId=2203&amp;artiId=A{i}"
+
+    def article(self, i, key=None):
+        key = f"ST{i}" if key is None else key
+        return (f'<li><a href="{self.link(i)}"><img src="/npbs/attachfile/sendFileThumbnailTop.web?keyValue={key}"></a>'
+                f'<a href="{self.link(i)}">전경{i}</a><a href="{self.link(i)}">2026-12-30</a></li>')
+
+    def page(self, rows, page=1, total=1):
+        return (f'<form action="?ltcAdminSym={OLD}&amp;adminPttnCd=B03"></form>'
+                f'<div class="board-img-list"><ul>{rows}</ul></div>'
+                f'<script>var pageInfo = {{currentPageNo: {page}, totalPageCount : {total}, recordCountPerPage: 12}};</script>')
+
+    def collect(self, first, second="", detail=""):
+        self.session.get.side_effect = [Mock(text=first), Mock(text=detail)]
+        self.session.post.return_value = Mock(text=second)
+        return sync.collect_photos(self.row, "B03", 0, "remote")
+
+    def test_explicit_empty_only(self):
+        empty = self.page('<li><p class="none"><strong>자료가 없습니다</strong></p></li>')
+        doc = self.collect(empty)
+        self.assertTrue(doc["explicitEmpty"])
+        self.assertEqual((doc["count"], doc["articleCount"]), (0, 0))
+        for page in ("<html>서비스 점검 중</html>", self.page(""), empty.replace(OLD, OTHER),
+                     empty.replace("자료가 없습니다", "잠시 후 다시 시도"), empty.replace("totalPageCount", "unknown"),
+                     self.page(self.article(1).replace(OLD, OTHER)), self.page(self.article(1).replace("B03", "B01")),
+                     self.page(self.article(1).replace("ST1", "ST1!")), self.page(self.article(1), total=2)):
+            with self.subTest(page=page[:120]), self.assertRaises(sync.PhotoResponseError):
+                self.collect(page)
+
+    def test_no_attachment_is_still_an_article(self):
+        blank = self.article(1, "")
+        detail = f'<form action="{self.link(1)}"></form><table><tr><th>첨부</th><td> </td></tr></table>'
+        doc = self.collect(self.page(blank), detail=detail)
+        self.assertFalse(doc["explicitEmpty"])
+        self.assertEqual(doc["count"], 0)
+        self.assertEqual(doc["articlesWithoutAttachment"][0]["articleId"], "A1")
+        mixed = self.collect(self.page(blank + "".join(self.article(i) for i in range(2, 13)), total=2),
+                             self.page(self.article(13), 2, 2), detail)
+        self.assertEqual((mixed["articleCount"], mixed["count"]), (13, 12))
+        for body in ("점검", detail.replace(OLD, OTHER), detail.replace("A1", "A9"),
+                     detail.replace("<td> ", "<td><a>첨부파일</a>")):
+            with self.assertRaises(sync.PhotoResponseError):
+                self.collect(self.page(blank), detail=body)
+
+    def test_notice_or_wrong_title_identity_is_not_a_title_fallback(self):
+        first = self.page(self.article(1).replace("전경1", "전경..."))
+        for detail in ("<title>정기 점검</title>", f'<form action="{self.link(2)}"></form>'):
+            with self.assertRaises(sync.PhotoResponseError):
+                self.collect(first, detail=detail)
+        with self.assertRaises(sync.PhotoResponseError):
+            self.collect("<h1>서비스 점검</h1>" + self.page(self.article(1)))
+
+    def test_partial_update_cannot_replace_a_previous_file(self):
+        self.session.get.return_value.text = self.page(self.article(1) + self.article(2))
+        doc = sync.collect_photos(self.row, "B03", 1, "remote")
+        with self.assertRaises(sync.PhotoResponseError):
+            sync.validate_photo_replacement(self.path, doc, OLD)
+        self.assertEqual(self.before, self.path.read_bytes())
+
+    def test_repeated_missing_or_changed_pages(self):
+        rows = "".join(self.article(i) for i in range(12))
+        first = self.page(rows, total=2)
+        last = self.page(self.article(12), 2, 2)
+        self.assertEqual(self.collect(first, last)["count"], 13)
+        for second in ("", first, self.page(rows, 2, 2), self.page(self.article(12, "ST1"), 2, 2),
+                       self.page(self.article(1, "ST12"), 2, 2), self.page(rows, 2, 3),
+                       self.page(self.article(12), 3, 3), last.replace(OLD, OTHER)):
+            with self.subTest(second=second[:100]), self.assertRaises(sync.PhotoResponseError):
+                self.collect(first, second)
+
+    def run_mode(self, mode):
+        with patch.object(sync.sys, "argv", ["sync", "--mode", mode, "--scope", "photos", "--shard-count", "1"]):
+            return sync.main()
+
+    def assert_deferred(self):
+        self.assertEqual(self.path.read_bytes(), self.before)
+        self.assertEqual(set(sync.photo_failures_by_id(self.root)), {OLD, OTHER})
+
+    def test_rotation_then_retry(self):
+        self.session.get.return_value.text = "점검"
+        self.assertEqual(self.run_mode("rotation"), 0)
+        self.assert_deferred()
+        self.session.get.return_value.text = self.page(self.article(42))
+        self.assertEqual(self.run_mode("retry"), 0)
+        self.assertEqual(set(sync.photo_failures_by_id(self.root)), {OTHER})
+        self.assertEqual(sync.load_json(self.path, {})["photos"][0]["key"], "ST42")
+
+    def test_incremental_preserves_queue_and_snapshot(self):
+        sync.write_json(self.root / "checkpoints" / "incremental-pending.json",
+                        {"schemaVersion": 1, "items": {OLD: {"candidate": self.row, "needs": ["photos"], "attempts": 0}}})
+        self.session.get.return_value.text = "점검"
+        self.run_mode("incremental")
+        self.assert_deferred()
+        self.assertEqual(sync.load_json(self.root / "checkpoints" / "incremental-pending.json", {})["items"][OLD]["needs"], ["photos"])
+        self.session.get.return_value.text = self.page(self.article(9))
+        self.run_mode("incremental")
+        self.assertEqual(set(sync.photo_failures_by_id(self.root)), {OTHER})
+        self.assertEqual(sync.load_json(self.path, {})["count"], 1)
+
+    def test_additional_preserves_other_failures(self):
+        self.session.get.return_value.text = "점검"
+        self.assertEqual(self.extra.run(workers=1, refresh_capped=True), 2)
+        self.assert_deferred()
+        self.session.get.return_value.text = self.page(self.article(3))
+        self.assertEqual(self.extra.run(workers=1, refresh_capped=True), 0)
+        self.assertEqual(set(sync.photo_failures_by_id(self.root)), {OTHER})
+        self.assertEqual(sync.load_json(self.path, {})["count"], 1)
+# /** SOFTM-PHOTO-GUARD END */
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
