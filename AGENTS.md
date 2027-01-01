@@ -690,3 +690,5 @@ ZIP을 다시 만들 때 파일명 앞에 `YYYYMMDD_`를 붙인다.
 - 프로그램 재수집은 `refresh-nhis-programs.yml`을 통해 서버에서만 실행한다. `searchType`과 응답 급여 일치를 검증하고 빈 프로그램 목록을 보존한다. 로컬 재수집 결과를 운영에 푸시하지 않는다. 배치별 성공·실패는 전용 체크포인트에 기록하고 검증·Pages 공개 확인 뒤 다음 배치를 연결한다. <!-- SOFTM-PROGRAM-SERVER 날짜:20261213 -->
 
 - 가족 공유 HMAC 키 `SHARE_URL_SECRET`은 Pages 게이트웨이가 아니라 서비스 바인딩 대상 `softm-homecare-members` Worker의 Production secret이다. 설정 누락 시 소유자 GET 목록·상세는 권한·만료·중단 검증을 유지하면서 `url:null`, `urlStatus:"unavailable"`을 반환하고, POST 생성·재발급은 503으로 실패 폐쇄한다. 원문 키·토큰은 로그나 문서에 남기지 않는다. <!-- SOFTM-SHARE-METADATA-FALLBACK 날짜:20261216 : 설정 장애 중 이력 가시성과 링크 생성 fail-closed를 함께 유지 -->
+
+- NHIS 수집 원본의 신설 시군구와 경계 자료의 기준일이 다르면 원본 지명·기관기호는 보존하고, 확인된 이전 관할 또는 시도 범위로 후보를 넓혀 조회한다. 정확한 외곽선이 없으면 표시하지 않으며 미등록 지역·고유 기관 수를 검증 로그에 남긴다. 신규 시도 미확인은 검증에서 분리해 점검하고, 실패 복구 Artifact는 최신 main과 경로별 해시를 비교해 충돌이 있으면 통째로 적용하지 않는다. <!-- SOFTM-REGION-TRANSITION 날짜:20261226 : 행정구역 개편과 증분 복구에서 기존 운영 원본 보존 -->

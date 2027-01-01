@@ -23,12 +23,64 @@ const point = (lat, lng) => ({ lat: () => lat, lng: () => lng });
 const bounds = (west, south, east, north) => ({ getSW: () => point(south, west), getNE: () => point(north, east) });
 const viewport = bounds(126.550704, 37.2821996, 127.029296, 37.6473545);
 
-test('모든 유형의 원본 지역명이 시군구 인덱스에 직접 연결됨', () => {
+/** SOFTM-REGION-TRANSITION START 날짜:20261226 : 경계 갱신 지연과 데이터 손상을 구분하고 신규 시군구를 집계해 누락을 감시 */
+test('모든 유형의 원본 지역명이 실제 또는 보수적 검색 범위에 연결됨', () => {
+    const fallback = new Map(), invalid = new Set();
     for (const row of Object.values(data).flat()) {
-        const key = api.regionKey(row.p, row.c);
-        assert.ok(context.window.NATIONAL_REGION_BOUNDS.regions[key], `미등록 지역: ${key}`);
+        const coverage = api.regionCoverage(row.p, row.c);
+        if (coverage.kind === 'unbounded') invalid.add(coverage.key);
+        else if (coverage.kind !== 'exact') {
+            if (!fallback.has(coverage.key)) fallback.set(coverage.key, new Set());
+            fallback.get(coverage.key).add(row.i);
+        }
+    }
+    for (const [key, ids] of [...fallback.entries()].sort()) {
+        console.warn(`경계 갱신 필요: ${key} · 고유기관 ${ids.size}곳 · 보수적 후보 조회 유지`);
+    }
+    assert.deepEqual([...invalid].sort(), [], '미등록 시도 또는 지역 원본 손상: 전국 단위 검토 필요');
+});
+
+test('인천 신설 4개 구는 이전 관할 범위로 검색하고 실제 외곽선을 가장하지 않는다', () => {
+    const {regions} = context.window.NATIONAL_REGION_BOUNDS;
+    const {outlines} = context.window.NATIONAL_REGION_OUTLINES;
+    const crosswalk = {
+        검단구: ['서구'], 서해구: ['서구'], 제물포구: ['중구','동구'], 영종구: ['중구']
+    };
+    for (const [city, previous] of Object.entries(crosswalk)) {
+        const coverage = api.regionCoverage('인천광역시', city);
+        if (coverage.kind === 'exact') continue; // 공식 신규 원본으로 교체되면 직접 경계를 우선
+        assert.equal(coverage.kind, 'predecessor');
+        assert.equal(outlines[coverage.key], undefined);
+        for (const name of previous) {
+            const b = regions['인천광역시|' + name];
+            assert.ok(coverage.box[0] <= b[0] && coverage.box[1] <= b[1] && coverage.box[2] >= b[2] && coverage.box[3] >= b[3]);
+        }
+        const row = {i:city,p:'인천광역시',c:city,a:'미등록 법정동'};
+        const b = coverage.box, x=(b[0]+b[2])/2, y=(b[1]+b[3])/2;
+        assert.equal(api.select([row],bounds(x-.001,y-.001,x+.001,y+.001)).candidates.length,1);
+        assert.equal(api.select([row],bounds(120,30,121,31)).candidates.length,0);
+        assert.equal(api.select([row],bounds(x-.001,y-.001,x+.001,y+.001),()=>({lat:35,lng:129})).candidates.length,0);
     }
 });
+
+test('전국 신규 구·시·군은 기존 시도 범위로 보존하고 좌표가 있으면 실제 위치를 우선한다', () => {
+    for (const key of Object.keys(context.window.NATIONAL_REGION_BOUNDS.regions).filter(key=>key.endsWith('|'))) {
+        const province=key.slice(0,-1);
+        if (province === '세종특별자치시') continue;
+        const row={i:key,p:province,c:'미래신설구',r:'미래신설구 새동'};
+        const coverage=api.regionCoverage(province,row.c), b=coverage.box;
+        assert.equal(coverage.kind,'province');
+        const x=(b[0]+b[2])/2,y=(b[1]+b[3])/2,view=bounds(x-.001,y-.001,x+.001,y+.001);
+        assert.equal(api.select([row],view).candidates.length,1);
+        assert.equal(api.select([row],bounds(120,30,121,31)).candidates.length,0);
+        assert.equal(api.select([row],view,()=>({lat:30,lng:120})).candidates.length,0);
+        assert.equal(api.select([row],bounds(119,29,121,31),()=>({lat:30,lng:120})).candidates.length,1);
+    }
+    const unknown={i:'unknown-province',p:'미등록시도',c:'미래신설구'};
+    assert.equal(api.regionCoverage(unknown.p,unknown.c).kind,'unbounded');
+    assert.equal(api.select([unknown],viewport).candidates.length,1);
+});
+/** SOFTM-REGION-TRANSITION END */
 
 test('모든 시도·시군구가 사각형이 아닌 닫힌 실제 외곽선을 제공한다',()=>{
     const outlines=context.window.NATIONAL_REGION_OUTLINES.outlines;
