@@ -68,9 +68,10 @@ def priority(photo):
         return 3
     if re.search('프로그램|재활|물리치료|작업치료|인지|운동|체조', text):
         return 5
-    if re.search('외관|외부|건물전경|건물정면|외벽|시설전경|센터전경|건물전체|^건물$', text) and not re.search('내부|실내', text):
-        return 0
+    # "외벽 공사" alone is not a facility category. Apply the exterior tie-break only within that category.
     if re.search('외관|외부|건물|시설전경|센터전경|주차|정원|옥상|입구|생활실|침실|거실|휴게|내부|복도|상담실|사무실', text):
+        if re.search('외관|외부|건물전경|건물정면|외벽|시설전경|센터전경|건물전체|^건물$', text) and not re.search('내부|실내', text):
+            return 0
         return 1
     return 2
 

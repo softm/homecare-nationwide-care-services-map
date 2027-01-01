@@ -31,7 +31,7 @@ test('사진 주소는 공단 HTTPS만 허용', () => {
     assert.equal(photoUrl({url:'https://evil.test/a.jpg'}),'');
     assert.equal(photoUrl({url:'https://www.longtermcare.or.kr/npbs/image?k=1'}),'https://www.longtermcare.or.kr/npbs/image?k=1');
 });
-test('사진 요약은 모든 현재 기관과 연결되며 표본 원본 개수와 대표사진이 일치', () => {
+test('사진 요약은 모든 현재 기관과 연결되며 모든 급여의 원본 개수와 대표사진이 일치', () => {
     const manifest = JSON.parse(fs.readFileSync('data/care-photos/manifest.json'));
     const care = JSON.parse(fs.readFileSync('data/care/manifest.json'));
     for (const [type, config] of Object.entries(manifest)) {
@@ -41,11 +41,12 @@ test('사진 요약은 모든 현재 기관과 연결되며 표본 원본 개수
         if(type==='nursing-hospital'){assert.equal(config.count,0);continue;}
         assert.deepEqual(Object.keys(summaries).sort(),rows.map(row=>row.i).sort());
         assert.equal(Object.values(summaries).filter(item=>item.count>0).length,config.withPhotos);
-        for (const [id, summary] of Object.entries(summaries).filter((_,i)=>i%199===0)) {
+        const codes=new Map(rows.map(row=>[row.i,row.t.split(',')]));
+        for (const [id, summary] of Object.entries(summaries)) {
             const path=`data/nhis/photos/${id.slice(0,2)}/${id}.json`;
             if(!fs.existsSync(path)){assert.equal(summary.count,null);continue;}
             const doc=JSON.parse(fs.readFileSync(path));
-            const source=rows.find(r=>r.i===id).t.split(',').map(code=>code===doc.serviceCode||doc.verifiedServiceCodes?.includes(code)?doc:doc.byService?.[code]).find(Boolean);
+            const source=codes.get(id).map(code=>code===doc.serviceCode||doc.verifiedServiceCodes?.includes(code)?doc:doc.byService?.[code]).find(Boolean);
             if(!source){assert.equal(summary.count,null);assert.equal(summary.representative,null);continue;}
             assert.equal(summary.count,source.photos.length);
             const rank=p=>{
@@ -56,6 +57,7 @@ test('사진 요약은 모든 현재 기관과 연결되며 표본 원본 개수
             };
             const representative=[...source.photos].sort((a,b)=>rank(a)-rank(b))[0];
             assert.equal(summary.representative?.url,representative?.url);
+            assert.equal(summary.representative?.thumbnailUrl,representative?.thumbnailUrl);
             assert.equal(summary.representative?.title,representative?.title);
         }
     }

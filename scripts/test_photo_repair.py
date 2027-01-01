@@ -89,6 +89,10 @@ class OriginalTests(unittest.TestCase):
         self.assertTrue(o.needs_board(dict(self.d, collectionComplete=False)))
         self.assertTrue(o.needs_board(dict(self.d, sourcePageCount=2, collectedPageCount=2)))
 
+    def test_category_before_exterior(self):
+        choices = [{'title': title} for title in ['외벽 공사', '상담실', '건물 정면', '내부에서 본 외부']]
+        self.assertEqual([o.priority(p) for p in choices], [2, 1, 0, 1])
+
     def test_limit_and_redirect(self):
         with r.Client(4, 300) as c, patch.object(requests.Session, 'request') as request, patch.object(r.time, 'sleep'):
             request.return_value.status_code = 302

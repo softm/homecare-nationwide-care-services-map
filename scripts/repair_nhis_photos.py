@@ -109,12 +109,12 @@ def reconcile(client, doc, code):
 
 
 def desired_codes():
-    result = defaultdict(set)
+    result = defaultdict(list)
     base = ROOT.parent / 'care'
     for config in json.loads((base / 'manifest.json').read_text()).values():
         if config['source'] == 'nhis':
             for row in json.loads(gzip.decompress((base / config['file']).read_bytes())):
-                result[row['i']].add(row['t'])
+                result[row['i']].append(row['t'])
     return result
 
 
@@ -164,7 +164,7 @@ def process(client, doc, codes, failures, phase, now, target=None):
     if phase == 'boards':
         if needs_board(doc):
             attempt(doc, 'board', lambda: reconcile(client, doc, doc['serviceCode']))
-        for group in sorted(codes):
+        for group in sorted(set(codes)):
             if service_document(doc, group) is None:
                 code = group.split(',')[0]
                 attempt(doc, code, lambda: reconcile(client, doc, code))
