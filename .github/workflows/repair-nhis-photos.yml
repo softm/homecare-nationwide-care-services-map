@@ -4,10 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/repair_nhis_photos.py', '.github/workflows/repair-nhis-photos.yml']
+    paths: ['scripts/repair_nhis_photos.py']
   schedule:
     - cron: '7 0,3,6,9,12,21 * * *'
 permissions:
+  actions: read
   contents: write
   pages: write
 concurrency:
@@ -56,6 +57,15 @@ jobs:
           git rebase origin/main
           python scripts/build_care_photos.py --check
           git push origin HEAD:main
-          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" = legacy ]; then
+          # SOFTM-PHOTO-PAGES 날짜:20270101 : 자동 Pages 실행이 이미 있으면 같은 SHA를 중복 배포하지 않음
+          sha=$(git rev-parse HEAD)
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" != legacy ]; then exit 0; fi
+          for delay in 5 10 20; do
+            sleep "$delay"
+            started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&event=dynamic" \
+              --jq '[.workflow_runs[] | select(.name=="pages build and deployment" and .conclusion!="cancelled")] | length')
+            if [ "$started" -gt 0 ]; then echo "Pages already started for $sha"; exit 0; fi
+          done
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$sha" ]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
           fi
