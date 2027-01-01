@@ -1,6 +1,7 @@
 # /** SOFTM-PHOTO-INDEX START 날짜:20260910 : 사진 탐색에서 기관별 JSON 수만 개를 요청하지 않도록 재생성 가능한 요약을 제공 */
 """Build deterministic photo summaries from collected institution photos."""
 import argparse
+from original_photos import priority, service_document
 import gzip
 import hashlib
 import io
@@ -32,17 +33,20 @@ def summaries(root):
         if config["source"] == "nhis":
             for row in rows:
                 identity = row["i"]
-                if identity not in cached:
+                # /** SOFTM-PHOTO-ORIGINAL START 날짜:20270101 : 확인한 급여만 색인하고 상세와 같은 우선순위 사용 */
+                key = identity, row["t"]
+                if key not in cached:
                     path = root / "data/nhis/photos" / identity[:2] / f"{identity}.json"
-                    if not path.exists():
-                        cached[identity] = {"count": None, "representative": None}
-                    else:
-                        data = json.loads(path.read_text())
-                        photos = data.get("photos", [])
-                        representative = next((p for p in photos if p.get("isRepresentative") is True), photos[0] if photos else None)
-                        cached[identity] = {"count": len(photos), "checkedAt": data.get("checkedAt", data.get("collectedAt", "")),
-                                            "representative": {k: representative.get(k, "") for k in ("title", "url", "thumbnailUrl", "date")} if representative else None}
-                result[identity] = cached[identity]
+                    data = service_document(json.loads(path.read_text()), row["t"]) if path.exists() else None
+                    summary = {"count": None, "representative": None}
+                    if data:
+                        photos = data["photos"]
+                        cover = min(photos, key=priority, default=None)
+                        summary.update(count=len(photos), checkedAt=data.get("checkedAt", data.get("collectedAt", "")),
+                                       representative={k: cover.get(k, "") for k in ("title", "url", "thumbnailUrl", "date")} if cover else None)
+                    cached[key] = summary
+                result[identity] = cached[key]
+                # /** SOFTM-PHOTO-ORIGINAL END */
         content = encode(result)
         filename = f"{kind}.json.gz"
         outputs[filename] = deterministic_gzip(content)

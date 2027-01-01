@@ -718,7 +718,7 @@ class PhotoListParser(HTMLParser):
 def photo_record(item, key, link, page, index):
     url = PHOTO_URL.format(key=key)
     return {"key": key, "title": item.get("title", ""), "date": item.get("date", ""),
-            "category": "", "categoryContext": "전체", "thumbnailUrl": url, "url": url,
+            "category": "", "categoryContext": "전체", "thumbnailUrl": url, "url": "",  # SOFTM-PHOTO-ORIGINAL 날짜:20270101 : 목록에서는 원본 미확정
             "detailUrl": link, "page": page, "alt": item.get("title") or f"기관 등록사진 {index}"}
 
 
@@ -886,9 +886,9 @@ def fill_photo_title(session, photo):
 # /** SOFTM-PHOTO-FULL-TITLE END */
 
 
-def collect_photos(institution: dict[str, Any], service_code: str, max_photos: int, mode: str) -> dict[str, Any]:
+def collect_photos(institution: dict[str, Any], service_code: str, max_photos: int, mode: str, *, client=None, resolve_titles=True) -> dict[str, Any]:
     params = {"ltcAdminSym": institution["id"], "adminPttnCd": service_code, "aTab": "18"}
-    session = requests.Session()
+    session = client or requests.Session()
     session.headers.update({"User-Agent": "NationwideCareStaticCollector/1.0", "Accept-Language": "ko-KR,ko;q=0.9"})
     # /** SOFTM-PHOTO-GUARD START 날짜:20270101 : 모든 페이지 검증 후에만 교체 가능한 문서를 반환 */
     limit = max(0, int(max_photos or 0))
@@ -918,7 +918,7 @@ def collect_photos(institution: dict[str, Any], service_code: str, max_photos: i
     # /** SOFTM-PHOTO-GUARD END */
 
     # /** SOFTM-PHOTO-FULL-TITLE START 날짜:20260904 : 이후 사진 수집에서도 줄임표가 포함된 목록 제목을 그대로 저장하지 않도록 보완 */
-    for photo in photos:
+    for photo in photos if resolve_titles else []:
         try:
             fill_photo_title(session, photo)
         except PhotoResponseError:  # SOFTM-PHOTO-GUARD 날짜:20270101 : 오류 안내는 단순 제목 미확인과 분리
@@ -942,6 +942,12 @@ def validate_photo_replacement(path, document, key):
         raise PhotoResponseError("사진 기관기호 또는 건수 불일치")
     if not document.get("collectionComplete") and (path.exists() or not document.get("collectionLimit")):
         raise PhotoResponseError("기존 사진 보존: 제한 또는 미완료 수집")
+
+
+    # SOFTM-PHOTO-ORIGINAL 날짜:20270101 : 재수집 시 같은 게시글에서 검증한 원본과 급여 확인 기록 보존
+    if path.exists():
+        from original_photos import retain_verified
+        retain_verified(load_json(path, {}), document)
 
 
 def photo_failures_by_id(root):
