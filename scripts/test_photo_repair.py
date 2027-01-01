@@ -1,5 +1,9 @@
-# /** SOFTM-PHOTO-REPAIR START 날짜:20270101 : 응답 이상 시 보존하고 중단 후 동일 키에서 이어서 처리 */
+# /** SOFTM-PHOTO-REPAIR START 날짜:20270102 : 응답 이상 시 보존하고 중단 후 동일 키에서 이어서 처리 */
 from copy import deepcopy
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import json
 import unittest
 from unittest.mock import patch, Mock
 import requests
@@ -28,54 +32,152 @@ def detail(link=LINK, article=ARTICLE):
 
 class OriginalTests(unittest.TestCase):
     def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        patched = patch.multiple(r, ROOT=root, STATE=root / 'state.json')
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.path = root / 'photos' / '14' / (ID + '.json')
         self.p = dict(key=KEY, url=o.THUMB+KEY, thumbnailUrl=o.THUMB+KEY, title='', alt='등록사진', page=1, detailUrl=ARTICLE)
-        self.d = dict(id=ID, serviceCode='A03', count=1, photos=[self.p], sourcePageCount=1, collectedPageCount=1, collectionComplete=True)
-        self.c = Mock()
+        self.d = dict(id=ID, institutionId=ID, institutionTypeCode='A03', serviceCode='A03', count=1,
+                      photos=[self.p], sourcePageCount=1, collectedPageCount=1, collectionComplete=True)
+        self.c = Mock(reason='')
         self.jpeg = response(b'\xff\xd8\xff' + bytes(50))
+        r.nhis.write_json(self.path, self.d)
+        self.state = {'retry': {}, 'cursor': ID, 'phase': 'covers', 'sampleVerifiedAt': 'keep'}
+
+    def batch(self, mode='both', workers=1):
+        with ThreadPoolExecutor(workers) as pool:
+            pipe = r.Pipeline(self.c, self.state, pool, mode)
+            r.run(pipe, {ID: ['A03']})
+            return pipe
+
+    def saved(self):
+        return json.loads(self.path.read_bytes())
 
     def test_fail_closed(self):
-        old = deepcopy(self.d)
         for article, image in [(detail(), b''), (detail(), b'<html>maintenance</html>'),
                                (detail(LINK.replace(KEY, 'STother')), b''),
                                (detail(LINK.replace('www.longtermcare.or.kr', 'invalid.test')), b''),
                                (detail(LINK.split('&')[0]), b''), (detail(LINK + '&fileOrd=2'), b''),
                                (detail(article=ARTICLE.replace(ID, '11153000136')), b''),
-                               (detail(article=ARTICLE.replace('123', '332')), b''),
-                               (response('<h1>점검</h1>'), b'')]:
+                               (detail(article=ARTICLE.replace('123', '332')), b'')]:
+            self.state = {}
             self.c.get.side_effect = [article, response(image)]
-            with self.assertRaises(ValueError):
-                r.resolve(self.c, self.d, self.p)
-            self.assertEqual(self.d, old)
+            self.assertEqual(len(self.batch().retry), 1)
+            self.assertEqual(self.saved(), self.d)
+        self.state = {}
+        self.c.get.side_effect = [response('<h1>점검</h1>')]
+        with self.assertRaisesRegex(r.Pause, 'maintenance'):
+            self.batch()
+        self.assertEqual(self.saved(), self.d)
 
     def test_resume(self):
         self.c.get.side_effect = [detail(), r.Pause('budget')]
-        failures = {}
         with self.assertRaises(r.Pause):
-            r.process(self.c, self.d, [], failures, 'covers', 1)
-        self.assertEqual(self.p['url'], o.THUMB+KEY)
-        self.c.get.side_effect = [detail(), self.jpeg]
-        r.process(self.c, self.d, [], failures, 'covers', 2)
-        r.process(self.c, self.d, [], failures, 'remaining', 3)
-        self.assertEqual(self.c.get.call_count, 4)
-        self.assertEqual((self.p['url'], self.p['title']), (LINK, '외부사진'))
+            self.batch()
+        self.state = json.loads(r.STATE.read_bytes())
+        self.assertEqual(self.state['sampleVerifiedAt'], 'keep')
+        self.assertEqual(self.saved(), self.d)
+        self.assertEqual(len(self.state['verification']), 1)
+        self.c.get.side_effect = [self.jpeg]
+        self.batch()
+        self.batch()
+        self.assertFalse(self.state['verification'])
+        self.assertEqual(self.c.get.call_count, 3)
+        self.assertEqual(self.c.get.call_args.args[0], LINK)
+        photo = self.saved()['photos'][0]
+        self.assertEqual((photo['url'], photo['title']), (LINK, '외부사진'))
         fresh = deepcopy(self.d)
         fresh['photos'][0]['url'] = ''
-        o.retain_verified(self.d, fresh)
+        o.retain_verified(self.saved(), fresh)
         self.assertEqual(fresh['photos'][0]['url'], LINK)
 
     def test_empty_cell_needs_second_check(self):
-        old = deepcopy(self.d)
         self.c.get.side_effect = [detail(''), self.jpeg, detail(''), response(b'')]
-        failures = {}
-        r.process(self.c, self.d, [], failures, 'remaining', 1)
-        self.assertEqual(self.d, old)
-        self.assertEqual(len(failures), 1)
-        r.process(self.c, self.d, [], failures, 'remaining', 10000)
-        self.assertFalse(failures)
+        retry = self.batch().retry
+        self.assertEqual(self.saved(), self.d)
+        self.assertEqual(len(retry), 1)
+        next(iter(retry.values()))['next'] = 0
+        self.batch()
+        self.assertFalse(retry)
+        saved = self.saved()
+        self.assertEqual(saved['count'], 0)
+        self.assertEqual(saved['articlesWithoutAttachment'][0]['key'], KEY)
+        o.retain_verified(saved, self.d)
         self.assertEqual(self.d['count'], 0)
-        self.assertEqual(self.d['articlesWithoutAttachment'][0]['key'], KEY)
-        o.retain_verified(self.d, old)
-        self.assertEqual(old['count'], 0)
+
+    def test_separate_and_tampered(self):
+        self.c.get.side_effect = [detail()]
+        self.batch('extract')
+        self.assertEqual(self.saved(), self.d)
+        self.assertEqual(self.c.get.call_count, 1)
+        item = next(iter(self.state['verification'].values()))
+        item['url'] = 'https://example.org/other'
+        self.batch('verify')
+        self.assertEqual(self.c.get.call_count, 1)
+        self.assertFalse(self.state['verification'])
+        self.c.get.side_effect = [detail(), self.jpeg]
+        self.batch('extract')
+        self.batch('verify')
+        self.assertEqual(self.saved()['photos'][0]['url'], LINK)
+
+    def test_retry_verification_only(self):
+        self.c.get.side_effect = [detail(), requests.Timeout(), self.jpeg]
+        pipe = self.batch()
+        self.assertEqual(len(pipe.retry), 1)
+        self.batch()
+        self.assertEqual(self.c.get.call_count, 2)
+        next(iter(pipe.retry.values()))['next'] = 0
+        self.batch()
+        self.assertEqual(self.c.get.call_count, 3)
+        self.assertFalse(pipe.retry)
+        self.assertEqual(self.saved()['photos'][0]['url'], LINK)
+
+    def test_same_article_only(self):
+        self.p['url'] = LINK
+        other = deepcopy(self.d)
+        self.d['byService'] = {'G31': other}
+        other.update(serviceCode='G31', institutionTypeCode='G31')
+        target = other['photos'][0]
+        target['url'] = ''
+        target['detailUrl'] = ARTICLE.replace('A03', 'G31').replace('123', '999')
+        self.assertEqual(r.reuse(self.d, {}), 0)
+        target['detailUrl'] = ARTICLE.replace('A03', 'G31')
+        self.assertEqual(r.reuse(self.d, {}), 1)
+        self.assertEqual(target['url'], LINK)
+        self.assertEqual(r.reuse(self.d, {}), 0)
+
+    def test_shared_budget_and_pause(self):
+        with r.Client(5, 30, 0) as c, patch.object(requests.Session, 'request') as request:
+            request.return_value = self.jpeg
+            with ThreadPoolExecutor(10) as pool:
+                values = list(pool.map(lambda _: r.attempt(c, r.image_prefix, LINK), range(60)))
+            self.assertEqual(c.calls, 5)
+            self.assertEqual(request.call_count, 5)
+            self.assertEqual(values.count(True), 5)
+        with r.Client(12, 30, 0) as c, patch.object(requests.Session, 'request') as request:
+            request.return_value.status_code = 429
+            for _ in range(3):
+                with self.assertRaisesRegex(r.Pause, 'rate-limited'):
+                    c.get(LINK)
+            self.assertEqual(request.call_count, 1)
+
+    def test_policy_and_sessions(self):
+        with patch.object(requests, 'get', return_value=response('User-agent:*\nDisallow:/\n')):
+            with self.assertRaisesRegex(r.Pause, 'policy-disallow'):
+                r.policy()
+        with patch.object(requests, 'get', return_value=response('User-agent: *\nAllow: /\n')):
+            rules = r.policy()
+        with r.Client(3, 30, 0, rules) as c, patch.object(requests.Session, 'request', autospec=True) as request:
+            request.return_value.status_code = 200
+            c.get(ARTICLE)
+            c.get(LINK)
+            c.get(ARTICLE)
+            a, b, again = [call.args[0] for call in request.call_args_list]
+            self.assertIs(a, again)
+            self.assertIsNot(a, b)
 
     def test_match_service(self):
         self.assertIsNone(o.service_document(self.d, 'B03'))
@@ -94,7 +196,7 @@ class OriginalTests(unittest.TestCase):
         self.assertEqual([o.priority(p) for p in choices], [2, 1, 0, 1])
 
     def test_limit_and_redirect(self):
-        with r.Client(4, 300) as c, patch.object(requests.Session, 'request') as request, patch.object(r.time, 'sleep'):
+        with r.Client(4, 300, 0) as c, patch.object(requests.Session, 'request') as request:
             request.return_value.status_code = 302
             request.return_value.headers = {'Location': 'https://elsewhere.test'}
             with self.assertRaises(ValueError):
