@@ -1,0 +1,61 @@
+# SOFTM-PHOTO-REPAIR 날짜:20270101 : 기존 정적 수집과 겹치지 않는 저속 단일 작업
+name: NHIS photo originals
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/repair_nhis_photos.py', '.github/workflows/repair-nhis-photos.yml']
+  schedule:
+    - cron: '7 0,3,6,9,12,21 * * *'
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: nhis-static-refresh
+  cancel-in-progress: false
+jobs:
+  photos:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 155
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python -m pip install -r requirements.txt
+      - name: Resume verified originals
+        run: |
+          python scripts/test_photo_repair.py
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            python -u scripts/repair_nhis_photos.py --requests 12 --seconds 120
+          else
+            python -u scripts/repair_nhis_photos.py --requests 2800 --seconds 7500
+          fi
+          cat data/nhis/checkpoints/photo-originals.json | python -c 'import json,sys; s=json.load(sys.stdin); print(s["status"], s["totals"], "retry", len(s["retry"]))' >> "$GITHUB_STEP_SUMMARY"
+      - name: Validate and publish photo metadata and index together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data/nhis/photos data/nhis/checkpoints/photo-originals.json
+          if git diff --cached --quiet; then exit 0; fi
+          python scripts/build_care_photos.py
+          python scripts/validate_nhis_static.py
+          node --test scripts/care-photos.test.mjs
+          git add data/care-photos
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "$(TZ=Asia/Seoul date +%Y%m%d)_nhis_photo_originals"
+          git fetch origin main
+          git rebase origin/main
+          python scripts/build_care_photos.py --check
+          git push origin HEAD:main
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" = legacy ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+          fi

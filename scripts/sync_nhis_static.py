@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import parse_qs, urljoin, urlsplit  # SOFTM-PHOTO-GUARD 날짜:20270101 : 공단 식별자를 쿼리 단위로 대조
 
 import openpyxl
 import requests
@@ -646,80 +646,194 @@ def evaluation_rows(path: Path | None = None) -> dict[str, Any]:
     # /** SOFTM-EVALUATION-HISTORY END */
 
 
+# /** SOFTM-PHOTO-GUARD START 날짜:20270101 : 공단 게시글과 사진 키를 별개로 검증해 오류 화면의 정상본 교체 방지 */
+class PhotoResponseError(ValueError):
+    """검증할 수 없는 응답은 저장하지 않고 기관 단위로 재시도한다."""
+
+
 class PhotoListParser(HTMLParser):
-    """공단 사진 목록의 공개 메타데이터만 읽고 본문·바이너리는 저장하지 않는다."""
-
-    def __init__(self):
+    def __init__(self, *, board_only=False):
         super().__init__()
-        self.in_item = False
-        self.item_depth = 0
-        self.current: dict[str, str] = {}
-        self.link = ""
-        self.text_parts: list[str] = []
-        self.items: list[dict[str, str]] = []
+        self.board_only = board_only
+        self.depth = self.boards = 0
+        self.current = None
+        self.items = []
+        self.identities = []
+        self.link = False
+        self.parts = []
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        values = dict(attrs)
-        if tag == "li" and not self.in_item:
-            self.in_item, self.item_depth, self.current = True, 1, {}
-            return
-        if not self.in_item:
+    def handle_starttag(self, tag, attrs):
+        values = {k: v or "" for k, v in attrs}
+        if tag == "form":
+            self.identities.append(parse_qs(urlsplit(values.get("action", "")).query))
+        if tag == "input" and values.get("name") in ("ltcAdminSym", "adminPttnCd") and values.get("value"):
+            self.identities.append({values["name"]: [values["value"]]})
+        if tag == "div":
+            if "board-img-list" in values.get("class", "").split():
+                self.boards += 1
+                self.depth = 1
+            elif self.depth:
+                self.depth += 1
+        if self.board_only and not self.depth:
             return
         if tag == "li":
-            self.item_depth += 1
+            if self.current is not None:
+                raise PhotoResponseError("사진 게시글 경계 오류")
+            self.current = {"text": [], "links": set(), "sources": []}
+        if self.current is None:
+            return
         if tag == "a":
-            self.link = values.get("href") or ""
-            self.text_parts = []
-            if self.link and "selectBlbdArtiDtl.web" in self.link:
-                self.current.setdefault("detailUrl", urljoin(PHOTO_PAGE, self.link))
+            href = values.get("href", "")
+            self.link = "selectBlbdArtiDtl.web" in href
+            self.parts = []
+            if self.link:
+                self.current["links"].add(urljoin(PHOTO_PAGE, href))
         if tag == "img":
-            source = values.get("src") or ""
-            match = re.search(r"sendFileThumbnailTop\.web\?keyValue=([A-Za-z0-9_-]+)", source, re.I)
-            if match:
-                key = match.group(1)
-                self.current.update({"key": key, "thumbnailUrl": PHOTO_URL.format(key=key), "url": PHOTO_URL.format(key=key)})
+            self.current["sources"].append(values.get("src", ""))
 
-    def handle_data(self, data: str) -> None:
-        if self.in_item and self.link:
-            self.text_parts.append(data)
+    def handle_data(self, data):
+        if self.current is not None:
+            self.current["text"].append(data)
+            if self.link:
+                self.parts.append(data)
 
-    def handle_endtag(self, tag: str) -> None:
-        if not self.in_item:
+    def handle_endtag(self, tag):
+        if tag == "div" and self.depth:
+            self.depth -= 1
+        if self.current is None:
             return
         if tag == "a" and self.link:
-            value = clean(" ".join(self.text_parts))
-            if value:
-                if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-                    self.current["date"] = value
-                elif self.link and "selectBlbdArtiDtl.web" in self.link and not self.current.get("title"):
-                    self.current["title"] = value
-            self.link, self.text_parts = "", []
+            value = clean(" ".join(self.parts))
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                self.current["date"] = value
+            elif value:
+                self.current.setdefault("title", value)
+            self.link = False
         if tag == "li":
-            self.item_depth -= 1
-            if self.item_depth == 0:
-                if self.current.get("key"):
-                    self.items.append(self.current)
-                self.in_item, self.current = False, {}
+            self.items.append(self.current)
+            self.current = None
+            self.link = False
 
 
-def parse_photos(page_html: str, max_photos: int = 0, page_number: int = 1) -> list[dict[str, str | int]]:
+def photo_record(item, key, link, page, index):
+    url = PHOTO_URL.format(key=key)
+    return {"key": key, "title": item.get("title", ""), "date": item.get("date", ""),
+            "category": "", "categoryContext": "전체", "thumbnailUrl": url, "url": "",  # SOFTM-PHOTO-ORIGINAL 날짜:20270101 : 목록에서는 원본 미확정
+            "detailUrl": link, "page": page, "alt": item.get("title") or f"기관 등록사진 {index}"}
+
+
+def parse_photos(page_html, max_photos=0, page_number=1):
+    """기존 목록 조각 파싱용. 원격 수집은 아래의 페이지 단위 검증을 거친다."""
     parser = PhotoListParser()
     parser.feed(page_html)
-    photos: list[dict[str, str | int]] = []
-    seen: set[str] = set()
+    photos = {}
     for item in parser.items:
-        key = item["key"]
-        if key in seen:
+        for source in item["sources"]:
+            match = re.search(r"sendFileThumbnailTop\.web\?keyValue=([A-Za-z0-9_-]+)", source, re.I)
+            if match and match[1] not in photos:
+                photos[match[1]] = photo_record(item, match[1], next(iter(item["links"]), ""), page_number, len(photos)+1)
+                if max_photos > 0 and len(photos) >= max_photos:
+                    return list(photos.values())
+    return list(photos.values())
+
+
+def check_photo_identity(fields, params):
+    for name in ("ltcAdminSym", "adminPttnCd"):
+        if name in params and name in fields and fields[name] != [params[name]]:
+            raise PhotoResponseError(f"사진 기관 또는 급여 불일치: {name}")
+
+
+def reject_photo_notice(body):
+    if re.search(r"<(?:title|h1|h2)\b[^>]*>[^<]*(?:점검|서비스\s*중단|접속\s*제한|maintenance)", body, re.I):
+        raise PhotoResponseError("공단 사진 점검 또는 접속 제한 안내")
+
+
+def photo_page(body, params, page, expected_total, seen_articles, seen_keys):
+    reject_photo_notice(body)
+    parser = PhotoListParser(board_only=True)
+    parser.feed(body)
+    parser.close()
+    if parser.boards != 1 or parser.depth or parser.current is not None or not parser.items:
+        raise PhotoResponseError(f"사진 {page}쪽 목록 구조 오류 또는 점검 화면")
+    for fields in parser.identities:
+        check_photo_identity(fields, params)
+    info = re.findall(r"\bpageInfo\s*=\s*\{([^{}]*)\}", body)
+    if len(info) != 1:
+        raise PhotoResponseError("사진 페이지 정보 누락")
+
+    def number(name):
+        hits = re.findall(rf"\b{name}\s*:\s*(\d+)\s*(?=,|$)", info[0])
+        if len(hits) != 1 or int(hits[0]) < 1:
+            raise PhotoResponseError(f"사진 페이지 정보 오류: {name}")
+        return int(hits[0])
+
+    total = number("totalPageCount")
+    if number("currentPageNo") != page or total < page or expected_total not in (None, total):
+        raise PhotoResponseError(f"사진 {page}쪽 누락·반복 또는 전체 쪽수 변경")
+    size = number("recordCountPerPage")
+    if size != 12 or len(parser.items) > size or (page < total and len(parser.items) != size):
+        raise PhotoResponseError(f"사진 {page}쪽 게시글 수 불일치")
+    photos, missing = [], []
+    for item in parser.items:
+        if not item["links"] and not item["sources"] and clean(" ".join(item["text"])).rstrip(".") == "자료가 없습니다":
+            if total != 1 or len(parser.items) != 1 or not any(
+                f.get("ltcAdminSym") == [params["ltcAdminSym"]] for f in parser.identities
+            ):
+                raise PhotoResponseError("사진 없음 안내의 기관 또는 페이지 확인 불가")
+            return total, [], []
+        if len(item["links"]) != 1:
+            raise PhotoResponseError(f"사진 {page}쪽 게시글 링크 누락 또는 불일치")
+        link, = item["links"]
+        if link.split("?", 1)[0] != urljoin(PHOTO_PAGE, "selectBlbdArtiDtl.web"):
+            raise PhotoResponseError("공단 사진 게시글 주소 불일치")
+        fields = parse_qs(urlsplit(link).query, keep_blank_values=True)
+        check_photo_identity(fields, params)
+        articles = fields.get("artiId", [])
+        if not fields.get("ltcAdminSym") or fields.get("blbdId") != ["2203"] or len(articles) != 1 or not articles[0]:
+            raise PhotoResponseError("사진 게시글 식별 정보 누락")
+        article = articles[0]
+        if article in seen_articles:
+            raise PhotoResponseError(f"사진 {page}쪽 게시글 반복")
+        seen_articles.add(article)
+        if len(item["sources"]) != 1:
+            raise PhotoResponseError("사진 썸네일 구조 불명")
+        src = urlsplit(item["sources"][0])
+        keys = parse_qs(src.query, keep_blank_values=True).get("keyValue", [])
+        if not src.path.endswith("/sendFileThumbnailTop.web") or len(keys) != 1:
+            raise PhotoResponseError("사진 썸네일 키 형식 불명")
+        key = keys[0]
+        if not key:
+            missing.append({"articleId": article, "detailUrl": link, "page": page})
             continue
-        seen.add(key)
-        photos.append({
-            "key": key, "title": item.get("title", ""), "date": item.get("date", ""),
-            "category": "", "categoryContext": "전체", "thumbnailUrl": item["thumbnailUrl"], "url": item["url"],
-            "detailUrl": item.get("detailUrl", ""), "page": page_number, "alt": item.get("title") or f"기관 등록사진 {len(photos) + 1}",
-        })
-        if max_photos > 0 and len(photos) >= max_photos:
-            break
-    return photos
+        if not re.fullmatch(r"[\w-]+", key, re.ASCII) or key in seen_keys:
+            raise PhotoResponseError(f"사진 {page}쪽 키 오류 또는 반복")
+        seen_keys.add(key)
+        photos.append(photo_record(item, key, link, page, len(photos)+1))
+    return total, photos, missing
+
+
+def check_article(body, item, params):
+    reject_photo_notice(body)
+    parser = PhotoListParser(board_only=True)
+    parser.feed(body)
+    for fields in parser.identities:
+        check_photo_identity(fields, params)
+        if "artiId" in fields and fields["artiId"] != [item["articleId"]]:
+            raise PhotoResponseError("사진 상세 게시글 번호 불일치")
+    if not any(f.get("artiId") == [item["articleId"]] and f.get("ltcAdminSym") == [params["ltcAdminSym"]]
+               for f in parser.identities):
+        raise PhotoResponseError("사진 상세 기관·게시글 확인 불가")
+
+
+def confirm_no_attachment(session, item, params):
+    time.sleep(random.uniform(0.15, 0.45))
+    response = session.get(item["detailUrl"], timeout=(8, 25))
+    response.raise_for_status()
+    check_article(response.text, item, params)
+    cells = re.findall(r"<th\b[^>]*>\s*첨부\s*</th>\s*<td\b[^>]*>(.*?)</td>", response.text, re.S | re.I)
+    if len(cells) != 1 or html.unescape(cells[0]).strip():
+        raise PhotoResponseError("썸네일 없는 게시글의 첨부 상태 확인 불가")
+# /** SOFTM-PHOTO-GUARD END */
 
 
 # /** SOFTM-PHOTO-FULL-TITLE START 날짜:20260904 : 공단 목록에서 이미 잘린 제목은 사진 게시글의 원래 제목으로 보완 */
@@ -756,6 +870,12 @@ def fill_photo_title(session, photo):
         return
     response = session.get(photo["detailUrl"], timeout=(8, 25))
     response.raise_for_status()
+    # /** SOFTM-PHOTO-GUARD START 날짜:20270101 : 줄임 제목을 복구할 때도 다른 기관·게시글 응답 차단 */
+    fields = parse_qs(urlsplit(photo["detailUrl"]).query)
+    if fields.get("artiId") and fields.get("ltcAdminSym"):
+        params = {k: fields[k][0] for k in ("ltcAdminSym", "adminPttnCd") if k in fields}
+        check_article(response.text, {"articleId": fields["artiId"][0]}, params)
+    # /** SOFTM-PHOTO-GUARD END */
     parser = PhotoTitleParser()
     parser.feed(response.text)
     title = clean("".join(parser.parts))
@@ -766,46 +886,74 @@ def fill_photo_title(session, photo):
 # /** SOFTM-PHOTO-FULL-TITLE END */
 
 
-def collect_photos(institution: dict[str, Any], service_code: str, max_photos: int, mode: str) -> dict[str, Any]:
+def collect_photos(institution: dict[str, Any], service_code: str, max_photos: int, mode: str, *, client=None, resolve_titles=True) -> dict[str, Any]:
     params = {"ltcAdminSym": institution["id"], "adminPttnCd": service_code, "aTab": "18"}
-    session = requests.Session()
+    session = client or requests.Session()
     session.headers.update({"User-Agent": "NationwideCareStaticCollector/1.0", "Accept-Language": "ko-KR,ko;q=0.9"})
-    response = session.get(PHOTO_PAGE, params=params, timeout=(8, 25))
-    response.raise_for_status()
-    # /** SOFTM-NHIS-ALL-PHOTOS START 날짜:20261205 : 0은 제한 없음으로 해석하고 공단 사진의 마지막 페이지까지 수집 */
+    # /** SOFTM-PHOTO-GUARD START 날짜:20270101 : 모든 페이지 검증 후에만 교체 가능한 문서를 반환 */
     limit = max(0, int(max_photos or 0))
-    first_page = parse_photos(response.text, 0, 1)
-    photos = first_page[:limit] if limit else first_page
-    truncated = bool(limit and len(first_page) > limit)
-    total_match = re.search(r"totalPageCount:\s*(\d+)", response.text)
-    total_pages = int(total_match.group(1)) if total_match else 1
-    page_number = 2
-    while not truncated and (not limit or len(photos) < limit) and page_number <= total_pages:
-        page_response = session.post(PHOTO_PAGE, data={
-            **params, "blbdId": "2203", "rcdCnt": "12", "artiCtgryVl": "", "pgmId": "npra201t18s",
-            "pageInfo.pageSize": "10", "pageInfo.recordCountPerPage": "12", "pageInfo.currentPageNo": str(page_number),
-        }, timeout=(8, 25))
-        page_response.raise_for_status()
-        existing_keys = {photo["key"] for photo in photos}
-        page_photos = [photo for photo in parse_photos(page_response.text, 0, page_number) if photo["key"] not in existing_keys]
-        if limit:
-            remaining = limit - len(photos)
-            truncated = len(page_photos) > remaining
-            page_photos = page_photos[:remaining]
-        photos.extend(page_photos)
-        page_number += 1
-        time.sleep(random.uniform(0.15, 0.45))
+    photos, missing = [], []
+    articles, keys = set(), set()
+    page, total = 1, None
+    while True:
+        if page == 1:
+            response = session.get(PHOTO_PAGE, params=params, timeout=(8, 25))
+        else:
+            time.sleep(random.uniform(0.15, 0.45))
+            response = session.post(PHOTO_PAGE, data={
+                **params, "blbdId": "2203", "rcdCnt": "12", "artiCtgryVl": "", "pgmId": "npra201t18s",
+                "pageInfo.pageSize": "10", "pageInfo.recordCountPerPage": "12", "pageInfo.currentPageNo": str(page),
+            }, timeout=(8, 25))
+        response.raise_for_status()
+        total, records, blank = photo_page(response.text, params, page, total, articles, keys)
+        photos.extend(records)
+        missing.extend(blank)
+        if page == total or (limit and len(photos) >= limit):
+            break
+        page += 1
+    for item in missing:
+        confirm_no_attachment(session, item, params)
+    if limit:
+        photos = photos[:limit]
+    # /** SOFTM-PHOTO-GUARD END */
+
     # /** SOFTM-PHOTO-FULL-TITLE START 날짜:20260904 : 이후 사진 수집에서도 줄임표가 포함된 목록 제목을 그대로 저장하지 않도록 보완 */
-    for photo in photos:
+    for photo in photos if resolve_titles else []:
         try:
             fill_photo_title(session, photo)
+        except PhotoResponseError:  # SOFTM-PHOTO-GUARD 날짜:20270101 : 오류 안내는 단순 제목 미확인과 분리
+            raise
         except ValueError:
             photo["titleStatus"] = "unavailable"
     # /** SOFTM-PHOTO-FULL-TITLE END */
     checked_at = now_iso()
-    collection_complete = not truncated and page_number > total_pages
-    return {"schemaVersion": SCHEMA_VERSION, "institutionId": institution["id"], "id": institution["id"], "institutionTypeCode": service_code, "serviceCode": service_code, "checkedAt": checked_at, "collectedAt": checked_at, "mode": mode, "categoryContext": "전체", "collectionComplete": collection_complete, "collectionLimit": limit or None, "sourcePageCount": total_pages, "collectedPageCount": min(total_pages, max(0, page_number - 1)), "photos": photos, "count": len(photos), "source": "longtermcare.or.kr public photo page"}
-    # /** SOFTM-NHIS-ALL-PHOTOS END */
+    # /** SOFTM-PHOTO-GUARD START 날짜:20270101 : 빈 목록과 첨부 없는 게시글을 구분하고 제한 수집은 완료로 승격하지 않음 */
+    return {"schemaVersion": SCHEMA_VERSION, "institutionId": institution["id"], "id": institution["id"],
+            "institutionTypeCode": service_code, "serviceCode": service_code, "checkedAt": checked_at,
+            "collectedAt": checked_at, "mode": mode, "categoryContext": "전체",
+            "collectionComplete": not limit and page == total, "collectionLimit": limit or None,
+            "sourcePageCount": total, "collectedPageCount": page,
+            "explicitEmpty": not articles, "articleCount": len(articles), "articlesWithoutAttachment": missing,
+            "photos": photos, "count": len(photos), "source": "longtermcare.or.kr public photo page"}
+
+
+def validate_photo_replacement(path, document, key):
+    if document.get("id") != key or document.get("count") != len(document.get("photos", [])):
+        raise PhotoResponseError("사진 기관기호 또는 건수 불일치")
+    if not document.get("collectionComplete") and (path.exists() or not document.get("collectionLimit")):
+        raise PhotoResponseError("기존 사진 보존: 제한 또는 미완료 수집")
+
+
+    # SOFTM-PHOTO-ORIGINAL 날짜:20270101 : 재수집 시 같은 게시글에서 검증한 원본과 급여 확인 기록 보존
+    if path.exists():
+        from original_photos import retain_verified
+        retain_verified(load_json(path, {}), document)
+
+
+def photo_failures_by_id(root):
+    previous = load_json(root / "failures" / "photos.json", {"items": []})
+    return {item["id"]: item for item in previous["items"]}
+# /** SOFTM-PHOTO-GUARD END */
 
 
 def select_institutions(args: argparse.Namespace, catalog: list[dict[str, Any]], changed_ids: set[str]) -> list[dict[str, Any]]:
@@ -1112,9 +1260,7 @@ def run_incremental(args, scopes, client, old_document, evaluations_document, ge
                 if photo.get("id") != key or (not limit and not photo.get("collectionComplete")):
                     raise RuntimeError("사진 수집 미완료")
                 path = DATA_ROOT / "photos" / key[:2] / f"{key}.json"
-                old_photo = load_json(path, {})
-                if old_photo.get("collectionComplete") and not photo.get("collectionComplete"):
-                    raise RuntimeError("기존 전체사진 보존: 미완료 응답")
+                validate_photo_replacement(path, photo, key)  # SOFTM-PHOTO-GUARD 날짜:20270101 : 증분 갱신에도 동일한 정상본 보존 기준 적용
                 write_json(path, photo)
                 needs.remove("photos")
                 photo_success += 1
@@ -1262,6 +1408,7 @@ def main() -> int:
     failures: list[dict[str, str]] = []
     detail_success = photo_success = 0
     detail_updated = photo_updated = unchanged_count = processed_count = 0
+    photo_retries = photo_failures_by_id(DATA_ROOT) if "photos" in scopes else {}  # SOFTM-PHOTO-RETRY 날짜:20270101 : 다른 샤드의 미해결 건 보존
     last_processed_id = checkpoint_state.get("lastId", "")
     budget_exhausted = False
     for index, institution in enumerate(targets, 1):
@@ -1308,7 +1455,11 @@ def main() -> int:
                     failures.append({"id": institution["id"], "scope": "details", "message": str(error)[:300]})
         if "photos" in scopes:
             path = DATA_ROOT / "photos" / shard / f"{institution['id']}.json"
-            if path.exists() and not args.force and args.mode not in {"rotation", "full"} and institution["id"] not in changed_ids:
+            # /** SOFTM-PHOTO-RETRY START 날짜:20270101 : 기존 파일이 있어도 미해결 건은 갱신 */
+            can_skip = (path.exists() and not args.force and args.mode not in {"rotation", "full"}
+                        and institution["id"] not in changed_ids and institution["id"] not in photo_retries)
+            # /** SOFTM-PHOTO-RETRY END */
+            if can_skip:
                 photo_success += 1
                 unchanged_count += 1
             else:
@@ -1317,7 +1468,12 @@ def main() -> int:
                     raw_photo_limit = os.getenv("NHIS_MAX_PHOTOS_PER_INSTITUTION", "all").strip().lower()
                     max_photos = 0 if raw_photo_limit in {"", "0", "all", "unlimited"} else max(1, int(raw_photo_limit))
                     photo_mode = os.getenv("NHIS_PHOTO_MODE", "remote").strip().lower()
-                    write_json(path, collect_photos(institution, service_code, max_photos, photo_mode))
+                    # /** SOFTM-PHOTO-RETRY START 날짜:20270101 : 실제 저장에 성공한 기관만 재시도 해제 */
+                    photo = collect_photos(institution, service_code, max_photos, photo_mode)
+                    validate_photo_replacement(path, photo, institution["id"])
+                    write_json(path, photo)
+                    photo_retries.pop(institution["id"], None)
+                    # /** SOFTM-PHOTO-RETRY END */
                     photo_success += 1
                     photo_updated += 1
                     time.sleep(random.uniform(0.15, 0.45))
@@ -1332,13 +1488,18 @@ def main() -> int:
     save_checkpoint(checkpoint_path, args, checkpoint_state, processed_count, last_processed_id, client.calls, shard_completed)
 
     detail_failures = [item for item in failures if item["scope"] == "details"]
-    photo_failures = [item for item in failures if item["scope"] == "photos"]
+    photo_retries.update({item["id"]: item for item in failures if item["scope"] == "photos"})  # SOFTM-PHOTO-RETRY 날짜:20270101 : 이번 실패만 병합
     if "details" in scopes:
         write_json(DATA_ROOT / "failures" / "details.json", {"schemaVersion": SCHEMA_VERSION, "generatedAt": generated_at, "items": detail_failures})
     if "photos" in scopes:
-        write_json(DATA_ROOT / "failures" / "photos.json", {"schemaVersion": SCHEMA_VERSION, "generatedAt": generated_at, "items": photo_failures})
+        write_json(DATA_ROOT / "failures" / "photos.json", {"schemaVersion": SCHEMA_VERSION, "generatedAt": generated_at, "items": list(photo_retries.values())})  # SOFTM-PHOTO-RETRY 날짜:20270101 : 누적 실패 보존
     stats = {"mode": args.mode, "scope": sorted(scopes), "targets": len(targets), "processed": processed_count, "detailSuccess": detail_success, "photoSuccess": photo_success, "updated": detail_updated + photo_updated, "unchanged": unchanged_count, "failures": len(failures), "apiCalls": client.calls, "shardIndex": args.shard_index, "shardCount": args.shard_count}
     finalize_manifest(args, catalog, generated_at, checkpoint_state, stats)
+    # /** SOFTM-PHOTO-RETRY START 날짜:20270101 : 순환 사진이 전부 보류되어도 검증과 재시도 목록 저장 단계까지 진행 */
+    if args.mode == "rotation" and failures and all(item["scope"] == "photos" for item in failures):
+        print(f"사진 재시도 대기 {len(failures)}건 · 기존 사진 유지", file=sys.stderr)
+        return 0
+    # /** SOFTM-PHOTO-RETRY END */
     return 1 if failures and not (detail_success or photo_success) else 0
 
 

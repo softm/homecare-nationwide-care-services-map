@@ -8,6 +8,11 @@ on:
       - 'scripts/care-gap-refresh.test.mjs'
       - 'scripts/sync_nhis_static.py'
       - 'scripts/test_nhis_incremental.py'
+      - 'scripts/original_photos.py'
+      - 'scripts/repair_nhis_photos.py'
+      - 'scripts/test_photo_repair.py'
+      - 'scripts/build_care_photos.py'
+      - '.github/workflows/repair-nhis-photos.yml'
       - '.github/workflows/refresh-nhis-static.yml'
       - '.github/workflows/check-nhis-incremental.yml'
 permissions:
@@ -33,6 +38,8 @@ jobs:
         run: |
           python -m py_compile scripts/sync_nhis_static.py
           python scripts/test_nhis_incremental.py
+          python scripts/photo_titles.test.py
+          python scripts/test_photo_repair.py
       - name: Offline generated-data pipeline regression (no collection or deployment)
         env:
           DATA_GO_KR_SERVICE_KEY: ''

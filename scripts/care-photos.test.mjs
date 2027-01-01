@@ -44,8 +44,18 @@ test('사진 요약은 모든 현재 기관과 연결되며 표본 원본 개수
         for (const [id, summary] of Object.entries(summaries).filter((_,i)=>i%199===0)) {
             const path=`data/nhis/photos/${id.slice(0,2)}/${id}.json`;
             if(!fs.existsSync(path)){assert.equal(summary.count,null);continue;}
-            const source=JSON.parse(fs.readFileSync(path));assert.equal(summary.count,source.photos.length);
-            const representative=source.photos.find(photo=>photo.isRepresentative===true)||source.photos[0];
+            const doc=JSON.parse(fs.readFileSync(path));
+            const source=rows.find(r=>r.i===id).t.split(',').map(code=>code===doc.serviceCode||doc.verifiedServiceCodes?.includes(code)?doc:doc.byService?.[code]).find(Boolean);
+            if(!source){assert.equal(summary.count,null);assert.equal(summary.representative,null);continue;}
+            assert.equal(summary.count,source.photos.length);
+            const rank=p=>{
+                if(p.isInstitutionCover)return -1;
+                const title=p.title||p.alt||'',group=classify(title),text=title.replace(/\s+/g,'');
+                if(['외관','생활공간'].includes(group))return /외관|외부|건물전경|건물정면|외벽|시설전경|센터전경|건물전체|^건물$/.test(text)&&!/내부|실내/.test(text)?0:1;
+                return 2+['기타','식사','위생','프로그램/재활'].indexOf(group);
+            };
+            const representative=[...source.photos].sort((a,b)=>rank(a)-rank(b))[0];
+            assert.equal(summary.representative?.url,representative?.url);
             assert.equal(summary.representative?.title,representative?.title);
         }
     }

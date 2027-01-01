@@ -7,6 +7,7 @@ import json
 import re
 import sys
 from nhis_evaluations import include_archived_round
+from original_photos import original_url, article_id
 from collections import Counter
 from pathlib import Path
 
@@ -141,6 +142,17 @@ def main():
         for photo in photos:
             assert photo.get("thumbnailUrl", "").startswith("https://www.longtermcare.or.kr/npbs/attachfile/"), f"허용되지 않은 사진 URL: {path.stem}"
             assert set(("key", "title", "date", "category", "categoryContext", "thumbnailUrl", "detailUrl", "page")).issubset(photo), f"사진 메타데이터 누락: {path.stem}"
+        # /** SOFTM-PHOTO-ORIGINAL START 날짜:20270101 : 기존 축소판 자료와 이관 중인 신규 자료를 함께 검사 */
+        for code, board in [(payload.get("serviceCode"), payload), *payload.get("byService", {}).items()]:
+            assert board["id"] == path.stem and board.get("serviceCode") == code
+            assert board["count"] == len(board["photos"])
+            if board.get("collectionComplete") and "articleCount" in board:
+                assert board["articleCount"] == board["count"] + len(board.get("articlesWithoutAttachment", []))
+            for item in board["photos"]:
+                link = item.get("url")
+                if link and link != item["thumbnailUrl"]:
+                    assert original_url(link, item["key"]) == link and article_id(item, path.stem, code), path
+        # /** SOFTM-PHOTO-ORIGINAL END */
         photo_counts.append(len(photos))
     assert photo_counts and max(photo_counts) >= 10, "사진 다수 표본이 없습니다."
     assert 0 in photo_counts, "사진 없음 표본이 없습니다."

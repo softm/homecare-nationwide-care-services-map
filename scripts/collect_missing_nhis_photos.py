@@ -56,8 +56,13 @@ def fetch_photo(institution, max_photos):
             document = sync.collect_photos(institution, code, max_photos, "remote")
             if not valid_photo(document, institution["id"]):
                 raise ValueError("사진 JSON 규격 불일치")
+            sync.validate_photo_replacement(photo_path(institution["id"]), document, institution["id"])  # SOFTM-PHOTO-GUARD 날짜:20270101 : 제한 수집으로 기존 정상본을 대체하지 않음
             STOP.wait(0.4)
             return document, None, False
+        # /** SOFTM-PHOTO-RETRY START 날짜:20270101 : 확정적인 검증 실패를 즉시 반복 호출하지 않고 원인을 남김 */
+        except sync.PhotoResponseError as error:
+            return None, str(error), False
+        # /** SOFTM-PHOTO-RETRY END */
         except requests.HTTPError as error:
             status = error.response.status_code if error.response is not None else 0
             if status in {403, 429}:
@@ -98,9 +103,7 @@ def run(workers=3, max_photos=0, limit=0, refresh_capped=False, institution_ids=
                   and needs_collection(sync.load_json(photo_path(item["id"]), {}), item["id"], refresh_capped)]
     targets = candidates[:limit] if limit else candidates
     target_ids = {item["id"] for item in candidates}
-    failures = {item["id"]: item for item in
-                sync.load_json(DATA / "failures" / "photos.json", {}).get("items", [])
-                if item["id"] in target_ids}
+    failures = sync.photo_failures_by_id(DATA)  # SOFTM-PHOTO-RETRY 날짜:20270101 : 이번 후보 이외의 기존 실패도 보존
     previous = sync.load_json(DATA / "manifest.json", {}).get("photoCollection", {})
     migration_total, migration_completed = migration_progress(previous, len(candidates)) if refresh_capped else (0, 0)
     state = {"schemaVersion": 1, "scope": ["photos"], "mode": "capped-refresh" if refresh_capped else "missing-only",
@@ -149,7 +152,7 @@ def run(workers=3, max_photos=0, limit=0, refresh_capped=False, institution_ids=
                     save_progress(state, failures)
                 submit_next()
     state["status"] = ("rate-limited" if rate_limited else "stopped" if STOP.is_set()
-                       else "partial" if failures or len(targets) < len(candidates) else "complete")
+                       else "partial" if target_ids.intersection(failures) or len(targets) < len(candidates) else "complete")  # SOFTM-PHOTO-RETRY 날짜:20270101 : 타 작업 실패로 이관 상태를 변경하지 않음
     save_progress(state, failures)
     return 0 if state["status"] == "complete" else 2
 
