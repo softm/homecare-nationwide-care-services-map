@@ -1,4 +1,9 @@
 # /** SOFTM-PHOTO-REPAIR START 날짜:20270102 : 첨부 추출과 원본 검증을 분리하고 확인된 결과만 이어서 게시 */
+# /** SOFTM-PHOTO-PACE START 날짜:20270102 : 동시에 실행하는 작업 수와 전체 요청 간격을 별도로 제한 */
+import math
+from email.utils import parsedate_to_datetime
+from itertools import islice
+# /** SOFTM-PHOTO-PACE END */
 import argparse
 import gzip
 import json
@@ -24,9 +29,28 @@ class Pause(Exception):
 AGENT = 'NationwideCareStaticCollector/1.0'
 
 
+# /** SOFTM-PHOTO-PACE START 날짜:20270102 : 실행 환경에 상관없이 같은 합산 상한과 간격을 적용한다 */
+WORKERS = 10
+INTERVAL = 0.5
+REQUESTS = 15000
+SECONDS = 7500
+
+
+def retry_after(value):
+    if not value:
+        return 0
+    try:
+        if value.strip().isdigit():
+            return int(time.time()) + int(value)
+        return int(parsedate_to_datetime(value).timestamp())
+    except (TypeError, ValueError, OverflowError, OSError):
+        return 0
+# /** SOFTM-PHOTO-PACE END */
+
+
 class Client(requests.Session):
     """모든 스레드와 목록 이동 요청이 같은 횟수·시간·중단 상태를 공유한다."""
-    def __init__(self, budget, seconds, interval=2.55):
+    def __init__(self, budget, seconds, interval=INTERVAL):  # SOFTM-PHOTO-PACE 날짜:20270102 : 합산 요청 간격 공통화
         super().__init__()
         self.headers.update({'User-Agent': AGENT, 'Accept-Language': 'ko-KR,ko;q=0.9'})
         self.calls = 0
@@ -40,6 +64,19 @@ class Client(requests.Session):
         self.next_start = 0
         self.local = threading.local()
         self.sessions = []
+        # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 간격 대기 중에도 응답이 돌아온 요청은 동시 요청 수에서 뺀다 */
+        self.meter = threading.Lock()
+        self.active = self.peak = self.resume_after = 0
+        self.first_start = None
+        self.last_end = None
+
+    def metrics(self, workers, verified):
+        duration = self.last_end - self.first_start if self.first_start is not None else 0
+        return dict(workers=workers, peakRequests=self.peak, interval=self.interval, requestLimit=self.budget,
+                    elapsedSeconds=round(duration, 3), calls=self.calls, verified=verified,
+                    requestsPerSecond=round(self.calls/duration, 3) if duration else 0,
+                    verifiedPerHour=round(verified*3600/duration, 2) if duration else 0)
+    # /** SOFTM-PHOTO-PACE END */
 
     def close(self):
         for session in self.sessions:
@@ -72,7 +109,26 @@ class Client(requests.Session):
                 session.headers.update(self.headers)
                 self.sessions.append(session)
                 setattr(self.local, slot, session)
-        response = session.request(method, url, **{**options, 'allow_redirects': False})
+        # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 실제 전송 구간만 측정하고 서버가 지정한 대기 시각은 빠뜨리지 않는다 */
+        with self.meter:
+            if self.first_start is None:
+                self.first_start = time.monotonic()
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+            if self.calls % 120 == 0:
+                print('photo progress', dict(self.stats), 'peak requests', self.peak, flush=True)
+        try:
+            response = session.request(method, url, **{**options, 'allow_redirects': False})
+            if response.status_code in (403, 429) or response.status_code >= 500:
+                with self.meter:
+                    self.resume_after = max(self.resume_after, retry_after(response.headers.get('Retry-After')))
+                response.close()
+                self.halt('rate-limited' if response.status_code in (403, 429, 503) else 'upstream-error')
+        finally:
+            with self.meter:
+                self.active -= 1
+                self.last_end = time.monotonic()
+        # /** SOFTM-PHOTO-PACE END */
         # The NHIS paging POST redirects to the same board. Never follow an attachment or foreign redirect.
         if response.status_code == 302 and url == nhis.PHOTO_PAGE and method.upper() == 'POST':
             target = urljoin(url, response.headers.get('Location', ''))
@@ -80,13 +136,8 @@ class Client(requests.Session):
             if target.split('?', 1)[0] == nhis.PHOTO_PAGE:
                 return self.get(target, timeout=(8, 25))
             raise ValueError('공단 목록 이동 경로 오류')
-        if response.status_code in (403, 429, 503):
+        if response.status_code != 200:  # SOFTM-PHOTO-PACE 날짜:20270102 : 제한과 서버 장애는 전송 단계에서 전체 워커에 알림
             response.close()
-            self.halt('rate-limited')
-        if response.status_code != 200:
-            response.close()
-            if response.status_code >= 500:
-                self.halt('upstream-error')
             raise ValueError(f'HTTP {response.status_code}')
         return response
 
@@ -300,6 +351,52 @@ class Pipeline:
             self.retry.pop(name, None)
             nhis.write_json(path, doc)
 
+    # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 서로 다른 기관만 병렬화하고 기관별 페이지 처리와 파일 저장 순서를 유지한다 */
+    def fetch_boards(self, doc, groups, refresh):
+        results = []
+        for group in (['board'] if refresh else []) + groups:
+            if group != 'board' and service_document(doc, group) is not None:
+                continue
+            key = group.split(',')[0]
+            code = doc['serviceCode'] if key == 'board' else key
+            name = name_for(doc, key)
+            if self.retry.get(name, {}).get('next', 0) > self.now:
+                continue
+            result = attempt(self.client, reconcile, doc, code)
+            results.append((name, result))
+            if isinstance(result, Pause):
+                break
+        return results
+
+    def prepare_boards(self, batch, codes, phase):
+        tasks = []
+        for path, doc in batch:
+            groups = sorted(set(codes[doc['id']]))
+            missing = [g for g in groups if service_document(doc, g) is None]
+            refresh = (phase == 'boards' or bool(missing)) and needs_board(doc)
+            if refresh or missing:
+                tasks.append((path, doc, self.executor.submit(self.fetch_boards, doc, groups, refresh)))
+        # 수집 스레드가 재시도 목록을 다 읽은 뒤 단일 스레드에서만 결과를 합친다.
+        completed = [(path, doc, task.result()) for path, doc, task in tasks]
+        paused = None
+        for path, doc, results in completed:
+            changed = False
+            for name, result in results:
+                if isinstance(result, Pause):
+                    paused = result
+                elif isinstance(result, Exception):
+                    self.fail(name, result)
+                else:
+                    self.retry.pop(name, None)
+                    self.stats['boardsChecked'] += 1
+                    changed = True
+            if changed:
+                nhis.write_json(path, doc)
+        if paused:
+            nhis.write_json(STATE, self.state)
+            raise Pause(self.client.reason or str(paused))
+    # /** SOFTM-PHOTO-PACE END */
+
     def add(self, path, doc, board, photo):
         name = name_for(board, photo['key'])
         if not pending(photo):
@@ -412,28 +509,26 @@ def run(pipe, codes):
     initial = state.get('phase', 'covers')
     for phase in phases[phases.index(initial):]:
         state['phase'] = phase
-        for path in paths:
-            if path.stem < state.get('cursor', ''):
-                continue
+        # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 완료 전에는 미처리 묶음의 첫 기관보다 커서를 앞당기지 않는다 */
+        cursor = state.get('cursor', '')
+        remaining = (p for p in paths if p.stem >= cursor)
+        while window := list(islice(remaining, 64)):
             if not pipe.jobs:
-                state['cursor'] = path.stem
-            doc = json.loads(path.read_bytes())
-            if doc['id'] != path.stem:
+                state['cursor'] = window[0].stem
+            batch = [(p, json.loads(p.read_bytes())) for p in window]
+            if any(doc['id'] != path.stem for path, doc in batch):
                 raise ValueError('사진 경로 기관 불일치')
             if pipe.mode == 'both' and phase in ('covers', 'boards'):
-                groups = sorted(set(codes[doc['id']]))
-                if phase == 'boards' or any(service_document(doc, c) is None for c in groups):
-                    if needs_board(doc):
-                        pipe.board(path, doc, 'board', doc['serviceCode'])
-                    for group in groups:
-                        if service_document(doc, group) is None:
-                            code = group.split(',')[0]
-                            pipe.board(path, doc, code, code)
+                pipe.prepare_boards(batch, codes, phase)
             if phase != 'boards':
-                for board in documents(doc):
-                    ordered = sorted(board['photos'], key=priority)
-                    for photo in ordered[:1] if phase == 'covers' else ordered:
-                        pipe.add(path, doc, board, photo)
+                for path, doc in batch:
+                    if not pipe.jobs:
+                        state['cursor'] = path.stem
+                    for board in documents(doc):
+                        ordered = sorted(board['photos'], key=priority)
+                        for photo in ordered[:1] if phase == 'covers' else ordered:
+                            pipe.add(path, doc, board, photo)
+        # /** SOFTM-PHOTO-PACE END */
         pipe.flush()
         state['cursor'] = ''
     state['phase'] = 'covers'
@@ -441,11 +536,18 @@ def run(pipe, codes):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--requests', type=int, default=2800)
-    parser.add_argument('--seconds', type=int, default=7600)
-    parser.add_argument('--workers', type=int, choices=range(1, 11), default=1)
+    # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 로컬과 정기 실행의 병렬도와 속도 설정을 일치시킨다 */
+    parser.add_argument('--requests', type=int, default=REQUESTS)
+    parser.add_argument('--seconds', type=int, default=SECONDS)
+    parser.add_argument('--workers', type=int, choices=range(1, WORKERS + 1), default=WORKERS)
+    parser.add_argument('--interval', type=float, default=INTERVAL)
+    # /** SOFTM-PHOTO-PACE END */
     parser.add_argument('--stage', choices=('both', 'extract', 'verify', 'reuse'), default='both')
     args = parser.parse_args()
+    # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 0·음수·무한대 설정에 의한 무제한 실행을 방지한다 */
+    if not math.isfinite(args.interval) or args.interval <= 0 or min(args.seconds, args.requests) <= 0:
+        parser.error('interval, seconds and requests must be positive')
+    # /** SOFTM-PHOTO-PACE END */
     state = json.loads(STATE.read_bytes()) if STATE.exists() else {}
     if state.get('resumeAfter', 0) > time.time() and args.stage != 'reuse':
         print('Waiting for next permitted collection window')
@@ -456,12 +558,16 @@ def main():
     if args.stage != 'reuse':
         try:
             # SOFTM-PHOTO-RESUME 날짜:20270102 : 저장된 재개 시각과 실제 응답에 따라 미처리분부터 진행
-            with Client(args.requests, args.seconds) as client, ThreadPoolExecutor(args.workers) as pool:
+            with Client(args.requests, args.seconds, args.interval) as client, ThreadPoolExecutor(args.workers) as pool:  # SOFTM-PHOTO-PACE 날짜:20270102 : 요청 간격 전달
                 pipe = Pipeline(client, state, pool, args.stage)
                 run(pipe, desired_codes())
                 status = 'scanned'
         except Pause as pause:
             status = str(pause)
+        # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 마지막 이미지 앞부분 수신과 저장까지 실측에 포함한다 */
+        if client.first_start is not None:
+            client.last_end = time.monotonic()
+        # /** SOFTM-PHOTO-PACE END */
     if client is None and not reused:
         print(status, 'saved progress retained')
         return
@@ -472,9 +578,14 @@ def main():
             status = 'complete'
         if status == 'complete' and not client.calls and state.get('totals') == totals:
             return
+        # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 실제 검증 건수와 요청 수를 구별해 체크포인트와 실행 로그에 남긴다 */
+        wait = int(time.time()) + 86400 if status in ('rate-limited', 'maintenance', 'upstream-error') else 0
+        metrics = client.metrics(args.workers, pipe.stats['verified'])
         state.update(status=status, calls=client.calls, checkedAt=nhis.now_iso(),
                      lastBatch={**client.stats, **pipe.stats, 'queued': len(pipe.queue)},
-                     resumeAfter=int(time.time()) + 86400 if status in ('rate-limited', 'maintenance', 'upstream-error') else 0)
+                     throughput=metrics, resumeAfter=max(wait, client.resume_after))
+        print('photo throughput', json.dumps(metrics), state['lastBatch'])
+        # /** SOFTM-PHOTO-PACE END */
     if reused:
         state['lastReuse'] = {'count': reused, 'checkedAt': nhis.now_iso()}
     state['totals'] = totals
