@@ -197,6 +197,17 @@ class OriginalTests(unittest.TestCase):
         self.assertEqual(self.state['retry'][retry], {'next': 0, 'tries': 1})
         self.assertFalse(self.state['verification'])
 
+    def test_replaced_key_retains_retry_history(self):
+        name = r.name_for(self.d, 'STold')
+        old = {'next': 0, 'tries': 2, 'reason': '첨부 키 변경'}
+        self.state['retry'][name] = old.copy()
+        self.c.get.side_effect = [detail(), self.jpeg]
+        self.batch()
+        self.assertEqual(self.state['retiredRetries'][name], old)
+        self.assertFalse(self.state['retry'])
+        self.assertEqual(self.saved()['photos'][0]['url'], LINK)
+        self.assertEqual(self.c.get.call_count, 2)
+
     def test_sessions(self):
         with r.Client(3, 30, 0) as c, patch.object(requests.Session, 'request', autospec=True) as request:
             request.return_value.status_code = 200

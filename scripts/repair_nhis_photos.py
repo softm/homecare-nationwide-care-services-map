@@ -400,8 +400,11 @@ def run(pipe, codes):
                     else:
                         pipe.retry.pop(name, None)
             else:
-                pipe.retry.pop(name, None)
+                # /** SOFTM-PHOTO-RESUME START 날짜:20270102 : 정기 갱신으로 사라진 키의 실패 이력은 새 사진과 분리 보관 */
+                if name in pipe.retry:
+                    state.setdefault('retiredRetries', {})[name] = pipe.retry.pop(name)
                 pipe.queue.pop(name, None)
+                # /** SOFTM-PHOTO-RESUME END */
     pipe.flush()
     if pipe.mode == 'verify':
         return
