@@ -1,4 +1,4 @@
-# SOFTM-PHOTO-REPAIR 날짜:20270101 : 기존 정적 수집과 겹치지 않는 저속 단일 작업
+# SOFTM-PHOTO-REPAIR 날짜:20270102 : 기존 정적 수집과 동시 실행하지 않고 한 작업 안에서 병렬 수집
 name: NHIS photo originals
 on:
   workflow_dispatch:
@@ -19,6 +19,14 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 155
+    # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 실행 경로와 관계없이 10개 워커가 요청 예산을 공유한다 */
+    env:
+      PHOTO_WORKERS: '10'
+      PHOTO_INTERVAL: '0.5'
+      PHOTO_REQUESTS: '15000'
+      PHOTO_SECONDS: '7500'
+      FIRST_SECONDS: '300'
+    # /** SOFTM-PHOTO-PACE END */
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,41 +39,37 @@ jobs:
         with:
           node-version: 22
       - run: python -m pip install -r requirements.txt
-      - name: Resume verified originals
+      # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 5분 시점에 첫 성과를 게시하고 같은 실행에서 남은 예산만 사용한다 */
+      - name: Test and resume originals
+        id: initial
         run: |
           python scripts/test_photo_repair.py
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            python -u scripts/repair_nhis_photos.py --requests 12 --seconds 120
-          else
-            python -u scripts/repair_nhis_photos.py --requests 2800 --seconds 7500
-          fi
-          cat data/nhis/checkpoints/photo-originals.json | python -c 'import json,sys; s=json.load(sys.stdin); print(s["status"], s["totals"], "retry", len(s["retry"]))' >> "$GITHUB_STEP_SUMMARY"
-      - name: Validate and publish photo metadata and index together
+          python -u scripts/repair_nhis_photos.py --workers "$PHOTO_WORKERS" --interval "$PHOTO_INTERVAL" \
+            --requests "$PHOTO_REQUESTS" --seconds "$FIRST_SECONDS"
+          if git diff --quiet -- data/nhis/checkpoints/photo-originals.json; then exit 0; fi
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          state = json.loads(Path('data/nhis/checkpoints/photo-originals.json').read_bytes())
+          remaining = int(os.environ['PHOTO_REQUESTS']) - state['calls']
+          if state['status'] == 'budget' and state['calls'] > 0 and remaining > 0:
+              with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+                  print(f'remaining={remaining}', file=output)
+          PY
+      - name: Validate and publish first checkpoint
         env:
           GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish_nhis_photos.sh
+      - name: Continue from published checkpoint
+        if: steps.initial.outputs.remaining != ''
+        env:
+          REMAINING: ${{ steps.initial.outputs.remaining }}
         run: |
-          git add data/nhis/photos data/nhis/checkpoints/photo-originals.json
-          if git diff --cached --quiet; then exit 0; fi
-          python scripts/build_care_photos.py
-          python scripts/validate_nhis_static.py
-          node --test scripts/care-photos.test.mjs
-          git add data/care-photos
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "$(TZ=Asia/Seoul date +%Y%m%d)_nhis_photo_originals"
-          git fetch origin main
-          git rebase origin/main
-          python scripts/build_care_photos.py --check
-          git push origin HEAD:main
-          # SOFTM-PHOTO-PAGES 날짜:20270101 : 자동 Pages 실행이 이미 있으면 같은 SHA를 중복 배포하지 않음
-          sha=$(git rev-parse HEAD)
-          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" != legacy ]; then exit 0; fi
-          for delay in 5 10 20; do
-            sleep "$delay"
-            started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$sha&event=dynamic" \
-              --jq '[.workflow_runs[] | select(.name=="pages build and deployment" and .conclusion!="cancelled")] | length')
-            if [ "$started" -gt 0 ]; then echo "Pages already started for $sha"; exit 0; fi
-          done
-          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$sha" ]; then
-            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
-          fi
+          python -u scripts/repair_nhis_photos.py --workers "$PHOTO_WORKERS" --interval "$PHOTO_INTERVAL" \
+            --requests "$REMAINING" --seconds "$((PHOTO_SECONDS - FIRST_SECONDS))"
+      - name: Validate and publish remaining progress
+        if: steps.initial.outputs.remaining != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish_nhis_photos.sh
+      # /** SOFTM-PHOTO-PACE END */
