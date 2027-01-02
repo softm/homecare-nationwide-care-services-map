@@ -220,6 +220,107 @@ class OriginalTests(unittest.TestCase):
 
     # /** SOFTM-PHOTO-RESUME END */
 
+    # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 실제 병렬 실행·중간 저장·재개와 공용 간격을 함께 검증한다 */
+    def test_ten_requests_can_overlap_without_exceeding_budget(self):
+        barrier = r.threading.Barrier(10, timeout=5)
+        def waiting(*args, **kw):
+            barrier.wait()
+            return response(b'jpeg')
+        with r.Client(10, 15, 0) as c, patch.object(requests.Session, 'request', side_effect=waiting):
+            with ThreadPoolExecutor(10) as pool:
+                list(pool.map(c.get, [ARTICLE] * 10))
+            metrics = c.metrics(10, 3)
+            self.assertEqual((c.calls, c.active, metrics['peakRequests'], metrics['verified']), (10, 0, 10, 3))
+            with self.assertRaisesRegex(r.Pause, 'budget'):
+                c.get(LINK)
+
+    def test_start_interval_is_global(self):
+        with r.Client(7, 10, .01) as c, patch.object(requests.Session, 'request', return_value=self.jpeg):
+            begin = r.time.monotonic()
+            with ThreadPoolExecutor(10) as pool:
+                list(pool.map(c.get, [LINK, ARTICLE, LINK, ARTICLE, LINK, ARTICLE, LINK]))
+            self.assertGreaterEqual(r.time.monotonic() - begin, .059)
+            self.assertEqual(c.stats, {'detail': 3, 'image': 4})
+
+    def test_rate_limit_wait_and_retry_after(self):
+        limited = response(b'')
+        limited.headers['Retry-After'] = '100000'
+        limited.status_code = 429
+        begin = int(r.time.time())
+        with r.Client(100, 15, .01) as c, patch.object(requests.Session, 'request', return_value=limited) as request:
+            with ThreadPoolExecutor(10) as pool:
+                results = list(pool.map(lambda _: r.attempt(c, r.image_prefix, LINK), range(20)))
+            self.assertTrue(all(isinstance(result, r.Pause) for result in results))
+            self.assertEqual(request.call_count, 1)
+            self.assertGreaterEqual(c.resume_after, begin + 100000)
+            self.assertEqual(c.active, 0)
+        self.assertEqual(r.retry_after('Wed, 21 Oct 2015 07:28:00 GMT'), 1445412480)
+        self.assertEqual(r.retry_after('invalid'), 0)
+
+    def test_parallel_board_resume_and_single_writer(self):
+        documents = {}
+        codes = {}
+        for i in range(10):
+            identity = str(int(ID) + i)
+            doc = dict(self.d, id=identity, institutionId=identity, serviceCode='A03',
+                       photos=[], explicitEmpty=True, count=0, collectionComplete=False)
+            path = self.path.parent / (identity + '.json')
+            r.nhis.write_json(path, doc)
+            documents[identity] = path
+            codes[identity] = ['A03', 'B03']
+        barrier = r.threading.Barrier(10, timeout=5)
+        def fetch(client, doc, code):
+            if code == 'A03':
+                barrier.wait()
+                if doc['id'] == ID and barrier.parties == 10:
+                    raise r.Pause('budget')
+                doc['collectionComplete'] = True
+            else:
+                self.assertTrue(doc['collectionComplete'])
+                doc['verifiedServiceCodes'] = [code]
+        with ThreadPoolExecutor(10) as pool, patch.object(r, 'reconcile', side_effect=fetch), \
+                patch.object(r.nhis, 'write_json', wraps=r.nhis.write_json) as save:
+            pipe = r.Pipeline(self.c, self.state, pool)
+            with self.assertRaisesRegex(r.Pause, 'budget'):
+                r.run(pipe, codes)
+            self.assertEqual(save.call_count, 10)
+        self.assertEqual(json.loads(r.STATE.read_bytes())['cursor'], ID)
+        self.assertEqual(sum(bool(json.loads(p.read_bytes())['collectionComplete']) for p in documents.values()), 9)
+        barrier = r.threading.Barrier(1)
+        with ThreadPoolExecutor(10) as pool, patch.object(r, 'reconcile', side_effect=fetch) as queries:
+            r.run(r.Pipeline(self.c, self.state, pool), codes)
+            self.assertEqual([(call.args[1]['id'], call.args[2]) for call in queries.call_args_list],
+                             [(ID, 'A03'), (ID, 'B03')])
+        self.assertTrue(all(json.loads(p.read_bytes())['verifiedServiceCodes'] == ['B03'] for p in documents.values()))
+
+    def test_parallel_board_failure_does_not_replace_known_photos(self):
+        self.d['collectionComplete'] = False
+        self.p['url'] = LINK
+        r.nhis.write_json(self.path, self.d)
+        with patch.object(r.nhis, 'collect_photos', side_effect=ValueError('page missing')):
+            pipe = self.batch(workers=10)
+        self.assertEqual(self.saved(), self.d)
+        self.assertEqual(pipe.retry[ID + '/A03/board']['reason'], 'page missing')
+        self.assertEqual(self.state['sampleVerifiedAt'], 'keep')
+
+    def test_published_checkpoint_resumes_with_combined_limit(self):
+        r.nhis.write_json(r.STATE, self.state)
+        with patch.object(r, 'desired_codes', return_value={ID: ['A03']}), \
+                patch.object(requests.Session, 'request', side_effect=[detail(), self.jpeg]) as request:
+            for step in range(2):
+                with patch('sys.argv', ['repair', '--requests', '1']):
+                    r.main()
+                saved = json.loads(r.STATE.read_bytes())
+                self.assertEqual(saved['throughput']['workers'], 10)
+                self.assertEqual(saved['throughput']['interval'], .5)
+                self.assertEqual(saved['throughput']['verified'], step)
+                self.assertEqual(saved['calls'], 1)
+                self.assertEqual(len(saved['verification']), 1-step)
+                self.assertEqual(saved['sampleVerifiedAt'], 'keep')
+            self.assertEqual([call.args[1] for call in request.call_args_list], [ARTICLE, LINK])
+        self.assertEqual(self.saved()['photos'][0]['url'], LINK)
+    # /** SOFTM-PHOTO-PACE END */
+
     def test_match_service(self):
         self.assertIsNone(o.service_document(self.d, 'B03'))
         with patch.object(r.nhis, 'collect_photos', return_value=dict(self.d, serviceCode='B03')):

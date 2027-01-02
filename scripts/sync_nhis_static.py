@@ -889,7 +889,10 @@ def fill_photo_title(session, photo):
 def collect_photos(institution: dict[str, Any], service_code: str, max_photos: int, mode: str, *, client=None, resolve_titles=True) -> dict[str, Any]:
     params = {"ltcAdminSym": institution["id"], "adminPttnCd": service_code, "aTab": "18"}
     session = client or requests.Session()
-    session.headers.update({"User-Agent": "NationwideCareStaticCollector/1.0", "Accept-Language": "ko-KR,ko;q=0.9"})
+    # /** SOFTM-PHOTO-PACE START 날짜:20270102 : 병렬 조회에서 주입받은 공용 클라이언트의 헤더를 덮어쓰지 않는다 */
+    if client is None:
+        session.headers.update({"User-Agent": "NationwideCareStaticCollector/1.0", "Accept-Language": "ko-KR,ko;q=0.9"})
+    # /** SOFTM-PHOTO-PACE END */
     # /** SOFTM-PHOTO-GUARD START 날짜:20270101 : 모든 페이지 검증 후에만 교체 가능한 문서를 반환 */
     limit = max(0, int(max_photos or 0))
     photos, missing = [], []
