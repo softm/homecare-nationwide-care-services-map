@@ -164,13 +164,22 @@ class OriginalTests(unittest.TestCase):
                     c.get(LINK)
             self.assertEqual(request.call_count, 1)
 
-    def test_policy_and_sessions(self):
-        with patch.object(requests, 'get', return_value=response('User-agent:*\nDisallow:/\n')):
-            with self.assertRaisesRegex(r.Pause, 'policy-disallow'):
-                r.policy()
-        with patch.object(requests, 'get', return_value=response('User-agent: *\nAllow: /\n')):
-            rules = r.policy()
-        with r.Client(3, 30, 0, rules) as c, patch.object(requests.Session, 'request', autospec=True) as request:
+    # /** SOFTM-PHOTO-RESUME START 날짜:20270102 : 대기 중인 원본만 요청하고 기존 진행 기록을 보존한다 */
+    def test_resume_without_preflight(self):
+        self.c.get.side_effect = [detail()]
+        self.batch('extract')
+        r.nhis.write_json(r.STATE, self.state)
+        with patch('sys.argv', ['repair', '--stage', 'verify']), patch.object(r, 'desired_codes', return_value={ID: ['A03']}), \
+                patch.object(requests.Session, 'request', return_value=self.jpeg) as request:
+            r.main()
+            self.assertEqual([call.args[1] for call in request.call_args_list], [LINK])
+        saved = json.loads(r.STATE.read_bytes())
+        self.assertEqual(saved['sampleVerifiedAt'], 'keep')
+        self.assertEqual(saved['verification'], {})
+        self.assertEqual(saved['lastBatch']['verified'], 1)
+
+    def test_sessions(self):
+        with r.Client(3, 30, 0) as c, patch.object(requests.Session, 'request', autospec=True) as request:
             request.return_value.status_code = 200
             c.get(ARTICLE)
             c.get(LINK)
@@ -178,6 +187,8 @@ class OriginalTests(unittest.TestCase):
             a, b, again = [call.args[0] for call in request.call_args_list]
             self.assertIs(a, again)
             self.assertIsNot(a, b)
+
+    # /** SOFTM-PHOTO-RESUME END */
 
     def test_match_service(self):
         self.assertIsNone(o.service_document(self.d, 'B03'))
