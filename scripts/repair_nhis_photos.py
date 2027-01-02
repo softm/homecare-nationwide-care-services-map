@@ -358,6 +358,13 @@ class Pipeline:
     def flush(self):
         if not self.jobs:
             return
+        # /** SOFTM-PHOTO-RESUME START 날짜:20270102 : 짧은 재개 실행에서도 이미 추출한 첨부부터 검증한다 */
+        ready = [name for name in self.jobs if name in self.queue]
+        if self.mode == 'both' and ready:
+            self.stage(True)
+            for name in ready:
+                del self.jobs[name]
+        # /** SOFTM-PHOTO-RESUME END */
         if self.mode != 'verify':
             self.stage(False)
         if self.mode != 'extract':

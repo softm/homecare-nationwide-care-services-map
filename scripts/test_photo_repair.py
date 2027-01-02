@@ -178,6 +178,25 @@ class OriginalTests(unittest.TestCase):
         self.assertEqual(saved['verification'], {})
         self.assertEqual(saved['lastBatch']['verified'], 1)
 
+    def test_short_run_verifies_saved_url_before_detail_retry(self):
+        self.c.get.side_effect = [detail()]
+        self.batch('extract')
+        other = dict(self.p, key='STother', thumbnailUrl=o.THUMB+'STother',
+                     detailUrl=ARTICLE.replace('123', '456'))
+        self.d['photos'].append(other)
+        self.d['count'] = 2
+        r.nhis.write_json(self.path, self.d)
+        retry = r.name_for(self.d, other['key'])
+        self.state['retry'][retry] = {'next': 0, 'tries': 1}
+        self.c.get.reset_mock()
+        self.c.get.side_effect = [self.jpeg, r.Pause('budget')]
+        with self.assertRaisesRegex(r.Pause, 'budget'):
+            self.batch()
+        self.assertEqual([call.args[0] for call in self.c.get.call_args_list], [LINK, other['detailUrl']])
+        self.assertEqual(self.saved()['photos'][0]['url'], LINK)
+        self.assertEqual(self.state['retry'][retry], {'next': 0, 'tries': 1})
+        self.assertFalse(self.state['verification'])
+
     def test_sessions(self):
         with r.Client(3, 30, 0) as c, patch.object(requests.Session, 'request', autospec=True) as request:
             request.return_value.status_code = 200
