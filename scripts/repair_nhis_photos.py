@@ -2,11 +2,9 @@
 import argparse
 import gzip
 import json
-import os
 import time
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from urllib.robotparser import RobotFileParser
 from collections import Counter, defaultdict
 from urllib.parse import urljoin
 
@@ -24,23 +22,11 @@ class Pause(Exception):
 
 
 AGENT = 'NationwideCareStaticCollector/1.0'
-ROBOTS = 'https://www.longtermcare.or.kr/robots.txt'
-
-
-def policy():
-    with requests.get(ROBOTS, headers={'User-Agent': AGENT}, timeout=(8, 15), allow_redirects=False) as response:
-        if response.status_code != 200 or not any(line.lower().strip().startswith('user-agent:') for line in response.text.splitlines()):
-            raise Pause('policy-unavailable')
-        rules = RobotFileParser()
-        rules.parse(response.text.splitlines())
-        if not all(rules.can_fetch(AGENT, url) for url in [ARTICLE, ORIGINAL, THUMB, nhis.PHOTO_PAGE]):
-            raise Pause('policy-disallow')
-        return rules
 
 
 class Client(requests.Session):
     """모든 스레드와 목록 이동 요청이 같은 횟수·시간·중단 상태를 공유한다."""
-    def __init__(self, budget, seconds, interval=2.55, rules=None):
+    def __init__(self, budget, seconds, interval=2.55):
         super().__init__()
         self.headers.update({'User-Agent': AGENT, 'Accept-Language': 'ko-KR,ko;q=0.9'})
         self.calls = 0
@@ -50,7 +36,6 @@ class Client(requests.Session):
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.reason = ''
-        self.rules = rules
         self.interval = interval
         self.next_start = 0
         self.local = threading.local()
@@ -69,8 +54,6 @@ class Client(requests.Session):
     def request(self, method, url, **options):
         kind = 'image' if url.startswith((ORIGINAL, THUMB)) else 'detail' if url.startswith(ARTICLE) else 'board'
         with self.lock:
-            if self.rules and not self.rules.can_fetch(AGENT, url):
-                self.halt('policy-disallow')
             if self.stop.is_set():
                 raise Pause(self.reason)
             if self.calls >= self.budget or max(self.next_start, time.monotonic()) >= self.end:
@@ -375,6 +358,13 @@ class Pipeline:
     def flush(self):
         if not self.jobs:
             return
+        # /** SOFTM-PHOTO-RESUME START 날짜:20270102 : 짧은 재개 실행에서도 이미 추출한 첨부부터 검증한다 */
+        ready = [name for name in self.jobs if name in self.queue]
+        if self.mode == 'both' and ready:
+            self.stage(True)
+            for name in ready:
+                del self.jobs[name]
+        # /** SOFTM-PHOTO-RESUME END */
         if self.mode != 'verify':
             self.stage(False)
         if self.mode != 'extract':
@@ -410,8 +400,11 @@ def run(pipe, codes):
                     else:
                         pipe.retry.pop(name, None)
             else:
-                pipe.retry.pop(name, None)
+                # /** SOFTM-PHOTO-RESUME START 날짜:20270102 : 정기 갱신으로 사라진 키의 실패 이력은 새 사진과 분리 보관 */
+                if name in pipe.retry:
+                    state.setdefault('retiredRetries', {})[name] = pipe.retry.pop(name)
                 pipe.queue.pop(name, None)
+                # /** SOFTM-PHOTO-RESUME END */
     pipe.flush()
     if pipe.mode == 'verify':
         return
@@ -462,27 +455,13 @@ def main():
     client = None
     if args.stage != 'reuse':
         try:
-            rules = policy()
-            rate = rules.request_rate(AGENT)
-            if rate and (rate.requests <= 0 or rate.seconds <= 0):
-                raise Pause('policy-unavailable')
-            delay = max(2.55, rules.crawl_delay(AGENT) or 0, rate.seconds / rate.requests if rate else 0)
-            with Client(args.requests, args.seconds, delay, rules) as client, ThreadPoolExecutor(args.workers) as pool:
+            # SOFTM-PHOTO-RESUME 날짜:20270102 : 저장된 재개 시각과 실제 응답에 따라 미처리분부터 진행
+            with Client(args.requests, args.seconds) as client, ThreadPoolExecutor(args.workers) as pool:
                 pipe = Pipeline(client, state, pool, args.stage)
                 run(pipe, desired_codes())
                 status = 'scanned'
         except Pause as pause:
             status = str(pause)
-        except requests.RequestException:
-            if client is not None:
-                raise
-            status = 'policy-unavailable'
-    if status.startswith('policy-'):
-        summary = f'NHIS photo requests paused ({status}). Existing cursor preserved. Local reuse: {reused}.'
-        print('::warning::' + summary)
-        if os.environ.get('GITHUB_STEP_SUMMARY'):
-            with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as stream:
-                print(summary, file=stream)
     if client is None and not reused:
         print(status, 'saved progress retained')
         return

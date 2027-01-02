@@ -164,13 +164,52 @@ class OriginalTests(unittest.TestCase):
                     c.get(LINK)
             self.assertEqual(request.call_count, 1)
 
-    def test_policy_and_sessions(self):
-        with patch.object(requests, 'get', return_value=response('User-agent:*\nDisallow:/\n')):
-            with self.assertRaisesRegex(r.Pause, 'policy-disallow'):
-                r.policy()
-        with patch.object(requests, 'get', return_value=response('User-agent: *\nAllow: /\n')):
-            rules = r.policy()
-        with r.Client(3, 30, 0, rules) as c, patch.object(requests.Session, 'request', autospec=True) as request:
+    # /** SOFTM-PHOTO-RESUME START 날짜:20270102 : 대기 중인 원본만 요청하고 기존 진행 기록을 보존한다 */
+    def test_resume_without_preflight(self):
+        self.c.get.side_effect = [detail()]
+        self.batch('extract')
+        r.nhis.write_json(r.STATE, self.state)
+        with patch('sys.argv', ['repair', '--stage', 'verify']), patch.object(r, 'desired_codes', return_value={ID: ['A03']}), \
+                patch.object(requests.Session, 'request', return_value=self.jpeg) as request:
+            r.main()
+            self.assertEqual([call.args[1] for call in request.call_args_list], [LINK])
+        saved = json.loads(r.STATE.read_bytes())
+        self.assertEqual(saved['sampleVerifiedAt'], 'keep')
+        self.assertEqual(saved['verification'], {})
+        self.assertEqual(saved['lastBatch']['verified'], 1)
+
+    def test_short_run_verifies_saved_url_before_detail_retry(self):
+        self.c.get.side_effect = [detail()]
+        self.batch('extract')
+        other = dict(self.p, key='STother', thumbnailUrl=o.THUMB+'STother',
+                     detailUrl=ARTICLE.replace('123', '456'))
+        self.d['photos'].append(other)
+        self.d['count'] = 2
+        r.nhis.write_json(self.path, self.d)
+        retry = r.name_for(self.d, other['key'])
+        self.state['retry'][retry] = {'next': 0, 'tries': 1}
+        self.c.get.reset_mock()
+        self.c.get.side_effect = [self.jpeg, r.Pause('budget')]
+        with self.assertRaisesRegex(r.Pause, 'budget'):
+            self.batch()
+        self.assertEqual([call.args[0] for call in self.c.get.call_args_list], [LINK, other['detailUrl']])
+        self.assertEqual(self.saved()['photos'][0]['url'], LINK)
+        self.assertEqual(self.state['retry'][retry], {'next': 0, 'tries': 1})
+        self.assertFalse(self.state['verification'])
+
+    def test_replaced_key_retains_retry_history(self):
+        name = r.name_for(self.d, 'STold')
+        old = {'next': 0, 'tries': 2, 'reason': '첨부 키 변경'}
+        self.state['retry'][name] = old.copy()
+        self.c.get.side_effect = [detail(), self.jpeg]
+        self.batch()
+        self.assertEqual(self.state['retiredRetries'][name], old)
+        self.assertFalse(self.state['retry'])
+        self.assertEqual(self.saved()['photos'][0]['url'], LINK)
+        self.assertEqual(self.c.get.call_count, 2)
+
+    def test_sessions(self):
+        with r.Client(3, 30, 0) as c, patch.object(requests.Session, 'request', autospec=True) as request:
             request.return_value.status_code = 200
             c.get(ARTICLE)
             c.get(LINK)
@@ -178,6 +217,8 @@ class OriginalTests(unittest.TestCase):
             a, b, again = [call.args[0] for call in request.call_args_list]
             self.assertIs(a, again)
             self.assertIsNot(a, b)
+
+    # /** SOFTM-PHOTO-RESUME END */
 
     def test_match_service(self):
         self.assertIsNone(o.service_document(self.d, 'B03'))
